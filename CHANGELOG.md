@@ -1,9 +1,11 @@
 # Changelog
 
-## Not released yet
+## 2.0.1 (December 2026)
 
 - The dashboard no longer shows an error while the first payments of a day are being stored, or for a case whose payments are not in the Delta table.
 - An unexpected error shows visitors a short message. The details are in the log of the container.
+- Two tutorials show the streaming pipelines in the MageML editor, and the way of a payment through Kafka, PostgreSQL and the Delta table.
+- Dependabot skips the images of the project and leaves major versions of pyarrow to Streamlit.
 
 ## 2.0.0 (December 2026)
 
