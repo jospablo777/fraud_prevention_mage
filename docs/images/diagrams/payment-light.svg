@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 810" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" role="img" aria-labelledby="title">
+<title id="title">One payment from its message to the alert, with its numbers</title>
+<style>
+.flow { stroke-dasharray: 2 10; }
+.moving { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow { animation: flow 0.8s linear infinite; }
+  .moving { display: inline; }
+  .still { display: none; }
+}
+@keyframes flow { to { stroke-dashoffset: -12; } }
+</style>
+<defs><marker id="head-257de0" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#257de0" stroke="#257de0" stroke-linejoin="round"/></marker><marker id="head-f47230" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#f47230" stroke="#f47230" stroke-linejoin="round"/></marker></defs>
+<rect x="20" y="20" width="380" height="316" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<svg x="36" y="32" width="42" height="42" viewBox="0 0 256 256"><path d="M232,96v96a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V96Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,16V88H32V64Zm0,128H32V104H224v88Zm-16-24a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h32A8,8,0,0,1,208,168Zm-64,0a8,8,0,0,1-8,8H120a8,8,0,0,1,0-16h16A8,8,0,0,1,144,168Z"/></svg>
+<text x="90" y="60" font-size="20" fill="#191919" text-anchor="start" font-weight="700">A message arrives</text>
+<text x="44" y="106" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">card_id</text>
+<text x="160" y="106" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">card-19999</text>
+<text x="44" y="134" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">event_time</text>
+<text x="160" y="134" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">2026-02-24T15:54:51.167Z</text>
+<text x="44" y="162" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">amount</text>
+<text x="160" y="162" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">866.03</text>
+<text x="44" y="190" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">merchant_id</text>
+<text x="160" y="190" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">shop-2870</text>
+<text x="44" y="218" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">category</text>
+<text x="160" y="218" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">digital_goods</text>
+<text x="44" y="246" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">channel</text>
+<text x="160" y="246" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">online</text>
+<text x="44" y="274" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">city</text>
+<text x="160" y="274" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Lisbon</text>
+<text x="44" y="302" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">device_id</text>
+<text x="160" y="302" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">ccf915398a508ea5</text>
+<path d="M400 178 L454 178" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-257de0)"/>
+<path d="M400 178 L454 178" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<rect x="460" y="20" width="760" height="316" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<svg x="476" y="32" width="42" height="42" viewBox="0 0 256 256"><path d="M192,96a64,64,0,1,1-64-64A64,64,0,0,1,192,96Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg>
+<text x="530" y="60" font-size="20" fill="#191919" text-anchor="start" font-weight="700">The stream remembers the card</text>
+<text x="984" y="112" font-size="17" fill="#191919" text-anchor="start">46 payments, usually €22</text>
+<text x="984" y="140" font-size="17" fill="#191919" text-anchor="start">21 shops</text>
+<text x="984" y="168" font-size="17" fill="#191919" text-anchor="start">one device</text>
+<text x="984" y="196" font-size="17" fill="#191919" text-anchor="start">one country, Spain</text>
+<text x="984" y="246" font-size="17" fill="#5f6670" text-anchor="start">The two orange payments</text>
+<text x="984" y="270" font-size="17" fill="#5f6670" text-anchor="start">come from Lisbon, from a</text>
+<text x="984" y="294" font-size="17" fill="#5f6670" text-anchor="start">device it did not know.</text>
+<path d="M526 270.1294117647059 L958 270.1294117647059" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="520" y="275.1294117647059" font-size="14" fill="#5f6670" text-anchor="end">€1</text>
+<path d="M526 212.4823529411765 L958 212.4823529411765" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="520" y="217.4823529411765" font-size="14" fill="#5f6670" text-anchor="end">€10</text>
+<path d="M526 154.83529411764704 L958 154.83529411764704" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="520" y="159.83529411764704" font-size="14" fill="#5f6670" text-anchor="end">€100</text>
+<path d="M526 97.18823529411763 L958 97.18823529411763" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="520" y="102.18823529411763" font-size="14" fill="#5f6670" text-anchor="end">€1,000</text>
+<text x="534.0" y="318" font-size="14" fill="#5f6670" text-anchor="middle">19 Jan</text>
+<text x="696.7781609424865" y="318" font-size="14" fill="#5f6670" text-anchor="middle">2 Feb</text>
+<text x="859.5563218849729" y="318" font-size="14" fill="#5f6670" text-anchor="middle">16 Feb</text>
+<circle cx="534.0" cy="186.9" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="534.1" cy="178.6" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="534.1" cy="234.6" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="551.3" cy="149.2" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="551.3" cy="195.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="551.4" cy="149.2" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="552.0" cy="270.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="552.2" cy="186.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="552.3" cy="253.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="552.3" cy="219.5" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="576.4" cy="214.5" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="576.4" cy="218.5" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="577.4" cy="180.4" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="592.2" cy="158.9" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="592.2" cy="270.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="592.8" cy="133.4" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="611.6" cy="146.3" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="633.7" cy="163.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="633.7" cy="202.3" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="633.9" cy="169.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="650.4" cy="172.2" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="650.4" cy="277.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="650.5" cy="140.4" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="650.6" cy="159.5" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="657.3" cy="207.3" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="657.4" cy="195.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="664.8" cy="211.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="703.2" cy="261.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="709.6" cy="139.7" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="709.8" cy="151.7" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="738.5" cy="120.2" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="767.5" cy="270.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="779.0" cy="212.5" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="796.3" cy="277.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="801.9" cy="144.7" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="818.7" cy="185.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="818.7" cy="132.9" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="848.5" cy="195.6" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="848.6" cy="156.2" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="854.8" cy="270.1" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="854.9" cy="214.7" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="877.7" cy="273.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="895.1" cy="229.8" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="895.2" cy="215.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="895.4" cy="131.2" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="947.6" cy="168.9" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="950.0" cy="171.6" r="7.0" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<circle cx="950.0" cy="100.8" r="7.0" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<text x="936.0" y="106.7892777724565" font-size="15" fill="#191919" text-anchor="end" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">this payment</text>
+<path d="M840 336 L840 380" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-257de0)"/>
+<path d="M840 336 L840 380" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<rect x="20" y="386" width="890" height="404" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<svg x="36" y="398" width="42" height="42" viewBox="0 0 256 256"><path d="M56,88l32,80c0,17.67-20,24-32,24s-32-6.33-32-24ZM200,56l-32,80c0,17.67,20,24,32,24s32-6.33,32-24Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M239.43,133l-32-80h0a8,8,0,0,0-9.16-4.84L136,62V40a8,8,0,0,0-16,0V65.58L54.26,80.19A8,8,0,0,0,48.57,85h0v.06L16.57,165a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32a7.92,7.92,0,0,0-.57-3L66.92,93.77,120,82V208H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16H136V78.42L187,67.1,160.57,133a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32A7.92,7.92,0,0,0,239.43,133ZM56,184c-7.53,0-22.76-3.61-23.93-14.64L56,109.54l23.93,59.82C78.76,180.39,63.53,184,56,184Zm144-32c-7.53,0-22.76-3.61-23.93-14.64L200,77.54l23.93,59.82C222.76,148.39,207.53,152,200,152Z"/></svg>
+<text x="90" y="426" font-size="20" fill="#191919" text-anchor="start" font-weight="700">Each feature brings points</text>
+<path d="M628.3744267423218 452 L628.3744267423218 756" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="628.3744267423218" y="776" font-size="14" fill="#5f6670" text-anchor="middle">0.1%</text>
+<path d="M698.4462940435021 452 L698.4462940435021 756" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="698.4462940435021" y="776" font-size="14" fill="#5f6670" text-anchor="middle">10%</text>
+<path d="M763.8301529137958 452 L763.8301529137958 756" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="763.8301529137958" y="776" font-size="14" fill="#5f6670" text-anchor="middle">90%</text>
+<path d="M833.9020202149762 452 L833.9020202149762 756" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="833.9020202149762" y="776" font-size="14" fill="#5f6670" text-anchor="middle">99.9%</text>
+<text x="226" y="776" font-size="14" fill="#5f6670" text-anchor="start">Probability of fraud after each step</text>
+<text x="44" y="472.2" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">shop_days</text>
+<text x="226" y="472.2" font-size="15" fill="#5f6670" text-anchor="start">The card met this shop 3 minutes ago</text>
+<rect x="568.927" y="459.2" width="52.9534" height="16" rx="2" fill="#f47230"/>
+<text x="627.8806725189704" y="472.2" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+3.6</text>
+<text x="44" y="502.6" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">country_days</text>
+<text x="226" y="502.6" font-size="15" fill="#5f6670" text-anchor="start">The card met this country 3 minutes ago</text>
+<rect x="621.881" y="489.6" width="51.4507" height="16" rx="2" fill="#f47230"/>
+<text x="679.3313495015623" y="502.6" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+3.5</text>
+<text x="44" y="533.0" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">device_days</text>
+<text x="226" y="533.0" font-size="15" fill="#5f6670" text-anchor="start">The card met this device 3 minutes ago</text>
+<rect x="673.331" y="520" width="35.3072" height="16" rx="2" fill="#f47230"/>
+<text x="714.6385954471061" y="533.0" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+2.4</text>
+<text x="44" y="563.4" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">channel</text>
+<text x="226" y="563.4" font-size="15" fill="#5f6670" text-anchor="start">Online payment</text>
+<rect x="708.639" y="550.4" width="34.8609" height="16" rx="2" fill="#f47230"/>
+<text x="749.49947924416" y="563.4" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+2.3</text>
+<text x="44" y="593.8" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">category</text>
+<text x="226" y="593.8" font-size="15" fill="#5f6670" text-anchor="start">The shop sells digital goods</text>
+<rect x="743.499" y="580.8" width="33.0903" height="16" rx="2" fill="#f47230"/>
+<text x="782.5897931855379" y="593.8" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+2.2</text>
+<text x="44" y="624.2" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">amount</text>
+<text x="226" y="624.2" font-size="15" fill="#5f6670" text-anchor="start">Amount of €866.03</text>
+<rect x="776.59" y="611.2" width="27.4066" height="16" rx="2" fill="#f47230"/>
+<text x="809.996429102812" y="624.2" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+1.8</text>
+<text x="44" y="654.6" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">hour_share</text>
+<text x="226" y="654.6" font-size="15" fill="#5f6670" text-anchor="start">4% of the card&#x27;s payments are made at this time of day</text>
+<rect x="803.996" y="641.6" width="21.842" height="16" rx="2" fill="#f47230"/>
+<text x="831.8384169022468" y="654.6" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+1.5</text>
+<text x="44" y="685.0" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">times_usual_amount</text>
+<text x="226" y="685.0" font-size="15" fill="#5f6670" text-anchor="start">36.4 times the usual amount of the card</text>
+<rect x="825.838" y="672" width="20.9344" height="16" rx="2" fill="#f47230"/>
+<text x="852.7728016664187" y="685.0" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+1.4</text>
+<text x="44" y="715.4" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">minutes_since_last</text>
+<text x="226" y="715.4" font-size="15" fill="#5f6670" text-anchor="start">3 minutes after the payment before</text>
+<rect x="827.088" y="702.4" width="19.6846" height="16" rx="2" fill="#257de0"/>
+<text x="852.7728016664187" y="715.4" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">-1.3</text>
+<text x="44" y="745.8" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">8 others</text>
+<text x="226" y="745.8" font-size="15" fill="#5f6670" text-anchor="start"></text>
+<rect x="827.088" y="732.8" width="12.0815" height="16" rx="2" fill="#f47230"/>
+<text x="845.169766403809" y="745.8" font-size="14" fill="#191919" text-anchor="start" stroke="#f6f8fa" stroke-width="6" stroke-linejoin="round" paint-order="stroke">+0.8</text>
+<path d="M654.1063398654533 446 L654.1063398654533 756" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="654.1063398654533" y="440" font-size="14" fill="#191919" text-anchor="middle">alerts start here</text>
+<path d="M910 588 L954 588" fill="none" stroke="#f47230" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-f47230)"/>
+<path d="M910 588 L954 588" fill="none" stroke="#f47230" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<rect x="960" y="386" width="260" height="404" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<svg x="976" y="398" width="42" height="42" viewBox="0 0 256 256"><path d="M208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,147.81,56,112a72,72,0,0,1,144,0c0,35.82,8.3,56.6,14.9,68A8,8,0,0,1,208,192Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M224,71.1a8,8,0,0,1-10.78-3.42,94.13,94.13,0,0,0-33.46-36.91,8,8,0,1,1,8.54-13.54,111.46,111.46,0,0,1,39.12,43.09A8,8,0,0,1,224,71.1ZM35.71,72a8,8,0,0,0,7.1-4.32A94.13,94.13,0,0,1,76.27,30.77a8,8,0,1,0-8.54-13.54A111.46,111.46,0,0,0,28.61,60.32,8,8,0,0,0,35.71,72Zm186.1,103.94A16,16,0,0,1,208,200H167.2a40,40,0,0,1-78.4,0H48a16,16,0,0,1-13.79-24.06C43.22,160.39,48,138.28,48,112a80,80,0,0,1,160,0C208,138.27,212.78,160.38,221.81,175.94ZM150.62,200H105.38a24,24,0,0,0,45.24,0ZM208,184c-10.64-18.27-16-42.49-16-72a64,64,0,0,0-128,0c0,29.52-5.38,53.74-16,72Z"/></svg>
+<text x="1030" y="426" font-size="20" fill="#191919" text-anchor="start" font-weight="700">The alert</text>
+<text x="984" y="490" font-size="38" fill="#191919" text-anchor="start" font-weight="700">99.9%</text>
+<text x="984" y="516" font-size="16" fill="#5f6670" text-anchor="start">probability of fraud</text>
+<text x="984" y="576" font-size="30" fill="#191919" text-anchor="start" font-weight="700">€890.40</text>
+<text x="984" y="602" font-size="16" fill="#5f6670" text-anchor="start">expected loss</text>
+<path d="M984 626 L1196 626" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="984" y="656" font-size="17" fill="#191919" text-anchor="start">A review costs €5, so</text>
+<text x="984" y="680" font-size="17" fill="#191919" text-anchor="start">an analyst gets this case,</text>
+<text x="984" y="704" font-size="17" fill="#191919" text-anchor="start">with the points and the</text>
+<text x="984" y="728" font-size="17" fill="#191919" text-anchor="start">three strongest reasons.</text>
+</svg>

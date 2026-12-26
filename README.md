@@ -1,224 +1,102 @@
-# A real-time fraud prevention system (end-to-end)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+  <img alt="Fraud prevention in real time. Payments pass a scorecard, and the fraudulent ones turn orange and leave the flow." src="docs/images/banner-light.svg">
+</picture>
 
-Here, we build an end-to-end solution with a microservice architecture to help detect and manage fraud with the aid of machine learning (ML). This project is composed of 5 microservices:
+[![CI](https://github.com/jospablo777/fraud_prevention_mage/actions/workflows/ci.yaml/badge.svg)](https://github.com/jospablo777/fraud_prevention_mage/actions/workflows/ci.yaml)
+[![Python 3.12 to 3.14](https://img.shields.io/badge/python-3.12%20to%203.14-257de0)](docs/python-versions.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-00a884)](LICENSE)
 
-- **A data generation process (FastAPI):** generates realistic transaction events and simulates a dynamic transactional environment that consistently adds new transactions to our Kafka stream. The [Synthetic Data Vault (SDV)](https://github.com/sdv-dev/SDV) powers this process by utilizing machine learning and statistical techniques to create a realistic data generation framework. This framework help us simulate a data generation process (DGP) that can be automated, which in turn helps us establish our data infrastructure effectively. It is also important for you to know that we used the classic Credit Card Fraud Detection data set available at [Kaggle](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) to train the artifact that synthesizes our data.
-- **Apache Kafka:** acts as the streaming backbone.
-- **Kafka UI:** to explore our Kafka stream in a graphical user interface.
-- **Streaming pipeline (Mage):** consumes from Kafka, cleans data, runs an ML model, and writes results to Parquet.
-- **Risk viewer (Streamlit):** a lightweight dashboard that reads the Parquet exports and surfaces high-risk transactions.
+The 20,000 cards of a simulated bank make 46,000 payments a day, and about 78 of them are fraud. This project scores every payment as it arrives and finds 79% of the fraud. Each alert comes with its reasons and waits in a queue for an analyst.
 
-There is also an additional one (not packed into a container) that serves as an environment for experimentation and ML development, called `ml_and_experimentation`. You can see an outline of the system in the following diagram:
+It is a small version of what a bank runs, to play with and to learn from. One command starts the simulated bank, Kafka, the [MageML](https://github.com/jospablo777/mage-ml) streams, a Delta table, PostgreSQL and a dashboard.
 
-![Fraud prevention system](./img/Fraud%20prevention%20system.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/overview-dark.png">
+  <img alt="The overview page of the dashboard: payments and alerts of the last day by hour, maps of the alerts, and the open cases with the largest expected loss." src="docs/images/screenshots/overview-light.png">
+</picture>
 
-## Repository layout
+A simulated Monday on the overview page. At six in the morning stolen card numbers come into use, and the alerts rise from about 5 an hour to more than 80.
 
-```
-fraud_prevention_mage
-├─ data_synthesizer/            # FastAPI producer (generates transactions to Kafka)
-├─ fraud_prevention_pipeline/   # Mage streaming pipeline (consumer/clean/predict/export)
-├─ risk_viewer/                 # Streamlit app (reads Parquet via DuckDB), presents data in a dashboard.
-├─ ml_and_experimentation/      # Not containerized: notebooks, scripts, experiments
-├─ img/                         # Diagrams, figures
-├─ docker-compose.yml           # Orchestration for local dev
-└─ README.md
-```
+## Start it
 
-## What gets produced, and where?
-
-- The pipeline exports Parquet files to a named Docker volume mounted at: `/var/lib/mage/data` (inside the pipeline container).
-
-- The risk viewer reads those Parquet files (via DuckDB) directly from the same volume.
-
-- Files are written using Hive-style partitions: `…/GRAIN/year=YYYY/month=MM/part-*.parquet` and the viewer projects `transaction_id`, `event_time`, `fraud_prob`.
-
-## Prerequisites
-
-- A macbook, this currently is a major **limitation**. Due to time constrains I've built and tested the system only for for Apple silicon (M4)
-
-- Docker Desktop or Docker Engine 24+ (Compose v2)
-
-- Internet access to pull images
-
-## Quickstart
-
-Pull images if missing and start everything:
+You need Docker with 4 GB of memory.
 
 ```bash
-docker compose up -d --pull=missing
+git clone https://github.com/jospablo777/fraud_prevention_mage.git
+cd fraud_prevention_mage
+make up   # or: docker compose up --build --detach --wait
 ```
 
-Services:
+Open http://127.0.0.1:8501. The first start publishes six weeks of payments, so that the system knows its cards. After about 90 seconds the live payments begin, and a day passes in 24 minutes.
 
-- Kafka broker: localhost:9092 (internal listener for containers: broker:29092)
+Things to try:
 
-- Kafka UI: http://localhost:8080
+- Pick a payment in the review queue, read its points and call it fraud or genuine. Hours later the cardholder may report it, and you see whether you were right.
+- Start an incident on the Simulator page. Bots that test stolen numbers show up as alerts of the device rule. The scheme with remote access is one that the model never saw, and most of it gets through.
+- Invent a payment on the page How it decides, and watch each value add or take points.
+- Kill the scoring service with `docker compose kill -s KILL scoring`, start it with `make up`, and run `make check`. It computes what the stores must hold and compares every row.
 
-- Data generator API (FastAPI): http://localhost:8000
+`make down` stops everything and keeps the data. `make clean` removes the data and the images too.
 
-- Risk viewer (Streamlit): http://localhost:8501
+## How it works
 
-- Mage Stream Pipeline (TODO): Mage UI, to build and manage pipelines
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagrams/system-dark.svg">
+  <img alt="A simulated bank sends payments and reports to Kafka. One MageML service with five streams scores them and writes to Delta Lake and PostgreSQL. Analysts work in a dashboard that reads both stores and sets the limit for alerts." src="docs/images/diagrams/system-light.svg">
+</picture>
 
+A payment says little by itself. The stream remembers the past of each card: its usual amounts, its shops, its devices, the countries it has been to. It compares the payment with that past and looks up points for each difference. The sum gives the probability of fraud, and the points are the explanation.
 
-### Mage pipeline
-This service processes data from the stream, computes the risk score using machine learning (ML), and sinks it to be used in our dashboard, which feeds our analysts.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagrams/payment-dark.svg">
+  <img alt="A payment of 866.03 euros is compared with 46 earlier payments of its card. The points of its features add up to 99.9%, and an alert follows." src="docs/images/diagrams/payment-light.svg">
+</picture>
 
-![Mage Stream Data Pipeline](./img/mage_stream_pipeline.png)
+| Read | to find out |
+| --- | --- |
+| [The simulated bank](docs/simulation.md) | how the payments are made, and what was measured on real ones |
+| [How fraud is found](docs/detection.md) | the features, the scorecard, the rule for bots, and what they miss |
+| [Model card](docs/model-card.md) | results, labels, the first days of a stream, limits |
+| [Architecture](docs/architecture.md) | the streams, exactly-once delivery, and what happens when something breaks |
+| [Operations](docs/operations.md) | settings, commands, releases, troubleshooting |
+| [Benchmarks](benchmarks/README.md) | speed, memory and crashes, also against version 1 |
+| [From a payment to an alert](ml_and_experimentation/notebooks/from_payment_to_alert.ipynb) | the ideas in a notebook of one minute |
 
-### Kafka UI
-Once the service is running, you can check our Kafka service in the [UI service](http://localhost:8080).
+## Results
 
-![Kafka UI](./img/kafka_ui_screenshot.png)
+| Measured | Result |
+| --- | --- |
+| Fraud found on 14 test days | 79% of the payments and 90% of the euros |
+| Alerts | 165 a day among 46,000 payments, 36% of them right |
+| Average precision | 0.802, with 0.803 for boosted trees and 0.680 for logistic regression |
+| From a payment to its score | 41 ms in the median, 60 ms for 99% |
+| Speed | 25,059 payments per second with one scoring service on 6 processors |
+| After killing four containers, one after the other | no payment lost, none counted twice |
 
-### Risk viewer
-Additionally, review the fraud risk monitoring dashboard in the [Risk Viewer](http://localhost:8501) service. Here is where the platform adds value, as it is the asset that the analyst uses to detect fraudulent transactions more quickly.
+The [model card](docs/model-card.md) and the [benchmarks](benchmarks/README.md) say how each number was measured.
 
-![Risk Viewer](./img/risk_viewer_screenshot.png)
+The payments are simulated, and so are these results. The simulator is calibrated on two days of real card payments: their hours, amounts, bursts, and the pace of 306 real attacks. Its fraud is set to be as hard to rank as the real one. [What it cannot tell you](docs/simulation.md#what-it-cannot-tell-you) lists the limits.
 
-Here, the people involved can view the IDs of transactions with a higher associated risk and conduct a thorough review to take actions to mitigate fraud.
+## What is in the repository
 
-Follow logs:
+| Folder | What it holds |
+| --- | --- |
+| [data_synthesizer](data_synthesizer) | the simulated bank, a FastAPI service |
+| [fraud_prevention_pipeline](fraud_prevention_pipeline) | the MageML project: streams, features, scorecard |
+| [risk_viewer](risk_viewer) | the dashboard, in Streamlit |
+| [ml_and_experimentation](ml_and_experimentation) | calibration, training, experiments, the notebook |
+| [benchmarks](benchmarks) | measurements, and the check of every stored row |
+| [contracts](contracts) | JSON Schemas of the messages |
+| [infra](infra) | Kafka topics and the PostgreSQL schema |
+| [docs](docs) | the pages above, and the code that draws their figures |
 
-```bash
-docker compose logs -f
-```
+Each of the four projects has its own environment, managed by [uv](https://docs.astral.sh/uv/). `make` lists the commands, for example `make test` and `make train`.
 
-Stop:
-```bash
-docker compose down
-```
-(Volumes persist by default.)
+## Credits
 
+- The real payments behind the calibration come from the [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) data set by Worldline and the Machine Learning Group of the ULB, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See A. Dal Pozzolo, O. Caelen, R. A. Johnson and G. Bontempi, "Calibrating Probability with Undersampling for Unbalanced Classification", IEEE CIDM, 2015. `calibration.json` contains parts of it and stays under that licence.
+- The symbols in the figures are [Phosphor Icons](https://phosphoricons.com), the logos come from [Devicon](https://devicon.dev) and the MageML project. [Sources and licences](docs/figures/icons/README.md).
+- The coastlines on the map are from [Natural Earth](https://www.naturalearthdata.com), public domain.
 
-## Configuration
-
-All of these are already wired in docker-compose.yml, but you can override with environment: or --env:
-
-### Data generator (data_synthesizer)
-
-`KAFKA_BOOTSTRAP`: `broker:29092` (internal listener)
-
-`KAFKA_TOPIC`: `creditcard-transactions`
-
-`SYNTH_PATH`: `/app/artifacts/creditcard_fraud_gc.pkl`
-
-`FRAUD_RATE`: e.g. `0.001727` (this is the proportion of fraud observed in the original data set)
-
-`INTERVAL_SECS`: event interval
-
-`BATCH_MIN`, `BATCH_MAX`: batch size (size of the batches is stochatic within this range)
-
-`AUTO_START`: `true|false` (autostarts producing)
-
-### Mage pipeline (fraud_stream_pipeline)
-
-`KAFKA_BOOTSTRAP`: `broker:29092`
-
-`KAFKA_TOPIC`: `creditcard-transactions`
-
-`PIPELINE_NAME`: `fraud_stream_pipeline`
-
-`MAGE_EXPORT_BASE_DIR`: `/var/lib/mage/data` (mounted volume)
-
-### Risk viewer (risk_viewer)
-
-`DATA_ROOT`: `/var/lib/mage/data`
-
-`GRAIN`: `fraud_high_risk`
-
-`DEFAULT_LIMIT`: default table rows (optional)
-
-`REFRESH_MS`: autorefresh interval in ms (default `5000`)
-
-
-## How to verify it’s working
-
-1. Kafka UI (http://localhost:8080)
-
-Check topic `creditcard-transactions` is present and messages are flowing.
-
-2. Data generator (http://localhost:8000)
-
-If `AUTO_START=false`, use the API to start generation:
-```bash
-curl -X POST http://localhost:8000/start
-```
-
-3. Risk viewer (http://localhost:8501)
-
-You should see a live-updating table of high-risk transactions plus tiles:
-
-    - Cases in data (total rows matching filters)
-
-    - Most recent event (max `event_time`)
-
-## Accessing the exported data on your host
-This project uses a named volume (mage_data). On macOS/Linux:
-
-```bash
-# Find the full volume name (compose prefixes it with the project name)
-docker volume ls | grep mage_data
-# Example output: fraud-prevention-mage_mage_data
-
-# Copy the data out to your Desktop (macOS example)
-VOL=fraud-prevention-mage_mage_data
-docker run --rm -v $VOL:/data -v "$HOME/Desktop":/out busybox sh -lc 'cd /data && tar -cf /out/mage_data.tar .'
-
-# Unpack if you prefer a folder
-cd ~/Desktop && mkdir mage_data && tar -xf mage_data.tar -C mage_data
-```
-
-
-## Troubleshooting
-
-- Risk viewer shows no data
-
-    - Ensure the generator is running (look at `data_synthesizer` logs).
-
-    - Ensure the Mage pipeline is healthy and writing to `/var/lib/mage/data`.
-
-    - Check the viewer’s `DATA_ROOT` and `GRAIN` envs.
-
-- Kafka UI shows empty cluster
-
-    - Wait for the broker to pass healthchecks.
-
-    - Verify `create-topic completed successfully`.
-
-- `exec format error`
-
-    - Pull a multi-arch image or rebuild with `--platform linux/amd64,linux/arm64 and --push`.
-
-    - Optionally pin platform: per service in `docker-compose.yml`.
-
-- Where are my Parquet files?
-
-    - Inside the named volume mage_data at the path `/var/lib/mage/data`.
-
-    - Use the copy recipe above to inspect on your host.
-
-
-## Security & data notes
-
-- All data is synthetic and for demonstration only.
-
-- The included ML model and thresholds are illustrative.
-
-- Do not deploy this configuration as-is to production environments.
-
-
-## Roadmap (nice-to-haves)
-
-- Docker images for diferent architectures (x86, arch64, etc.). I am currently working on this..
-
-- Alerting sink (e.g., Slack/email) for extreme risk
-
-- Feature store integration (Feast)
-
-- Experiment trackers and ML models registry (e.g., MLFlow)
-
-- CI/CD with Buildx + multi-arch release workflow
-
-- Authentication for the viewer and generator APIs
+The code is available under the [MIT licence](LICENSE).
