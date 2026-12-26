@@ -1,0 +1,287 @@
+"""Runs each page with a real Delta table and stand-ins for the three servers."""
+
+from __future__ import annotations
+
+import json
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import psycopg
+import pyarrow as pa
+import pytest
+from conftest import NOW, scored_payment
+from streamlit.testing.v1 import AppTest
+
+import risk_viewer
+from fraud_prevention_pipeline.scorecard import current
+from risk_viewer import cases, shared, tables
+from risk_viewer.lake import Lake
+from risk_viewer.services import ScoringService, Simulator
+
+RULE = {"cards": 6, "payments": 6, "device_id": "device-1", "first_at": "2026-03-02T11:00:00.000Z"}
+
+
+def flagged(minute: int, loss: float, detectors: str, **outcome: Any) -> dict[str, Any]:
+    """A case as `review_queue` lists it."""
+    payment = scored_payment(minute)
+    evidence: dict[str, Any] = {}
+    if "model" in detectors:
+        evidence["model"] = shared.explain(payment)
+    if "card_testing" in detectors:
+        evidence["card_testing"] = RULE
+    settled = {"decision": None, "analyst": None, "decided_at": None, "reported_at": None}
+    return (
+        payment
+        | {"expected_loss": loss, "detectors": detectors, "evidence": evidence, "reasons": "Why"}
+        | settled
+        | outcome
+        | {"is_open": not outcome}
+    )
+
+
+@pytest.fixture
+def world(monkeypatch, lake, reports, scoring_server, simulator_server) -> dict[str, Any]:
+    """The pages see one open case of each detector and two that are closed."""
+    decisions: list[tuple] = []
+    found = [
+        flagged(60, 832.5, "model", decision="fraud", analyst="ana"),
+        flagged(120, 700.0, "model", reported_at=NOW - timedelta(hours=1)),
+        flagged(0, 62.5, "model + card_testing"),
+        flagged(7, 2.1, "card_testing"),
+    ]
+
+    def queue(*, only_open: bool = True, detector: str = "", limit: int = 200) -> list[dict]:
+        rows = [row for row in found if detector in row["detectors"]]
+        return [row for row in rows if row["is_open"] or not only_open][:limit]
+
+    per_hour = [{"time": "2026-03-02T11:00:00", "detector": "model", "alerts": 3}]
+    flags = pa.table({"payment_id": ["p-0", "p-60"], "detector": ["card_testing", "model"]})
+    monkeypatch.setattr(cases, "queue", queue)
+    monkeypatch.setattr(cases, "open_cases", lambda: {"cases": 2, "expected": 64.6})
+    monkeypatch.setattr(cases, "alerts_per_hour", lambda _: per_hour)
+    monkeypatch.setattr(cases, "alerts", lambda: flags)
+    monkeypatch.setattr(cases, "decide", lambda *decision: decisions.append(decision))
+    monkeypatch.setattr(shared, "reports", lambda: reports)
+    monkeypatch.setattr(shared, "lake", lambda: lake)
+    scoring = ScoringService("http://test", "secret", scoring_server.transport)
+    simulator = Simulator("http://test", simulator_server.transport)
+    monkeypatch.setattr(shared, "scoring_service", lambda: scoring)
+    monkeypatch.setattr(shared, "simulator", lambda: simulator)
+    shared.review_cost.clear()
+    return {"scoring": scoring_server, "simulator": simulator_server, "decisions": decisions}
+
+
+def show(name: str) -> None:
+    from importlib import import_module
+
+    import_module(f"risk_viewer.views.{name}").render()
+
+
+def open_page(name: str) -> AppTest:
+    app = AppTest.from_function(show, kwargs={"name": name}, default_timeout=30).run()
+    assert not app.exception, app.exception
+    return app
+
+
+def metrics(app: AppTest) -> dict[str, str]:
+    return {metric.label: metric.value for metric in app.metric}
+
+
+def words(app: AppTest) -> str:
+    return " ".join(part.value for part in [*app.markdown, *app.caption])
+
+
+def button(app: AppTest, label: str):
+    return next(one for one in app.button if one.label == label)
+
+
+def select(app: AppTest, label: str):
+    return next(one for one in app.selectbox if one.label == label)
+
+
+def specs(app: AppTest) -> list[dict[str, Any]]:
+    """The charts of a page in the form that the browser gets."""
+    return [json.loads(chart.proto.spec) for chart in app.get("vega_lite_chart")]
+
+
+@pytest.mark.usefixtures("world")
+def test_overview_covers_the_chosen_period() -> None:
+    app = open_page("overview")
+    shown = metrics(app)
+    assert (shown["Payments"], shown["Alerts of the model"]) == ("1,440", "24")
+    assert (shown["Cases to review"], shown["Payment to score"]) == ("2", "40 ms")
+    assert "Monday 2 March 2026, 12:00" in words(app) or "Mon 2 March 2026, 12:00" in words(app)
+    app.segmented_control[0].set_value("Week").run()
+    assert metrics(app)["Payments"] == "10,080"
+    assert len(specs(app)) == 4
+
+
+@pytest.mark.usefixtures("world")
+def test_the_queue_shows_open_cases_first() -> None:
+    app = open_page("review")
+    assert app.dataframe[0].value["expected_loss"].tolist() == [62.5, 2.1]
+    app.segmented_control[0].set_value("All").run()
+    assert app.dataframe[0].value["state"].tolist() == [
+        "fraud, says ana",
+        "reported by the cardholder",
+        "open",
+        "open",
+    ]
+    app.segmented_control[1].set_value("Card testing rule").run()
+    assert app.dataframe[0].value["expected_loss"].tolist() == [62.5, 2.1]
+
+
+@pytest.mark.usefixtures("world")
+def test_a_queue_that_is_cut_off_says_so(monkeypatch) -> None:
+    assert "The first" not in words(open_page("review"))
+    monkeypatch.setattr(cases, "LONGEST_QUEUE", 2)
+    assert "The first 2 cases." in words(open_page("review"))
+
+
+def test_a_decision_needs_a_name(world) -> None:
+    app = open_page("review")
+    assert button(app, "Fraud").disabled
+    app.text_input("analyst").set_value(" ana ").run()
+    next(box for box in app.text_input if box.label == "Note").set_value("called them").run()
+    button(app, "Fraud").click().run()
+    assert not app.exception
+    assert world["decisions"] == [("p-0", "fraud", "ana", "called them")]
+
+
+@pytest.mark.usefixtures("world")
+def test_a_case_of_the_rule_is_explained_too() -> None:
+    app = open_page("review")
+    assert "6 times with 6 cards" in app.warning[0].value
+    app.segmented_control[1].set_value("Card testing rule").run()
+    assert not app.exception
+    assert specs(app)
+
+
+@pytest.mark.usefixtures("world")
+def test_a_case_comes_with_the_history_of_its_card_and_its_device() -> None:
+    app = open_page("review")
+    assert "The last 40 payments of the card" in words(app)
+    assert "The last 40 payments of device device-0, with 5 cards" in words(app)
+    app.segmented_control[1].set_value("Card testing rule").run()
+    assert app.dataframe[-1].value["card_id"].nunique() == 5
+
+
+@pytest.mark.usefixtures("world")
+def test_a_device_seen_once_needs_no_chart(monkeypatch) -> None:
+    monkeypatch.setattr(Lake, "history", lambda *_: [scored_payment(0)])
+    app = open_page("review")
+    assert "Device device-0 made no other payment" in words(app)
+    assert len(app.dataframe) == 1
+
+
+@pytest.mark.usefixtures("world")
+def test_scenarios_fill_the_form() -> None:
+    app = open_page("scorecard")
+    assert app.success[0].value == "No alert"
+    app.pills[0].set_value("Stolen number").run()
+    assert not app.exception
+    assert app.error[0].value == "Alert"
+    assert app.number_input[0].value == 349
+
+
+@pytest.mark.usefixtures("world")
+def test_every_feature_has_a_chart() -> None:
+    app = open_page("scorecard")
+    for label, options in (("Feature", current().features), ("Pair", tables.pairs())):
+        for option in options:
+            select(app, label).set_value(option).run()
+            assert not app.exception, app.exception
+
+
+@pytest.mark.usefixtures("world")
+def test_health_measures_a_week_against_the_reports() -> None:
+    app = open_page("health")
+    shown = metrics(app)
+    assert shown["Precision"] == "50.0%"
+    assert shown["Recall"] == f"{84 / 85:.1%}"
+    assert shown["Fraud without one"] == "€100.00"
+    tested = tables.content()["tested_on"]["against_reports"]
+    for choice, days in (("1 week", "7"), ("1 day", "1")):
+        app.segmented_control[0].set_value(choice).run()
+        gap = 100 * (0.5 - tested[days]["precision"])
+        assert app.metric[1].delta == f"{gap:+.1f} points against the test days"
+
+
+def test_review_cost_needs_a_reason(world) -> None:
+    app = open_page("health")
+    app.number_input[0].set_value(8.0)
+    button(app, "Apply").click().run()
+    assert world["scoring"].changes == []
+    assert "name and a reason" in app.warning[0].value
+    for box, text in (("Your name", "ana"), ("Reason", "weekend team")):
+        next(one for one in app.text_input if one.label == box).set_value(text)
+    button(app, "Apply").click().run()
+    assert not app.exception
+    [(method, _, body)] = world["scoring"].changes
+    assert (method, body) == ("PUT", {"value": 8.0, "by": "ana", "reason": "weekend team"})
+    assert app.dataframe[-1].value["Review cost"].tolist() == [8.0]
+
+
+def test_the_simulator_page_starts_an_incident(world) -> None:
+    app = open_page("simulator")
+    app.pills[0].set_value("number_leak").run()
+    button(app, "Start").click().run()
+    assert not app.exception
+    asked = {"kind": "number_leak", "attacks": 60, "minutes": 60}
+    assert world["simulator"].changes == [("POST", "/incidents", asked)]
+    button(app, "Pause").click().run()
+    assert world["simulator"].changes[-1][1] == "/stop"
+
+
+@pytest.mark.usefixtures("world")
+def test_the_truth_is_split_by_scheme() -> None:
+    app = open_page("simulator")
+    table = app.dataframe[-1].value.set_index("Scheme")
+    assert table["Reported so far"].to_dict() == {"stolen number": 0.0, "card testing": 100.0}
+
+
+@pytest.mark.usefixtures("world")
+def test_streams_page_shows_a_failure() -> None:
+    app = open_page("streams")
+    for expected in ("store_alerts", "failed", "no table"):
+        assert expected in words(app)
+    assert [metric.value for metric in app.metric][:4] == ["3,600", "5,200", "3", "4.9 ms"]
+
+
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize("page", ["streams", "simulator"])
+def test_a_silent_service_is_named(monkeypatch, page: str) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    silent = httpx.MockTransport(refuse)
+    monkeypatch.setattr(shared, "scoring_service", lambda: ScoringService("http://x", "", silent))
+    monkeypatch.setattr(shared, "simulator", lambda: Simulator("http://x", silent))
+    assert "did not answer" in open_page(page).error[0].value
+
+
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize("page", ["overview", "review", "health", "simulator"])
+def test_a_silent_database_is_named(monkeypatch, page: str) -> None:
+    def refuse(*_: Any, **__: Any) -> None:
+        raise psycopg.OperationalError("connection refused")
+
+    for name in ("open_cases", "queue", "alerts"):
+        monkeypatch.setattr(cases, name, refuse)
+    monkeypatch.setattr(shared, "reports", refuse)
+    assert "PostgreSQL did not answer" in open_page(page).error[0].value
+
+
+@pytest.mark.usefixtures("world")
+def test_pages_wait_for_the_first_payments(monkeypatch, tmp_path) -> None:
+    empty = shared.Lake(str(tmp_path))
+    monkeypatch.setattr(shared, "lake", lambda: empty)
+    for page in ("overview", "health"):
+        assert "No scored payments yet" in open_page(page).info[0].value
+
+
+def test_no_folder_is_called_pages() -> None:
+    """Streamlit runs the files of such a folder as scripts, and a deep link shows nothing."""
+    assert not Path(risk_viewer.__file__).with_name("pages").exists()

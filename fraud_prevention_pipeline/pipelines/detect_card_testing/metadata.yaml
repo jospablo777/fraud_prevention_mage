@@ -1,0 +1,28 @@
+name: detect_card_testing
+uuid: detect_card_testing
+description: Find devices that pay with many cards within an hour
+type: streaming
+blocks:
+  - uuid: device_payments
+    name: device_payments
+    type: data_loader
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: []
+    downstream_blocks: [card_testing]
+  - uuid: card_testing
+    name: card_testing
+    type: transformer
+    language: python
+    executor_type: local_python
+    configuration:
+      state_key: device_id
+    upstream_blocks: [device_payments]
+    downstream_blocks: [alerts_to_kafka]
+  - uuid: alerts_to_kafka
+    name: alerts_to_kafka
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [card_testing]
+    downstream_blocks: []

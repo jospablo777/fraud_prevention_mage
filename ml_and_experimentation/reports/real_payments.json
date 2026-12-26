@@ -1,0 +1,512 @@
+{
+  "source": {
+    "sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89"
+  },
+  "hours": {
+    "train": {
+      "payments": 170235,
+      "fraud": 342,
+      "from_hour": 0.0,
+      "to_hour": 33.4
+    },
+    "validation": {
+      "payments": 56745,
+      "fraud": 57,
+      "from_hour": 33.4,
+      "to_hour": 40.3
+    },
+    "test": {
+      "payments": 56746,
+      "fraud": 74,
+      "from_hour": 40.3,
+      "to_hour": 48.0
+    }
+  },
+  "policy": {
+    "review_cost": 5.0,
+    "fraud_fee": 25.0
+  },
+  "candidates": {
+    "logistic_regression": {
+      "tuned_cutoff": {
+        "average_precision": 0.696,
+        "average_precision_95": [
+          0.5898,
+          0.8012
+        ],
+        "roc_auc": 0.9725,
+        "brier": 0.0006578,
+        "log_loss": 0.003477,
+        "mean_probability": 0.001585,
+        "fraud_share": 0.001304,
+        "alerts": 96,
+        "precision": 0.5729,
+        "precision_95": [
+          0.4734,
+          0.684
+        ],
+        "recall": 0.7432,
+        "recall_95": [
+          0.65,
+          0.8467
+        ],
+        "cost": 3706,
+        "cost_95": [
+          1474,
+          6937
+        ]
+      },
+      "expected_loss": {
+        "average_precision": 0.696,
+        "average_precision_95": [
+          0.5898,
+          0.8012
+        ],
+        "roc_auc": 0.9725,
+        "brier": 0.0006578,
+        "log_loss": 0.003477,
+        "mean_probability": 0.001585,
+        "fraud_share": 0.001304,
+        "alerts": 175,
+        "precision": 0.3029,
+        "precision_95": [
+          0.2369,
+          0.3783
+        ],
+        "recall": 0.7162,
+        "recall_95": [
+          0.6136,
+          0.8228
+        ],
+        "cost": 3923,
+        "cost_95": [
+          1630,
+          7103
+        ]
+      },
+      "reliability": [
+        {
+          "payments": 33175,
+          "fraud": 2,
+          "predicted": 0.0001357,
+          "observed": 6.029e-05
+        },
+        {
+          "payments": 14950,
+          "fraud": 4,
+          "predicted": 0.0005369,
+          "observed": 0.0002676
+        },
+        {
+          "payments": 6282,
+          "fraud": 2,
+          "predicted": 0.001635,
+          "observed": 0.0003184
+        },
+        {
+          "payments": 1954,
+          "fraud": 3,
+          "predicted": 0.004939,
+          "observed": 0.001535
+        },
+        {
+          "payments": 253,
+          "fraud": 4,
+          "predicted": 0.01549,
+          "observed": 0.01581
+        },
+        {
+          "payments": 49,
+          "fraud": 5,
+          "predicted": 0.05833,
+          "observed": 0.102
+        },
+        {
+          "payments": 23,
+          "fraud": 9,
+          "predicted": 0.1482,
+          "observed": 0.3913
+        },
+        {
+          "payments": 13,
+          "fraud": 9,
+          "predicted": 0.4362,
+          "observed": 0.6923
+        },
+        {
+          "payments": 19,
+          "fraud": 9,
+          "predicted": 0.745,
+          "observed": 0.4737
+        },
+        {
+          "payments": 28,
+          "fraud": 27,
+          "predicted": 0.9823,
+          "observed": 0.9643
+        }
+      ]
+    },
+    "version_1": {
+      "tuned_cutoff": {
+        "average_precision": 0.7898,
+        "average_precision_95": [
+          0.7011,
+          0.8773
+        ],
+        "roc_auc": 0.9623,
+        "brier": 0.0005873,
+        "log_loss": 0.003518,
+        "mean_probability": 0.002093,
+        "fraud_share": 0.001304,
+        "alerts": 69,
+        "precision": 0.7971,
+        "precision_95": [
+          0.6913,
+          0.8829
+        ],
+        "recall": 0.7432,
+        "recall_95": [
+          0.6412,
+          0.8394
+        ],
+        "cost": 3459,
+        "cost_95": [
+          1190,
+          6608
+        ]
+      },
+      "expected_loss": {
+        "average_precision": 0.7898,
+        "average_precision_95": [
+          0.7011,
+          0.8773
+        ],
+        "roc_auc": 0.9623,
+        "brier": 0.0005873,
+        "log_loss": 0.003518,
+        "mean_probability": 0.002093,
+        "fraud_share": 0.001304,
+        "alerts": 286,
+        "precision": 0.2098,
+        "precision_95": [
+          0.1607,
+          0.2561
+        ],
+        "recall": 0.8108,
+        "recall_95": [
+          0.718,
+          0.8917
+        ],
+        "cost": 3527,
+        "cost_95": [
+          1765,
+          6427
+        ]
+      },
+      "reliability": [
+        {
+          "payments": 45297,
+          "fraud": 6,
+          "predicted": 5.527e-05,
+          "observed": 0.0001325
+        },
+        {
+          "payments": 5944,
+          "fraud": 1,
+          "predicted": 0.0005513,
+          "observed": 0.0001682
+        },
+        {
+          "payments": 3124,
+          "fraud": 2,
+          "predicted": 0.001727,
+          "observed": 0.0006402
+        },
+        {
+          "payments": 1609,
+          "fraud": 1,
+          "predicted": 0.005272,
+          "observed": 0.0006215
+        },
+        {
+          "payments": 484,
+          "fraud": 2,
+          "predicted": 0.01597,
+          "observed": 0.004132
+        },
+        {
+          "payments": 154,
+          "fraud": 3,
+          "predicted": 0.05302,
+          "observed": 0.01948
+        },
+        {
+          "payments": 49,
+          "fraud": 2,
+          "predicted": 0.1688,
+          "observed": 0.04082
+        },
+        {
+          "payments": 13,
+          "fraud": 1,
+          "predicted": 0.4458,
+          "observed": 0.07692
+        },
+        {
+          "payments": 9,
+          "fraud": 1,
+          "predicted": 0.7283,
+          "observed": 0.1111
+        },
+        {
+          "payments": 63,
+          "fraud": 55,
+          "predicted": 0.9932,
+          "observed": 0.873
+        }
+      ]
+    },
+    "boosted_trees": {
+      "tuned_cutoff": {
+        "average_precision": 0.798,
+        "average_precision_95": [
+          0.7097,
+          0.8858
+        ],
+        "roc_auc": 0.9864,
+        "brier": 0.0003831,
+        "log_loss": 0.002414,
+        "mean_probability": 0.001208,
+        "fraud_share": 0.001304,
+        "alerts": 117,
+        "precision": 0.5043,
+        "precision_95": [
+          0.4108,
+          0.6
+        ],
+        "recall": 0.7973,
+        "recall_95": [
+          0.6973,
+          0.8874
+        ],
+        "cost": 3358,
+        "cost_95": [
+          1096,
+          6509
+        ]
+      },
+      "expected_loss": {
+        "average_precision": 0.798,
+        "average_precision_95": [
+          0.7097,
+          0.8858
+        ],
+        "roc_auc": 0.9864,
+        "brier": 0.0003831,
+        "log_loss": 0.002414,
+        "mean_probability": 0.001208,
+        "fraud_share": 0.001304,
+        "alerts": 112,
+        "precision": 0.5089,
+        "precision_95": [
+          0.4141,
+          0.6037
+        ],
+        "recall": 0.7703,
+        "recall_95": [
+          0.6644,
+          0.8645
+        ],
+        "cost": 3386,
+        "cost_95": [
+          1092,
+          6538
+        ]
+      },
+      "reliability": [
+        {
+          "payments": 47720,
+          "fraud": 3,
+          "predicted": 7.805e-05,
+          "observed": 6.287e-05
+        },
+        {
+          "payments": 6776,
+          "fraud": 3,
+          "predicted": 0.0005256,
+          "observed": 0.0004427
+        },
+        {
+          "payments": 1852,
+          "fraud": 6,
+          "predicted": 0.001548,
+          "observed": 0.00324
+        },
+        {
+          "payments": 236,
+          "fraud": 2,
+          "predicted": 0.00515,
+          "observed": 0.008475
+        },
+        {
+          "payments": 58,
+          "fraud": 1,
+          "predicted": 0.01517,
+          "observed": 0.01724
+        },
+        {
+          "payments": 32,
+          "fraud": 2,
+          "predicted": 0.05662,
+          "observed": 0.0625
+        },
+        {
+          "payments": 14,
+          "fraud": 2,
+          "predicted": 0.1764,
+          "observed": 0.1429
+        },
+        {
+          "payments": 7,
+          "fraud": 5,
+          "predicted": 0.4793,
+          "observed": 0.7143
+        },
+        {
+          "payments": 7,
+          "fraud": 7,
+          "predicted": 0.8431,
+          "observed": 1.0
+        },
+        {
+          "payments": 44,
+          "fraud": 43,
+          "predicted": 0.9723,
+          "observed": 0.9773
+        }
+      ]
+    },
+    "scorecard": {
+      "tuned_cutoff": {
+        "average_precision": 0.7842,
+        "average_precision_95": [
+          0.6879,
+          0.8727
+        ],
+        "roc_auc": 0.9674,
+        "brier": 0.0004275,
+        "log_loss": 0.002812,
+        "mean_probability": 0.001407,
+        "fraud_share": 0.001304,
+        "alerts": 107,
+        "precision": 0.5514,
+        "precision_95": [
+          0.4498,
+          0.6501
+        ],
+        "recall": 0.7973,
+        "recall_95": [
+          0.6973,
+          0.8874
+        ],
+        "cost": 3308,
+        "cost_95": [
+          1039,
+          6447
+        ]
+      },
+      "expected_loss": {
+        "average_precision": 0.7842,
+        "average_precision_95": [
+          0.6879,
+          0.8727
+        ],
+        "roc_auc": 0.9674,
+        "brier": 0.0004275,
+        "log_loss": 0.002812,
+        "mean_probability": 0.001407,
+        "fraud_share": 0.001304,
+        "alerts": 198,
+        "precision": 0.2929,
+        "precision_95": [
+          0.2307,
+          0.3579
+        ],
+        "recall": 0.7838,
+        "recall_95": [
+          0.683,
+          0.8768
+        ],
+        "cost": 3790,
+        "cost_95": [
+          1495,
+          6887
+        ]
+      },
+      "reliability": [
+        {
+          "payments": 49407,
+          "fraud": 6,
+          "predicted": 4.567e-05,
+          "observed": 0.0001214
+        },
+        {
+          "payments": 4613,
+          "fraud": 2,
+          "predicted": 0.0005335,
+          "observed": 0.0004336
+        },
+        {
+          "payments": 1703,
+          "fraud": 4,
+          "predicted": 0.001685,
+          "observed": 0.002349
+        },
+        {
+          "payments": 654,
+          "fraud": 1,
+          "predicted": 0.005229,
+          "observed": 0.001529
+        },
+        {
+          "payments": 210,
+          "fraud": 2,
+          "predicted": 0.01603,
+          "observed": 0.009524
+        },
+        {
+          "payments": 64,
+          "fraud": 0,
+          "predicted": 0.04997,
+          "observed": 0.0
+        },
+        {
+          "payments": 24,
+          "fraud": 3,
+          "predicted": 0.1603,
+          "observed": 0.125
+        },
+        {
+          "payments": 16,
+          "fraud": 4,
+          "predicted": 0.4727,
+          "observed": 0.25
+        },
+        {
+          "payments": 10,
+          "fraud": 8,
+          "predicted": 0.7251,
+          "observed": 0.8
+        },
+        {
+          "payments": 45,
+          "fraud": 44,
+          "predicted": 0.9696,
+          "observed": 0.9778
+        }
+      ]
+    }
+  },
+  "without_alerts": 9578
+}

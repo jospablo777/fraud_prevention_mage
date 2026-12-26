@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 640" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" role="img" aria-labelledby="title">
+<title id="title">How the simulated payments are made, from real ones to Kafka</title>
+<style>
+.flow { stroke-dasharray: 2 10; }
+.moving { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow { animation: flow 0.8s linear infinite; }
+  .moving { display: inline; }
+  .still { display: none; }
+}
+@keyframes flow { to { stroke-dashoffset: -12; } }
+</style>
+<defs><marker id="head-338ced" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#338ced" stroke="#338ced" stroke-linejoin="round"/></marker><marker id="head-7d7d7d" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#7d7d7d" stroke="#7d7d7d" stroke-linejoin="round"/></marker><marker id="head-e76624" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#e76624" stroke="#e76624" stroke-linejoin="round"/></marker></defs>
+<rect x="20" y="20" width="400" height="330" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+<svg x="36" y="32" width="42" height="42" viewBox="0 0 256 256"><path d="M208,88H152V32Z" fill="#338ced" opacity="0.38"/><path fill="#efefef" d="M48,180c0,11,7.18,20,16,20a14.24,14.24,0,0,0,10.22-4.66A8,8,0,0,1,85.78,206.4,30.06,30.06,0,0,1,64,216c-17.65,0-32-16.15-32-36s14.35-36,32-36a30.06,30.06,0,0,1,21.78,9.6,8,8,0,0,1-11.56,11.06A14.24,14.24,0,0,0,64,160C55.18,160,48,169,48,180Zm79.6-8.69c-4-1.16-8.14-2.35-10.45-3.84-1.25-.81-1.23-1-1.12-1.9a4.57,4.57,0,0,1,2-3.67c4.6-3.12,15.34-1.73,19.83-.56A8,8,0,0,0,142,145.86c-2.12-.55-21-5.22-32.84,2.76a20.58,20.58,0,0,0-9,14.95c-2,15.88,13.65,20.41,23,23.11,12.06,3.49,13.12,4.92,12.78,7.59-.31,2.41-1.26,3.34-2.14,3.93-4.6,3.06-15.17,1.56-19.55.36A8,8,0,0,0,109.94,214a61.34,61.34,0,0,0,15.19,2c5.82,0,12.3-1,17.49-4.46a20.82,20.82,0,0,0,9.19-15.23C154,179,137.49,174.17,127.6,171.31Zm83.09-26.84a8,8,0,0,0-10.23,4.84L188,184.21l-12.47-34.9a8,8,0,0,0-15.07,5.38l20,56a8,8,0,0,0,15.07,0l20-56A8,8,0,0,0,210.69,144.47ZM216,88v24a8,8,0,0,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88Zm-27.31-8L160,51.31V80Z"/></svg>
+<text x="88" y="52" font-size="19" fill="#efefef" text-anchor="start" font-weight="700">Measured on real payments</text>
+<text x="88" y="74" font-size="16" fill="#a3abb5" text-anchor="start">two days of 2013, 283,726 payments</text>
+<rect x="36" y="92" width="180" height="114" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<text x="48" y="116" font-size="15" fill="#efefef" text-anchor="start" font-weight="700">Hours</text>
+<text x="204" y="116" font-size="14" fill="#a3abb5" text-anchor="end"></text>
+<rect x="224" y="92" width="180" height="114" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<text x="236" y="116" font-size="15" fill="#efefef" text-anchor="start" font-weight="700">Amounts</text>
+<text x="392" y="116" font-size="14" fill="#a3abb5" text-anchor="end"></text>
+<rect x="36" y="216" width="180" height="114" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<text x="48" y="240" font-size="15" fill="#efefef" text-anchor="start" font-weight="700">Bursts</text>
+<text x="204" y="240" font-size="14" fill="#a3abb5" text-anchor="end">±18% for 40 s</text>
+<rect x="224" y="216" width="180" height="114" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<text x="236" y="240" font-size="15" fill="#efefef" text-anchor="start" font-weight="700">Attacks</text>
+<text x="392" y="240" font-size="14" fill="#a3abb5" text-anchor="end"></text>
+<polyline points="48.0,164.8 49.6,167.9 51.3,171.5 52.9,175.2 54.6,179.2 56.2,183.4 57.9,186.5 59.5,188.0 61.1,188.5 62.8,188.1 64.4,186.6 66.1,184.6 67.7,184.7 69.3,187.1 71.0,189.5 72.6,190.5 74.3,191.4 75.9,193.0 77.6,194.0 79.2,193.5 80.8,191.8 82.5,190.0 84.1,188.9 85.8,188.2 87.4,187.1 89.1,185.6 90.7,183.7 92.3,181.1 94.0,177.5 95.6,173.4 97.3,170.0 98.9,167.3 100.5,164.8 102.2,161.4 103.8,156.5 105.5,150.1 107.1,143.7 108.8,138.9 110.4,136.0 112.0,134.6 113.7,133.9 115.3,133.6 117.0,133.2 118.6,132.8 120.3,132.5 121.9,132.5 123.5,132.8 125.2,133.5 126.8,135.0 128.5,137.0 130.1,138.8 131.7,139.4 133.4,139.1 135.0,138.7 136.7,138.0 138.3,136.8 140.0,135.4 141.6,134.3 143.2,133.4 144.9,132.6 146.5,132.6 148.2,133.6 149.8,134.7 151.5,135.2 153.1,135.0 154.7,134.4 156.4,133.8 158.0,133.5 159.7,133.5 161.3,134.3 162.9,135.3 164.6,135.6 166.2,134.6 167.9,132.8 169.5,131.5 171.2,132.1 172.8,134.3 174.4,136.3 176.1,137.1 177.7,136.3 179.4,134.8 181.0,133.4 182.7,132.2 184.3,130.7 185.9,129.3 187.6,128.3 189.2,128.0 190.9,128.7 192.5,131.7 194.1,136.9 195.8,142.5 197.4,147.2 199.1,150.8 200.7,154.2 202.4,158.0 204.0,161.7" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="48.0,191.6 49.6,188.9 51.3,184.5 52.9,178.4 54.6,170.7 56.2,162.3 57.9,154.0 59.5,147.0 61.1,142.4 62.8,140.5 64.4,141.5 66.1,144.6 67.7,149.1 69.3,154.0 71.0,158.8 72.6,163.1 74.3,167.0 75.9,170.6 77.6,174.1 79.2,177.8 80.8,181.5 82.5,184.9 84.1,187.7 85.8,189.6 87.4,190.3 89.1,189.9 90.7,188.6 92.3,186.8 94.0,185.0 95.6,183.8 97.3,183.4 98.9,183.9 100.5,185.1 102.2,186.7 103.8,188.2 105.5,188.9 107.1,188.4 108.8,186.5 110.4,182.8 112.0,177.4 113.7,170.4 115.3,161.9 117.0,152.8 118.6,143.8 120.3,136.0 121.9,130.5 123.5,128.0 125.2,128.8 126.8,132.5 128.5,138.3 130.1,145.2 131.7,152.1 133.4,158.1 135.0,162.5 136.7,165.2 138.3,166.0 140.0,165.1 141.6,162.9 143.2,159.7 144.9,156.0 146.5,152.4 148.2,149.2 149.8,146.7 151.5,145.0 153.1,144.0 154.7,143.6 156.4,143.5 158.0,143.5 159.7,143.3 161.3,143.1 162.9,142.9 164.6,143.0 166.2,143.6 167.9,144.8 169.5,146.7 171.2,149.5 172.8,152.9 174.4,156.7 176.1,160.5 177.7,164.2 179.4,167.5 181.0,170.4 182.7,173.0 184.3,175.6 185.9,178.2 187.6,181.0 189.2,183.9 190.9,186.7 192.5,189.2 194.1,191.2 195.8,192.7 197.4,193.5 199.1,193.9 200.7,194.0 202.4,193.8 204.0,193.1" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="236" y="188.147" width="5.6" height="7.8528" rx="2" fill="#338ced"/>
+<rect x="243.1" y="194.267" width="5.6" height="1.73275" rx="2" fill="#338ced"/>
+<rect x="250.2" y="194.267" width="5.6" height="1.73275" rx="2" fill="#338ced"/>
+<rect x="257.3" y="194.267" width="5.6" height="1.73275" rx="2" fill="#338ced"/>
+<rect x="264.4" y="139.747" width="5.6" height="56.2526" rx="2" fill="#338ced"/>
+<rect x="271.5" y="178.445" width="5.6" height="17.5548" rx="2" fill="#338ced"/>
+<rect x="278.6" y="158.38" width="5.6" height="37.6196" rx="2" fill="#338ced"/>
+<rect x="285.7" y="172.91" width="5.6" height="23.0904" rx="2" fill="#338ced"/>
+<rect x="292.8" y="160.658" width="5.6" height="35.342" rx="2" fill="#338ced"/>
+<rect x="299.9" y="131.337" width="5.6" height="64.6629" rx="2" fill="#338ced"/>
+<rect x="307" y="132.624" width="5.6" height="63.3761" rx="2" fill="#338ced"/>
+<rect x="314.1" y="136.091" width="5.6" height="59.9092" rx="2" fill="#338ced"/>
+<rect x="321.2" y="130" width="5.6" height="66" rx="2" fill="#338ced"/>
+<rect x="328.3" y="131.905" width="5.6" height="64.0946" rx="2" fill="#338ced"/>
+<rect x="335.4" y="137.205" width="5.6" height="58.7946" rx="2" fill="#338ced"/>
+<rect x="342.5" y="151.76" width="5.6" height="44.2396" rx="2" fill="#338ced"/>
+<rect x="349.6" y="164.443" width="5.6" height="31.5565" rx="2" fill="#338ced"/>
+<rect x="356.7" y="175.963" width="5.6" height="20.0368" rx="2" fill="#338ced"/>
+<rect x="363.8" y="184.176" width="5.6" height="11.8244" rx="2" fill="#338ced"/>
+<rect x="370.9" y="190.713" width="5.6" height="5.2874" rx="2" fill="#338ced"/>
+<rect x="378" y="195.009" width="5.6" height="0.990723" rx="2" fill="#338ced"/>
+<rect x="385.1" y="195.009" width="5.6" height="0.990723" rx="2" fill="#338ced"/>
+<polyline points="48.0,295.6 49.8,301.0 51.5,294.2 53.3,306.9 55.0,303.7 56.8,314.0 58.5,301.7 60.3,297.5 62.0,287.3 63.8,290.6 65.5,287.7 67.3,289.6 69.0,293.9 70.8,291.8 72.5,298.7 74.3,298.6 76.0,292.1 77.8,291.0 79.6,292.9 81.3,278.7 83.1,280.5 84.8,285.8 86.6,285.4 88.3,289.3 90.1,291.4 91.8,292.9 93.6,279.7 95.3,281.5 97.1,282.0 98.8,279.3 100.6,269.1 102.3,274.8 104.1,281.6 105.8,268.1 107.6,281.5 109.3,285.2 111.1,281.9 112.9,269.5 114.6,279.5 116.4,296.2 118.1,290.5 119.9,293.2 121.6,294.5 123.4,290.4 125.1,288.6 126.9,286.8 128.6,289.8 130.4,281.7 132.1,274.1 133.9,277.1 135.6,282.3 137.4,279.2 139.1,278.4 140.9,286.9 142.7,290.1 144.4,283.4 146.2,285.1 147.9,287.8 149.7,286.7 151.4,287.3 153.2,287.6 154.9,299.5 156.7,286.4 158.4,285.7 160.2,291.6 161.9,285.0 163.7,283.9 165.4,284.8 167.2,279.3 168.9,267.6 170.7,268.9 172.4,263.6 174.2,256.0 176.0,269.4 177.7,276.8 179.5,274.7 181.2,288.1 183.0,289.8 184.7,281.7 186.5,276.8 188.2,275.9 190.0,290.2 191.7,275.6 193.5,275.1 195.2,273.4 197.0,273.7 198.7,287.4 200.5,296.4 202.2,302.0 204.0,287.4" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M236 262 L392 262" stroke="#30363d" stroke-width="1.5"/>
+<circle cx="238.0" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="247.5" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="252.3" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="306.2" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="306.7" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="307.1" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="310.6" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="310.9" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="311.4" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="311.8" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="312.1" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="314.4" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="314.7" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="315.0" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="315.3" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="323.0" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="326.2" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="326.4" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="326.6" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="326.8" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="327.0" cy="262.0" r="5.8" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<path d="M236 275 L392 275" stroke="#30363d" stroke-width="1.5"/>
+<circle cx="238.0" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="301.8" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="306.1" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="310.6" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="312.1" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="317.2" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="318.2" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="321.4" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="323.2" cy="275.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<path d="M236 288 L392 288" stroke="#30363d" stroke-width="1.5"/>
+<circle cx="238.0" cy="288.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="256.1" cy="288.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="289.9" cy="288.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="292.7" cy="288.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="308.2" cy="288.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="315.6" cy="288.0" r="3.9" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="323.9" cy="288.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<path d="M236 301 L392 301" stroke="#30363d" stroke-width="1.5"/>
+<circle cx="238.0" cy="301.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="253.4" cy="301.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="263.0" cy="301.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="296.8" cy="301.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="298.6" cy="301.0" r="4.0" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<path d="M236 314 L392 314" stroke="#30363d" stroke-width="1.5"/>
+<circle cx="238.0" cy="314.0" r="3.9" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="282.1" cy="314.0" r="3.9" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="293.2" cy="314.0" r="3.9" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="305.9" cy="314.0" r="3.9" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<circle cx="320.6" cy="314.0" r="3.9" fill="#e76624" stroke="#0d1117" stroke-width="1"/>
+<rect x="20" y="370" width="400" height="250" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+<svg x="36" y="382" width="42" height="42" viewBox="0 0 256 256"><path d="M128,80a24,24,0,1,1-24-24A24,24,0,0,1,128,80Zm40,72a24,24,0,1,0,24,24A24,24,0,0,0,168,152Z" fill="#7d7d7d" opacity="0.38"/><path fill="#efefef" d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></svg>
+<text x="88" y="402" font-size="19" fill="#efefef" text-anchor="start" font-weight="700">Assumed</text>
+<text x="88" y="424" font-size="16" fill="#a3abb5" text-anchor="start">what the data set does not tell</text>
+<svg x="40" y="440" width="30" height="30" viewBox="0 0 256 256"><path d="M168,144a40,40,0,1,1-40-40A40,40,0,0,1,168,144ZM64,56A32,32,0,1,0,96,88,32,32,0,0,0,64,56Zm128,0a32,32,0,1,0,32,32A32,32,0,0,0,192,56Z" fill="#338ced" opacity="0.38"/><path fill="#efefef" d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1,0-16,24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.85,8,57,57,0,0,0-98.15,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/></svg>
+<text x="88" y="461" font-size="17" fill="#efefef" text-anchor="start">20,000 cardholders with habits</text>
+<svg x="40" y="474" width="30" height="30" viewBox="0 0 256 256"><path d="M224,96v16a32,32,0,0,1-64,0V96H96v16a32,32,0,0,1-64,0V96L46.34,45.8A8,8,0,0,1,54,40H202a8,8,0,0,1,7.69,5.8Z" fill="#338ced" opacity="0.38"/><path fill="#efefef" d="M231.69,93.81,217.35,43.6A16.07,16.07,0,0,0,202,32H54A16.07,16.07,0,0,0,38.65,43.6L24.31,93.81A7.94,7.94,0,0,0,24,96v16a40,40,0,0,0,16,32v72a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V144a40,40,0,0,0,16-32V96A7.94,7.94,0,0,0,231.69,93.81ZM54,48H202l11.42,40H42.61Zm98,56v8a24,24,0,0,1-48,0v-8ZM51.06,132.2A24,24,0,0,1,40,112v-8H88v8a24,24,0,0,1-35.12,21.26A7.88,7.88,0,0,0,51.06,132.2ZM200,208H56V151.2a40.57,40.57,0,0,0,8,.8,40,40,0,0,0,32-16,40,40,0,0,0,64,0,40,40,0,0,0,32,16,40.57,40.57,0,0,0,8-.8Zm16-96a24,24,0,0,1-11.07,20.2,8.08,8.08,0,0,0-1.8,1.05A24,24,0,0,1,168,112v-8h48Z"/></svg>
+<text x="88" y="495" font-size="17" fill="#efefef" text-anchor="start">3,076 shops in 38 cities</text>
+<svg x="40" y="508" width="30" height="30" viewBox="0 0 256 256"><path d="M192,56V200H64V56Z" fill="#338ced" opacity="0.38"/><path fill="#efefef" d="M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM72,64H184V192H72Zm8-32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z"/></svg>
+<text x="88" y="529" font-size="17" fill="#efefef" text-anchor="start">phones, laptops and trips</text>
+<svg x="40" y="542" width="30" height="30" viewBox="0 0 256 256"><path d="M104,180a28,28,0,1,1-28-28A28,28,0,0,1,104,180Zm76-28a28,28,0,1,0,28,28A28,28,0,0,0,180,152ZM166.11,51.29a8,8,0,0,0-12.7-.29L140.47,66a16,16,0,0,1-24.94,0L102.59,51a8,8,0,0,0-12.7.29L40,120H216Z" fill="#e76624" opacity="0.38"/><path fill="#efefef" d="M248,112H220.08l-47.5-65.41a16,16,0,0,0-25.31-.72l-12.85,14.9-.2.23a7.95,7.95,0,0,1-12.44,0l-.2-.23-12.85-14.9a16,16,0,0,0-25.31.72L35.92,112H8a8,8,0,0,0,0,16H248a8,8,0,0,0,0-16ZM96.34,56l.19.24,12.85,14.89a24,24,0,0,0,37.24,0l12.85-14.89c.06-.08.1-.16.17-.24l40.66,56H55.69ZM180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144ZM76,200a20,20,0,1,1,20-20A20,20,0,0,1,76,200Zm104,0a20,20,0,1,1,20-20A20,20,0,0,1,180,200Z"/></svg>
+<text x="88" y="563" font-size="17" fill="#efefef" text-anchor="start">six ways to commit fraud</text>
+<svg x="40" y="576" width="30" height="30" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#338ced" opacity="0.38"/><path fill="#efefef" d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"/></svg>
+<text x="88" y="597" font-size="17" fill="#efefef" text-anchor="start">how late a victim calls the bank</text>
+<rect x="480" y="20" width="340" height="600" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+<svg x="496" y="32" width="42" height="42" viewBox="0 0 256 256"><path d="M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z" fill="#338ced" opacity="0.38"/><path fill="#efefef" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-68-76a12,12,0,1,1-12-12A12,12,0,0,1,140,132Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,132ZM96,172a12,12,0,1,1-12-12A12,12,0,0,1,96,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,140,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,172Z"/></svg>
+<text x="548" y="52" font-size="19" fill="#efefef" text-anchor="start" font-weight="700">One day</text>
+<text x="548" y="74" font-size="16" fill="#a3abb5" text-anchor="start">always the same for a seed</text>
+<rect x="496" y="96" width="308" height="160" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<svg x="508" y="108" width="46" height="46" viewBox="0 0 256 256"><path d="M232,96v96a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V96Z" fill="#338ced" opacity="0.38"/><path fill="#efefef" d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,16V88H32V64Zm0,128H32V104H224v88Zm-16-24a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h32A8,8,0,0,1,208,168Zm-64,0a8,8,0,0,1-8,8H120a8,8,0,0,1,0-16h16A8,8,0,0,1,144,168Z"/></svg>
+<text x="566" y="138" font-size="18" fill="#efefef" text-anchor="start" font-weight="700">Purchases</text>
+<text x="512" y="180" font-size="17" fill="#a3abb5" text-anchor="start">46,000 on average. People go out</text>
+<text x="512" y="204" font-size="17" fill="#a3abb5" text-anchor="start">at their hours, to shops they</text>
+<text x="512" y="228" font-size="17" fill="#a3abb5" text-anchor="start">know, and pay what people pay.</text>
+<rect x="496" y="270" width="308" height="160" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<svg x="508" y="282" width="46" height="46" viewBox="0 0 256 256"><path d="M104,180a28,28,0,1,1-28-28A28,28,0,0,1,104,180Zm76-28a28,28,0,1,0,28,28A28,28,0,0,0,180,152ZM166.11,51.29a8,8,0,0,0-12.7-.29L140.47,66a16,16,0,0,1-24.94,0L102.59,51a8,8,0,0,0-12.7.29L40,120H216Z" fill="#e76624" opacity="0.38"/><path fill="#efefef" d="M248,112H220.08l-47.5-65.41a16,16,0,0,0-25.31-.72l-12.85,14.9-.2.23a7.95,7.95,0,0,1-12.44,0l-.2-.23-12.85-14.9a16,16,0,0,0-25.31.72L35.92,112H8a8,8,0,0,0,0,16H248a8,8,0,0,0,0-16ZM96.34,56l.19.24,12.85,14.89a24,24,0,0,0,37.24,0l12.85-14.89c.06-.08.1-.16.17-.24l40.66,56H55.69ZM180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144ZM76,200a20,20,0,1,1,20-20A20,20,0,0,1,76,200Zm104,0a20,20,0,1,1,20-20A20,20,0,0,1,180,200Z"/></svg>
+<text x="566" y="312" font-size="18" fill="#efefef" text-anchor="start" font-weight="700">Attacks</text>
+<text x="512" y="354" font-size="17" fill="#a3abb5" text-anchor="start">About 50. Each one replays the</text>
+<text x="512" y="378" font-size="17" fill="#a3abb5" text-anchor="start">gaps and amounts of a real</text>
+<text x="512" y="402" font-size="17" fill="#a3abb5" text-anchor="start">attack, in one of the schemes.</text>
+<rect x="496" y="444" width="308" height="160" rx="10" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<svg x="508" y="456" width="46" height="46" viewBox="0 0 256 256"><path d="M215.94,182.08A48.33,48.33,0,0,1,168,224,136,136,0,0,1,32,88,48.33,48.33,0,0,1,73.92,40.06a8,8,0,0,1,8.3,4.8l21.13,47.2a8,8,0,0,1-.66,7.53L81.32,125a7.93,7.93,0,0,0-.54,7.81c8.27,16.93,25.77,34.22,42.75,42.41a7.92,7.92,0,0,0,7.83-.59l25-21.3a8,8,0,0,1,7.59-.69l47.16,21.13A8,8,0,0,1,215.94,182.08Z" fill="#7d7d7d" opacity="0.38"/><path fill="#efefef" d="M144.27,45.93a8,8,0,0,1,9.8-5.66,86.22,86.22,0,0,1,61.66,61.66,8,8,0,0,1-5.66,9.8A8.23,8.23,0,0,1,208,112a8,8,0,0,1-7.73-5.94,70.35,70.35,0,0,0-50.33-50.33A8,8,0,0,1,144.27,45.93Zm-2.33,41.8c13.79,3.68,22.65,12.54,26.33,26.33A8,8,0,0,0,176,120a8.23,8.23,0,0,0,2.07-.27,8,8,0,0,0,5.66-9.8c-5.12-19.16-18.5-32.54-37.66-37.66a8,8,0,1,0-4.13,15.46Zm81.94,95.35A56.26,56.26,0,0,1,168,232C88.6,232,24,167.4,24,88A56.26,56.26,0,0,1,72.92,32.12a16,16,0,0,1,16.62,9.52l21.12,47.15,0,.12A16,16,0,0,1,109.39,104c-.18.27-.37.52-.57.77L88,129.45c7.49,15.22,23.41,31,38.83,38.51l24.34-20.71a8.12,8.12,0,0,1,.75-.56,16,16,0,0,1,15.17-1.4l.13.06,47.11,21.11A16,16,0,0,1,223.88,183.08Zm-15.88-2s-.07,0-.11,0h0l-47-21.05-24.35,20.71a8.44,8.44,0,0,1-.74.56,16,16,0,0,1-15.75,1.14c-18.73-9.05-37.4-27.58-46.46-46.11a16,16,0,0,1,1-15.7,6.13,6.13,0,0,1,.57-.77L96,95.15l-21-47a.61.61,0,0,1,0-.12A40.2,40.2,0,0,0,40,88,128.14,128.14,0,0,0,168,216,40.21,40.21,0,0,0,208,181.07Z"/></svg>
+<text x="566" y="486" font-size="18" fill="#efefef" text-anchor="start" font-weight="700">Reports</text>
+<text x="512" y="528" font-size="17" fill="#a3abb5" text-anchor="start">Five in six victims call the bank.</text>
+<text x="512" y="552" font-size="17" fill="#a3abb5" text-anchor="start">Seven in ten calls come within a</text>
+<text x="512" y="576" font-size="17" fill="#a3abb5" text-anchor="start">day, some after weeks.</text>
+<path d="M420 185 L474 185" fill="none" stroke="#338ced" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-338ced)"/>
+<path d="M420 185 L474 185" fill="none" stroke="#338ced" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<path d="M420 495 L474 495" fill="none" stroke="#7d7d7d" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-7d7d7d)"/>
+<path d="M420 495 L474 495" fill="none" stroke="#7d7d7d" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<rect x="880" y="20" width="340" height="330" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+<svg x="896" y="34" width="38" height="38" viewBox="0 0 128 128"><path d="M86.758 70.89c-4.992 0-9.465 2.208-12.528 5.68l-7.851-5.547a21.275 21.275 0 001.312-7.32c0-2.531-.46-4.95-1.27-7.203l7.837-5.488c3.062 3.457 7.523 5.652 12.5 5.652 9.207 0 16.703-7.48 16.703-16.672 0-9.195-7.496-16.672-16.703-16.672-9.211 0-16.707 7.477-16.707 16.672 0 1.645.25 3.23.699 4.735l-7.84 5.488a21.578 21.578 0 00-13.36-7.746v-9.43c7.567-1.586 13.27-8.293 13.27-16.312C62.82 7.53 55.324.055 46.117.055c-9.21 0-16.707 7.476-16.707 16.672 0 7.91 5.555 14.539 12.969 16.238v9.547c-10.117 1.773-17.84 10.59-17.84 21.191 0 10.652 7.797 19.5 17.992 21.211V95c-7.492 1.64-13.12 8.309-13.12 16.273 0 9.196 7.495 16.672 16.706 16.672 9.207 0 16.703-7.476 16.703-16.672 0-7.964-5.629-14.632-13.117-16.273V84.914a21.592 21.592 0 0013.133-7.625l7.902 5.586a16.45 16.45 0 00-.687 4.688c0 9.195 7.496 16.671 16.707 16.671 9.207 0 16.703-7.476 16.703-16.671 0-9.196-7.496-16.672-16.703-16.672zm0-38.984c4.465 0 8.097 3.63 8.097 8.086 0 4.453-3.632 8.082-8.097 8.082-4.469 0-8.102-3.629-8.102-8.082 0-4.457 3.633-8.086 8.102-8.086zm-48.742-15.18c0-4.456 3.632-8.081 8.101-8.081 4.465 0 8.098 3.625 8.098 8.082 0 4.457-3.633 8.082-8.098 8.082-4.469 0-8.101-3.625-8.101-8.082zm16.199 94.547c0 4.457-3.633 8.082-8.098 8.082-4.469 0-8.101-3.625-8.101-8.082 0-4.457 3.632-8.082 8.101-8.082 4.465 0 8.098 3.625 8.098 8.082zm-8.102-36.296c-6.226 0-11.293-5.059-11.293-11.274 0-6.219 5.067-11.277 11.293-11.277 6.23 0 11.297 5.058 11.297 11.277 0 6.215-5.066 11.274-11.297 11.274zm40.645 20.668c-4.469 0-8.102-3.625-8.102-8.082 0-4.458 3.633-8.083 8.102-8.083 4.465 0 8.097 3.625 8.097 8.082 0 4.458-3.632 8.083-8.097 8.083zm0 0" fill="#efefef"/></svg>
+<text x="940" y="52" font-size="19" fill="#efefef" text-anchor="start" font-weight="700">The live stream</text>
+<text x="940" y="74" font-size="16" fill="#a3abb5" text-anchor="start">from day 56 on, at any speed</text>
+<path d="M910 100 H1130 A9 19.0 0 0 1 1130 138 H910 A9 19.0 0 0 1 910 100 Z" fill="#161b22" stroke="#338ced" stroke-width="2"/><ellipse cx="1130" cy="119.0" rx="9" ry="19.0" fill="#338ced" fill-opacity="0.22" stroke="#338ced" stroke-width="2"/>
+<text x="1013.25" y="124.5" font-size="15" fill="#efefef" text-anchor="middle" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">payments</text>
+<path d="M910 150 H1130 A9 19.0 0 0 1 1130 188 H910 A9 19.0 0 0 1 910 150 Z" fill="#161b22" stroke="#7d7d7d" stroke-width="2"/><ellipse cx="1130" cy="169.0" rx="9" ry="19.0" fill="#7d7d7d" fill-opacity="0.22" stroke="#7d7d7d" stroke-width="2"/>
+<text x="1013.25" y="174.5" font-size="15" fill="#efefef" text-anchor="middle" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">fraud-reports</text>
+<path d="M910 200 H1130 A9 19.0 0 0 1 1130 238 H910 A9 19.0 0 0 1 910 200 Z" fill="#161b22" stroke="#7d7d7d" stroke-width="2"/><ellipse cx="1130" cy="219.0" rx="9" ry="19.0" fill="#7d7d7d" fill-opacity="0.22" stroke="#7d7d7d" stroke-width="2"/>
+<text x="1013.25" y="224.5" font-size="15" fill="#efefef" text-anchor="middle" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">simulator-clock</text>
+<text x="898" y="268" font-size="17" fill="#a3abb5" text-anchor="start">A transaction holds a batch and the</text>
+<text x="898" y="292" font-size="17" fill="#a3abb5" text-anchor="start">clock. After a crash nothing is</text>
+<text x="898" y="316" font-size="17" fill="#a3abb5" text-anchor="start">missing and nothing comes twice.</text>
+<path d="M820 185 L874 185" fill="none" stroke="#338ced" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-338ced)"/>
+<path d="M820 185 L874 185" fill="none" stroke="#338ced" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<rect x="880" y="370" width="340" height="250" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+<svg x="894" y="382" width="44" height="44" viewBox="0 0 256 256"><path d="M208,216H48a8,8,0,0,1-6.86-12.12l30.48-50.8h0c13.23-2.48,32-1.41,56.37,10.92,32.25,16.33,54.75,12.91,67.5,7.65h0l19.34,32.23A8,8,0,0,1,208,216Z" fill="#e76624" opacity="0.38"/><path fill="#efefef" d="M221.69,199.77,160,96.92V40h8a8,8,0,0,0,0-16H88a8,8,0,0,0,0,16h8V96.92L34.31,199.77A16,16,0,0,0,48,224H208a16,16,0,0,0,13.72-24.23ZM110.86,103.25A7.93,7.93,0,0,0,112,99.14V40h32V99.14a7.93,7.93,0,0,0,1.14,4.11L183.36,167c-12,2.37-29.07,1.37-51.75-10.11-15.91-8.05-31.05-12.32-45.22-12.81ZM48,208l28.54-47.58c14.25-1.73,30.31,1.85,47.82,10.72,19,9.61,35,12.88,48,12.88a69.89,69.89,0,0,0,19.55-2.7L208,208Z"/></svg>
+<text x="948" y="402" font-size="19" fill="#efefef" text-anchor="start" font-weight="700">The training</text>
+<text x="948" y="424" font-size="16" fill="#a3abb5" text-anchor="start">days 0 to 55, without Kafka</text>
+<text x="898" y="470" font-size="17" fill="#a3abb5" text-anchor="start">It calls the same function for the</text>
+<text x="898" y="494" font-size="17" fill="#a3abb5" text-anchor="start">same days. So the model learns</text>
+<text x="898" y="518" font-size="17" fill="#a3abb5" text-anchor="start">from the bank that the stream</text>
+<text x="898" y="542" font-size="17" fill="#a3abb5" text-anchor="start">shows, and tests can compute what</text>
+<text x="898" y="566" font-size="17" fill="#a3abb5" text-anchor="start">the stores must hold.</text>
+<path d="M820 495 L874 495" fill="none" stroke="#e76624" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-e76624)"/>
+<path d="M820 495 L874 495" fill="none" stroke="#e76624" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+</svg>

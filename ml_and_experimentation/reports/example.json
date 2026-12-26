@@ -1,0 +1,583 @@
+{
+  "base": -10.9022,
+  "fraud_fee": 25.0,
+  "review_cost": 5.0,
+  "history": [
+    {
+      "event_time": "2026-01-19T21:13:26.703Z",
+      "amount": 27.83,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.001803
+    },
+    {
+      "event_time": "2026-01-19T21:22:17.754Z",
+      "amount": 38.63,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.000183
+    },
+    {
+      "event_time": "2026-01-19T21:31:51.112Z",
+      "amount": 4.13,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.000118
+    },
+    {
+      "event_time": "2026-01-21T09:00:10.606Z",
+      "amount": 125.0,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 0.00026
+    },
+    {
+      "event_time": "2026-01-21T09:01:37.322Z",
+      "amount": 19.99,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 1.3e-05
+    },
+    {
+      "event_time": "2026-01-21T09:02:46.927Z",
+      "amount": 125.0,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 7e-06
+    },
+    {
+      "event_time": "2026-01-21T10:26:30.802Z",
+      "amount": 1.0,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.001489
+    },
+    {
+      "event_time": "2026-01-21T10:49:39.390Z",
+      "amount": 28.68,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.000268
+    },
+    {
+      "event_time": "2026-01-21T10:56:42.128Z",
+      "amount": 1.98,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.001464
+    },
+    {
+      "event_time": "2026-01-21T10:56:56.145Z",
+      "amount": 7.56,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.057259
+    },
+    {
+      "event_time": "2026-01-23T12:40:33.945Z",
+      "amount": 9.24,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 4.1e-05
+    },
+    {
+      "event_time": "2026-01-23T12:50:03.955Z",
+      "amount": 7.87,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 3e-06
+    },
+    {
+      "event_time": "2026-01-23T14:48:21.024Z",
+      "amount": 35.95,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 1.5e-05
+    },
+    {
+      "event_time": "2026-01-24T21:24:27.751Z",
+      "amount": 84.97,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 0.00027
+    },
+    {
+      "event_time": "2026-01-24T21:24:45.609Z",
+      "amount": 1.0,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 3e-06
+    },
+    {
+      "event_time": "2026-01-24T22:33:57.156Z",
+      "amount": 235.53,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 6.8e-05
+    },
+    {
+      "event_time": "2026-01-26T13:23:59.387Z",
+      "amount": 140.7,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 3.9e-05
+    },
+    {
+      "event_time": "2026-01-28T10:57:38.342Z",
+      "amount": 71.94,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 4.6e-05
+    },
+    {
+      "event_time": "2026-01-28T10:59:41.098Z",
+      "amount": 15.0,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 2e-06
+    },
+    {
+      "event_time": "2026-01-28T11:22:17.112Z",
+      "amount": 56.86,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.0
+    },
+    {
+      "event_time": "2026-01-29T21:27:39.273Z",
+      "amount": 49.9,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 5e-06
+    },
+    {
+      "event_time": "2026-01-29T21:28:10.381Z",
+      "amount": 0.76,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 5e-06
+    },
+    {
+      "event_time": "2026-01-29T21:47:50.592Z",
+      "amount": 178.14,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 1e-05
+    },
+    {
+      "event_time": "2026-01-29T21:48:32.279Z",
+      "amount": 82.96,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 5e-05
+    },
+    {
+      "event_time": "2026-01-30T11:45:25.226Z",
+      "amount": 12.31,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 1.1e-05
+    },
+    {
+      "event_time": "2026-01-30T11:54:11.049Z",
+      "amount": 20.0,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 1e-05
+    },
+    {
+      "event_time": "2026-01-31T03:12:36.624Z",
+      "amount": 10.59,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.00058
+    },
+    {
+      "event_time": "2026-02-03T10:33:12.667Z",
+      "amount": 1.44,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 3e-05
+    },
+    {
+      "event_time": "2026-02-03T23:47:22.148Z",
+      "amount": 183.4,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 7e-06
+    },
+    {
+      "event_time": "2026-02-04T00:05:07.521Z",
+      "amount": 113.16,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 7.1e-05
+    },
+    {
+      "event_time": "2026-02-06T11:22:04.156Z",
+      "amount": 398.7,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 0.000298
+    },
+    {
+      "event_time": "2026-02-08T23:12:05.887Z",
+      "amount": 1.0,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 4.6e-05
+    },
+    {
+      "event_time": "2026-02-09T22:57:04.102Z",
+      "amount": 9.99,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 3.3e-05
+    },
+    {
+      "event_time": "2026-02-11T10:33:38.059Z",
+      "amount": 0.76,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.000305
+    },
+    {
+      "event_time": "2026-02-11T22:11:23.856Z",
+      "amount": 150.0,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 7.9e-05
+    },
+    {
+      "event_time": "2026-02-13T08:54:59.764Z",
+      "amount": 29.99,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 0.000538
+    },
+    {
+      "event_time": "2026-02-13T08:55:19.543Z",
+      "amount": 240.0,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 5.5e-05
+    },
+    {
+      "event_time": "2026-02-15T22:26:37.507Z",
+      "amount": 19.65,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 6.2e-05
+    },
+    {
+      "event_time": "2026-02-15T22:32:57.883Z",
+      "amount": 94.58,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 5e-05
+    },
+    {
+      "event_time": "2026-02-16T11:28:36.992Z",
+      "amount": 1.0,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 4.6e-05
+    },
+    {
+      "event_time": "2026-02-16T11:32:28.928Z",
+      "amount": 9.17,
+      "channel": "chip",
+      "city": "Valencia",
+      "probability": 0.0
+    },
+    {
+      "event_time": "2026-02-18T10:42:59.874Z",
+      "amount": 0.89,
+      "channel": "contactless",
+      "city": "Valencia",
+      "probability": 1e-06
+    },
+    {
+      "event_time": "2026-02-19T22:32:52.706Z",
+      "amount": 5.0,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 0.000296
+    },
+    {
+      "event_time": "2026-02-19T22:53:51.468Z",
+      "amount": 9.03,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 2.3e-05
+    },
+    {
+      "event_time": "2026-02-19T23:14:31.832Z",
+      "amount": 256.7,
+      "channel": "online",
+      "city": "Valencia",
+      "probability": 3.7e-05
+    },
+    {
+      "event_time": "2026-02-24T10:58:47.758Z",
+      "amount": 57.1,
+      "channel": "chip",
+      "city": "Madrid",
+      "probability": 1e-06
+    }
+  ],
+  "profile_before": {
+    "payments": 46,
+    "usual_amount": 22.44,
+    "shops": 21,
+    "devices": [
+      "ad34b1696bae48fa"
+    ],
+    "countries": [
+      "ES"
+    ],
+    "categories": {
+      "marketplace": 6,
+      "digital_goods": 13,
+      "leisure": 6,
+      "fuel": 6,
+      "restaurants": 2,
+      "transport": 3,
+      "travel": 1,
+      "clothing": 2,
+      "food_delivery": 1,
+      "electronics": 3,
+      "groceries": 3
+    }
+  },
+  "attack": [
+    {
+      "scheme": "stolen_number",
+      "payment": {
+        "payment_id": "dfb0e806f25cd3b8",
+        "event_time": "2026-02-24T15:51:25.093Z",
+        "card_id": "card-19999",
+        "amount": 51.27,
+        "merchant_id": "shop-2870",
+        "category": "digital_goods",
+        "channel": "online",
+        "device_id": "ccf915398a508ea5",
+        "city": "Lisbon",
+        "country": "PT",
+        "latitude": 38.72,
+        "longitude": -9.14
+      },
+      "features": {
+        "amount": 51.27,
+        "times_usual_amount": 2.233,
+        "spent_24h": 108.37,
+        "payments_1h": 1,
+        "payments_24h": 2,
+        "small_payments_1h": 0,
+        "same_amount_1h": 1,
+        "minutes_since_last": 292.622,
+        "travel_kmh": 103.1,
+        "shop_days": 0.0,
+        "device_days": 0.0,
+        "country_days": 0.0,
+        "category_share": 0.2414,
+        "hour_share": 0.0185,
+        "history_days": 14.0,
+        "channel": "online",
+        "category": "digital_goods"
+      },
+      "points": {
+        "amount": 0.276,
+        "times_usual_amount": -0.234,
+        "spent_24h": 0.034,
+        "payments_1h": 0.045,
+        "payments_24h": 0.068,
+        "small_payments_1h": -0.108,
+        "same_amount_1h": -0.007,
+        "minutes_since_last": 1.26,
+        "travel_kmh": 0.929,
+        "shop_days": 0.228,
+        "device_days": 2.488,
+        "country_days": 3.609,
+        "category_share": 0.001,
+        "hour_share": 1.922,
+        "history_days": 0.777,
+        "channel": 2.354,
+        "category": 0.902
+      },
+      "sentences": {
+        "amount": "Amount of \u20ac51.27",
+        "times_usual_amount": "2.2 times the usual amount of the card",
+        "spent_24h": "\u20ac108.37 spent in 24 hours",
+        "payments_1h": "1 payment in the last hour",
+        "payments_24h": "2 payments in the last 24 hours",
+        "small_payments_1h": "0 payments of up to \u20ac2.00 in the last hour",
+        "same_amount_1h": "1 payment of \u20ac51.27 in the last hour",
+        "minutes_since_last": "5 hours after the payment before",
+        "travel_kmh": "103 km/h from the place of the payment before",
+        "shop_days": "First payment in this shop",
+        "device_days": "First payment with this device",
+        "country_days": "First payment in this country",
+        "category_share": "24% of the card's payments are for digital goods",
+        "hour_share": "2% of the card's payments are made at this time of day",
+        "history_days": "Card known for 14 days or more",
+        "channel": "Online payment",
+        "category": "The shop sells digital goods"
+      },
+      "probability": 0.974506,
+      "expected_loss": 74.33
+    },
+    {
+      "scheme": "stolen_number",
+      "payment": {
+        "payment_id": "0654ff896bc1cdb0",
+        "event_time": "2026-02-24T15:54:51.167Z",
+        "card_id": "card-19999",
+        "amount": 866.03,
+        "merchant_id": "shop-2870",
+        "category": "digital_goods",
+        "channel": "online",
+        "device_id": "ccf915398a508ea5",
+        "city": "Lisbon",
+        "country": "PT",
+        "latitude": 38.72,
+        "longitude": -9.14
+      },
+      "features": {
+        "amount": 866.03,
+        "times_usual_amount": 36.449,
+        "spent_24h": 974.4,
+        "payments_1h": 2,
+        "payments_24h": 3,
+        "small_payments_1h": 0,
+        "same_amount_1h": 1,
+        "minutes_since_last": 3.435,
+        "travel_kmh": 0.0,
+        "shop_days": 0.0024,
+        "device_days": 0.0024,
+        "country_days": 0.0024,
+        "category_share": 0.2542,
+        "hour_share": 0.0364,
+        "history_days": 14.0,
+        "channel": "online",
+        "category": "digital_goods"
+      },
+      "points": {
+        "amount": 1.842,
+        "times_usual_amount": 1.407,
+        "spent_24h": 0.098,
+        "payments_1h": 0.006,
+        "payments_24h": 0.047,
+        "small_payments_1h": -0.108,
+        "same_amount_1h": -0.007,
+        "minutes_since_last": -1.323,
+        "travel_kmh": -0.028,
+        "shop_days": 3.559,
+        "device_days": 2.373,
+        "country_days": 3.458,
+        "category_share": -0.004,
+        "hour_share": 1.468,
+        "history_days": 0.808,
+        "channel": 2.343,
+        "category": 2.224
+      },
+      "sentences": {
+        "amount": "Amount of \u20ac866.03",
+        "times_usual_amount": "36.4 times the usual amount of the card",
+        "spent_24h": "\u20ac974.40 spent in 24 hours",
+        "payments_1h": "2 payments in the last hour",
+        "payments_24h": "3 payments in the last 24 hours",
+        "small_payments_1h": "0 payments of up to \u20ac2.00 in the last hour",
+        "same_amount_1h": "1 payment of \u20ac866.03 in the last hour",
+        "minutes_since_last": "3 minutes after the payment before",
+        "travel_kmh": "0 km/h from the place of the payment before",
+        "shop_days": "The card met this shop 3 minutes ago",
+        "device_days": "The card met this device 3 minutes ago",
+        "country_days": "The card met this country 3 minutes ago",
+        "category_share": "25% of the card's payments are for digital goods",
+        "hour_share": "4% of the card's payments are made at this time of day",
+        "history_days": "Card known for 14 days or more",
+        "channel": "Online payment",
+        "category": "The shop sells digital goods"
+      },
+      "probability": 0.999296,
+      "expected_loss": 890.4
+    },
+    {
+      "scheme": "stolen_number",
+      "payment": {
+        "payment_id": "6d881a71a1d7277a",
+        "event_time": "2026-02-24T16:06:33.492Z",
+        "card_id": "card-19999",
+        "amount": 217.97,
+        "merchant_id": "shop-2870",
+        "category": "digital_goods",
+        "channel": "online",
+        "device_id": "ccf915398a508ea5",
+        "city": "Lisbon",
+        "country": "PT",
+        "latitude": 38.72,
+        "longitude": -9.14
+      },
+      "features": {
+        "amount": 217.97,
+        "times_usual_amount": 8.579,
+        "spent_24h": 1192.37,
+        "payments_1h": 3,
+        "payments_24h": 4,
+        "small_payments_1h": 0,
+        "same_amount_1h": 1,
+        "minutes_since_last": 11.705,
+        "travel_kmh": 0.0,
+        "shop_days": 0.0105,
+        "device_days": 0.0105,
+        "country_days": 0.0105,
+        "category_share": 0.2667,
+        "hour_share": 0.0536,
+        "history_days": 14.0,
+        "channel": "online",
+        "category": "digital_goods"
+      },
+      "points": {
+        "amount": 1.204,
+        "times_usual_amount": 0.369,
+        "spent_24h": 0.073,
+        "payments_1h": -0.204,
+        "payments_24h": 0.029,
+        "small_payments_1h": -0.108,
+        "same_amount_1h": -0.007,
+        "minutes_since_last": -1.069,
+        "travel_kmh": -0.03,
+        "shop_days": 3.538,
+        "device_days": 2.317,
+        "country_days": 3.165,
+        "category_share": -0.026,
+        "hour_share": 0.879,
+        "history_days": 0.808,
+        "channel": 2.348,
+        "category": 1.786
+      },
+      "sentences": {
+        "amount": "Amount of \u20ac217.97",
+        "times_usual_amount": "8.6 times the usual amount of the card",
+        "spent_24h": "\u20ac1,192.37 spent in 24 hours",
+        "payments_1h": "3 payments in the last hour",
+        "payments_24h": "4 payments in the last 24 hours",
+        "small_payments_1h": "0 payments of up to \u20ac2.00 in the last hour",
+        "same_amount_1h": "1 payment of \u20ac217.97 in the last hour",
+        "minutes_since_last": "12 minutes after the payment before",
+        "travel_kmh": "0 km/h from the place of the payment before",
+        "shop_days": "The card met this shop 15 minutes ago",
+        "device_days": "The card met this device 15 minutes ago",
+        "country_days": "The card met this country 15 minutes ago",
+        "category_share": "27% of the card's payments are for digital goods",
+        "hour_share": "5% of the card's payments are made at this time of day",
+        "history_days": "Card known for 14 days or more",
+        "channel": "Online payment",
+        "category": "The shop sells digital goods"
+      },
+      "probability": 0.984766,
+      "expected_loss": 239.27
+    }
+  ]
+}

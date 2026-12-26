@@ -1,0 +1,198 @@
+"""Cases for the analysts, the largest expected loss first."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import streamlit as st
+
+from fraud_prevention_pipeline.explanations import plain
+from risk_viewer import cases, charts, shared
+
+DETECTORS = {"Any": "", "Model": "model", "Card testing rule": "card_testing"}
+HISTORY = 40
+
+
+def table_columns() -> dict[str, Any]:
+    """The columns of a list of cases, and how each looks."""
+    column = st.column_config
+    return {
+        "event_time": column.DatetimeColumn("Time", format="ddd D MMM, HH:mm", timezone="UTC"),
+        "amount": column.NumberColumn("Amount", format="euro"),
+        "fraud_probability": column.ProgressColumn("Probability of fraud", format="percent"),
+        "expected_loss": column.NumberColumn("Expected loss", format="euro"),
+        "reasons": column.TextColumn("Why", width="large"),
+        "category": "Shop sells",
+        "channel": "Channel",
+        "city": "City",
+        "card_id": "Card",
+    }
+
+
+@shared.guarded
+def render() -> None:
+    shared.header(
+        "Review queue",
+        "The largest expected loss comes first: the probability of fraud times what the "
+        "payment would cost.",
+    )
+    filters = st.columns([2, 2, 3], vertical_alignment="bottom")
+    analyst = filters[0].text_input(
+        "Your name", key="analyst", placeholder="Recorded with each decision"
+    )
+    status = filters[1].segmented_control("Status", ["Open", "All"], default="Open", required=True)
+    detector = filters[2].segmented_control("Found by", DETECTORS, default="Any", required=True)
+
+    queue = cases.queue(only_open=status == "Open", detector=DETECTORS[detector])
+    if not queue:
+        st.info("No cases match.")
+        return
+    columns = table_columns() | ({} if status == "Open" else {"state": "State"})
+    picked = st.dataframe(
+        [row | {"state": state(row), "category": plain(row["category"])} for row in queue],
+        width="stretch",
+        height=320,
+        hide_index=True,
+        column_config=columns,
+        column_order=list(columns),
+        on_select="rerun",
+        selection_mode="single-row",
+        key="queue",
+    )
+    if len(queue) == cases.LONGEST_QUEUE:
+        st.caption(f"The first {len(queue)} cases. Others move up as these are decided.")
+    rows = picked.selection.rows
+    case(queue[rows[0] if rows and rows[0] < len(queue) else 0], analyst.strip())
+
+
+def state(payment: dict[str, Any]) -> str:
+    """What became of a case."""
+    if payment["decision"]:
+        return f"{payment['decision']}, says {payment['analyst']}"
+    if payment["reported_at"]:
+        return "reported by the cardholder"
+    return "open" if payment["is_open"] else "closed after a week"
+
+
+def case(payment: dict[str, Any], analyst: str) -> None:
+    """One payment with its evidence, its card, its device and the two decisions."""
+    with st.container(border=True):
+        facts, evidence = st.columns([2, 5], gap="large")
+        with facts:
+            describe(payment)
+            decide(payment, analyst)
+        with evidence:
+            why, card, device = st.tabs(["Why", "The card", "The device"])
+            with why:
+                reasons(payment)
+            with card:
+                card_history(payment)
+            with device:
+                device_history(payment)
+
+
+def describe(payment: dict[str, Any]) -> None:
+    st.subheader(shared.money(payment["amount"]), anchor=False)
+    st.markdown(
+        f"{payment['merchant_id']}, {plain(payment['category'])}  \n"
+        f"{payment['channel']} payment in {payment['city']}, {payment['country']}  \n"
+        f"{shared.moment(payment['event_time'])}  \n"
+        f"{payment['card_id']}"
+    )
+    numbers, loss = st.columns(2), payment["expected_loss"]
+    numbers[0].metric("Probability of fraud", f"{payment['fraud_probability']:.1%}")
+    # Large amounts without cents, which have no room beside the other number.
+    numbers[1].metric("Expected loss", f"€{loss:,.0f}" if loss >= 100 else shared.money(loss))
+
+
+def decide(payment: dict[str, Any], analyst: str) -> None:
+    if payment["decision"]:
+        st.success(f"Marked {payment['decision']} by {payment['analyst']}")
+    elif payment["reported_at"]:
+        st.info(f"The cardholder reported it on {shared.moment(payment['reported_at'])}")
+    note = st.text_input("Note", key=f"note-{payment['payment_id']}")
+    fraud, genuine = st.columns(2)
+    missing = not analyst
+    decision = None
+    if fraud.button("Fraud", type="primary", icon=":material/block:", disabled=missing):
+        decision = "fraud"
+    if genuine.button("Genuine", icon=":material/check:", disabled=missing):
+        decision = "genuine"
+    if missing:
+        st.caption("Enter your name above to decide.")
+    if decision:
+        cases.decide(payment["payment_id"], decision, analyst, note)
+        st.toast(f"Saved as {decision}")
+        st.rerun()
+
+
+def reasons(payment: dict[str, Any]) -> None:
+    """The model's evidence. The rule stores none of the model's, so it is computed again."""
+    rule = payment["evidence"].get("card_testing")
+    if rule:
+        st.warning(
+            f"Card testing: this device paid {rule['payments']} times with {rule['cards']} cards "
+            "within an hour.",
+            icon=":material/smart_toy:",
+        )
+    evidence = payment["evidence"].get("model")
+    if evidence is None and shared.lake().ready:
+        stored = shared.lake().payment(payment["payment_id"], payment["event_time"])
+        evidence = None if stored is None else shared.explain(stored)
+    if evidence is None:
+        return
+    st.caption(
+        "Points move the score to the right, towards fraud, or to the left. The start is the "
+        "score of an average payment."
+    )
+    shared.waterfall(evidence, shared.review_cost())
+
+
+def card_history(payment: dict[str, Any]) -> None:
+    if not shared.lake().ready:
+        return
+    until = payment["event_time"] + timedelta(days=1)
+    rows = shared.lake().history("card_id", payment["card_id"], until, HISTORY)
+    st.caption(f"The last {len(rows)} payments of the card. A ring marks the one under review.")
+    st.altair_chart(charts.timeline(rows, payment["payment_id"]), width="stretch")
+    st.altair_chart(charts.journey(rows, payment["payment_id"]), width="stretch")
+
+
+def device_history(payment: dict[str, Any]) -> None:
+    if payment["device_id"] is None:
+        st.caption(
+            "The device hid its identity."
+            if payment["channel"] == "online"
+            else "No device: the card was used in person."
+        )
+        return
+    if not shared.lake().ready:
+        return
+    until = payment["event_time"] + timedelta(days=1)
+    rows = shared.lake().history("device_id", payment["device_id"], until, HISTORY)
+    if len(rows) == 1:
+        st.caption(f"Device {payment['device_id']} made no other payment.")
+        return
+    cards = len({row["card_id"] for row in rows})
+    st.caption(
+        f"The last {len(rows)} payments of device {payment['device_id']}, with "
+        f"{cards} card{'s' * (cards > 1)}. A ring marks the one under review."
+    )
+    st.altair_chart(charts.timeline(rows, payment["payment_id"]), width="stretch")
+    column = st.column_config
+    shown = {
+        "event_time": column.DatetimeColumn("Time", format="ddd D MMM, HH:mm:ss", timezone="UTC"),
+        "card_id": "Card",
+        "amount": column.NumberColumn("Amount", format="euro"),
+        "merchant_id": "Shop",
+        "category": "Shop sells",
+        "city": "City",
+    }
+    st.dataframe(
+        [row | {"category": plain(row["category"])} for row in reversed(rows)],
+        width="stretch",
+        hide_index=True,
+        column_config=shown,
+        column_order=list(shown),
+    )

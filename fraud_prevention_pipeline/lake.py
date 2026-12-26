@@ -1,0 +1,41 @@
+"""Housekeeping of the Delta table that keeps every scored payment."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from deltalake import DeltaTable
+
+# Readers of an older version of the table have this long to finish.
+READER_HOURS = 1
+
+
+def maintain(table_path: str, keep_days: int) -> dict[str, int]:
+    """Drop the oldest days, merge small files and delete the ones nobody uses.
+
+    The stream commits every five seconds, so without this the table grows by 17,000 files a
+    day. `keep_days` counts the days that hold payments, newest first. The payments carry
+    simulated time, so the calendar on the wall says nothing about their age.
+    """
+    if not (Path(table_path) / "_delta_log").exists():
+        return {"days": 0, "files": 0, "rows_expired": 0, "files_merged": 0, "files_deleted": 0}
+    table = DeltaTable(table_path)
+    days = sorted({partition["event_date"] for partition in table.partitions()})
+    rows_expired = 0
+    if len(days) > keep_days:
+        removed = table.delete(f"event_date < '{days[-keep_days]}'")
+        rows_expired = removed["num_deleted_rows"] or 0
+    # Six days at once, on six processors, would take 300 MB more and save 0.3 s.
+    merged = table.optimize.compact(max_concurrent_tasks=1)
+    deleted = table.vacuum(
+        retention_hours=READER_HOURS, enforce_retention_duration=False, dry_run=False
+    )
+    table.create_checkpoint()
+    table.cleanup_metadata()
+    return {
+        "days": min(len(days), keep_days),
+        "files": len(table.file_uris()),
+        "rows_expired": rows_expired,
+        "files_merged": merged["numFilesRemoved"],
+        "files_deleted": len(deleted),
+    }

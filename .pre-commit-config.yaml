@@ -1,0 +1,42 @@
+# Runs before each commit after `uvx pre-commit install`.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: end-of-file-fixer
+        exclude: \.svg$
+      - id: trailing-whitespace
+        exclude: \.svg$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.14.0
+    hooks:
+      - id: uv-lock
+        name: uv-lock data_synthesizer
+        files: ^data_synthesizer/(pyproject\.toml|uv\.lock)$
+        args: [--project, data_synthesizer]
+      - id: uv-lock
+        name: uv-lock fraud_prevention_pipeline
+        files: ^fraud_prevention_pipeline/(pyproject\.toml|uv\.lock)$
+        args: [--project, fraud_prevention_pipeline]
+      - id: uv-lock
+        name: uv-lock risk_viewer
+        files: ^risk_viewer/(pyproject\.toml|uv\.lock)$
+        args: [--project, risk_viewer]
+      - id: uv-lock
+        name: uv-lock ml_and_experimentation
+        files: ^ml_and_experimentation/(pyproject\.toml|uv\.lock)$
+        args: [--project, ml_and_experimentation]

@@ -1,0 +1,19 @@
+name: store_alerts
+uuid: store_alerts
+description: Write alerts to PostgreSQL for the analysts
+type: streaming
+blocks:
+  - uuid: new_alerts
+    name: new_alerts
+    type: data_loader
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: []
+    downstream_blocks: [alerts_to_postgres]
+  - uuid: alerts_to_postgres
+    name: alerts_to_postgres
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [new_alerts]
+    downstream_blocks: []

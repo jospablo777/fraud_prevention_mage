@@ -1,0 +1,12 @@
+connector_type: kafka
+bootstrap_server: "{{ env_var('KAFKA_BOOTSTRAP') }}"
+topic: fraud-alerts
+consumer_group: store-alerts
+auto_offset_reset: earliest
+batch_size: 1000
+timeout_ms: 100
+# Positions stay in Kafka and move after the rows are stored. A repeated message changes nothing,
+# because the table skips a key it already has. With `exactly_once` the positions would be in
+# PostgreSQL, and in MageML 0.9.8.1 a stream that starts while PostgreSQL is away reads nothing
+# from then on.
+delivery: at_least_once

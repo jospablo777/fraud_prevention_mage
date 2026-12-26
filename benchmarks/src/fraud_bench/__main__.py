@@ -1,0 +1,46 @@
+"""`docker compose run --rm bench check`, and the measurements that benchmarks/run.py needs."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime
+
+from fraud_bench import measure
+from fraud_bench.check import check
+from fraud_bench.stack import Stack
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="bench", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("check", help="compare the stores with the simulation")
+    waiting = commands.add_parser("wait", help="until the stream has read the days before")
+    waiting.add_argument("--seconds", type=float, default=900)
+    commands.add_parser("replay", help="how fast the days before the live ones were scored")
+    latency = commands.add_parser("latency", help="from the payment to its score and alert")
+    latency.add_argument("--speed", type=float, default=60)
+    latency.add_argument("--seconds", type=float, default=30)
+    outage = commands.add_parser("outage", help="the longest time without a score")
+    outage.add_argument("--since", type=datetime.fromisoformat, required=True)
+    options = parser.parse_args()
+
+    stack = Stack()
+    match options.command:
+        case "check":
+            result = check(stack)
+        case "wait":
+            result = {"stored_until": stack.wait_until_live(options.seconds).isoformat()}
+        case "replay":
+            result = measure.replay(stack)
+        case "latency":
+            result = measure.latency(stack, options.speed, options.seconds)
+        case "outage":
+            result = measure.outage(stack, options.since)
+    print(json.dumps(result, indent=2))
+    sys.exit(bool(result.get("problems")))
+
+
+if __name__ == "__main__":
+    main()

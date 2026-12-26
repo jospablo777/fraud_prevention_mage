@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Payment",
+  "description": "Topic payments, keyed by card_id. A card payment as the bank sees it. It holds no hint of fraud. Readers ignore fields they do not know.",
+  "type": "object",
+  "required": [
+    "payment_id", "event_time", "card_id", "amount", "merchant_id", "category", "channel",
+    "device_id", "city", "country", "latitude", "longitude"
+  ],
+  "properties": {
+    "payment_id": {"type": "string"},
+    "event_time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", "description": "Simulated time, which may run faster than the clock on the wall"},
+    "card_id": {"type": "string"},
+    "amount": {"type": "number", "minimum": 0, "description": "In euros"},
+    "merchant_id": {"type": "string"},
+    "category": {"enum": ["clothing", "digital_goods", "electronics", "food_delivery", "fuel", "groceries", "leisure", "marketplace", "pharmacy", "restaurants", "transport", "travel"], "description": "What the merchant sells"},
+    "channel": {"enum": ["chip", "contactless", "online", "swipe"], "description": "How the terminal read the card. A swipe reads the magnetic stripe, which is easy to copy"},
+    "device_id": {"type": ["string", "null"], "description": "Phone or computer of an online payment. Null in a shop, or if it hides its identity"},
+    "city": {"type": "string", "description": "Of the terminal, or of the network address of an online payment"},
+    "country": {"type": "string", "description": "ISO 3166 code of two letters"},
+    "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+    "longitude": {"type": "number", "minimum": -180, "maximum": 180}
+  },
+  "additionalProperties": true
+}

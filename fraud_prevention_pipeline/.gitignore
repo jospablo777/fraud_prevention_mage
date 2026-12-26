@@ -1,0 +1,9 @@
+# MageML services and streams: generated files and local secrets
+.mage/build/
+.mage/run/
+.mage/dev/
+.mage/deploy/
+.mage/dev_data/
+services/*/.env*
+
+do_not_commit/

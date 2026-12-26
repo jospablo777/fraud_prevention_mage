@@ -1,0 +1,40 @@
+# Changelog
+
+## 2.0.0 (December 2026)
+
+A new system with the purpose of the old one. Version 1 is in the git history, up to the commit `6873bd6`.
+
+The payments
+
+- A simulated bank with named columns replaces the synthesizer trained on `V1` to `V28`, whose fraud the model could not tell from genuine payments. Cards have a past now.
+- Hours, amounts, bursts and attacks are calibrated on the real payments.
+- Cardholders report fraud hours or days later, as they do at a bank.
+- Incidents start on request, one of them with a kind of fraud that the model never saw.
+
+The streams
+
+- MageML replaces Mage. Five streams and a schedule run as one exported service.
+- Every result is stored once, also after a crash. `make check` compares each row with the simulation.
+- A profile per card gives 17 features. A second stream finds bots by their device.
+- A Delta table replaces the loose Parquet files. Alerts, reports and decisions go to PostgreSQL.
+- Broken messages go to a topic of their own with the reason.
+
+The model
+
+- A scorecard replaces the boosted trees. Its points explain each score exactly.
+- Alerts follow the expected loss, and analysts set the cost of a review while the stream runs.
+- The training repairs the labels with a review of the cases that look wrong.
+
+The dashboard
+
+- Six pages: overview, review queue, how the model decides, model health, simulator and streams.
+
+The project
+
+- Python 3.14 (3.12 and 3.13 work too), one linter configuration, locked environments with uv.
+- Tests for all four projects, a benchmark, and a workflow that starts the whole system.
+- The images take 1.5 GB in place of 4.0 GB, for amd64 and arm64.
+
+## 1.0.0 (November 2025)
+
+The first version: an SDV synthesizer, Kafka, a Mage pipeline with a CatBoost model, Parquet files and a Streamlit table.

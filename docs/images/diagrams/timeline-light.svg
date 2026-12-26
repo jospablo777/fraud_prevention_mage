@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 250" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" role="img" aria-labelledby="title">
+<title id="title">What the training and the stream use of the simulated days</title>
+<style>
+.flow { stroke-dasharray: 2 10; }
+.moving { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow { animation: flow 0.8s linear infinite; }
+  .moving { display: inline; }
+  .still { display: none; }
+}
+@keyframes flow { to { stroke-dashoffset: -12; } }
+</style>
+<defs></defs>
+<rect x="40" y="86" width="577" height="62" fill="#257de0" fill-opacity="0.26"/><rect x="40" y="86" width="577" height="4" fill="#257de0"/>
+<text x="330.0" y="114" font-size="18" fill="#191919" text-anchor="middle" font-weight="700">Training</text>
+<text x="330.0" y="136" font-size="14.5" fill="#5f6670" text-anchor="middle">35 days, the first ones with empty profiles</text>
+<rect x="620" y="86" width="113" height="62" fill="#257de0" fill-opacity="0.14"/><rect x="620" y="86" width="113" height="4" fill="#257de0"/>
+<text x="678.0" y="114" font-size="18" fill="#191919" text-anchor="middle" font-weight="700">Validation</text>
+<text x="678.0" y="136" font-size="14.5" fill="#5f6670" text-anchor="middle">a week</text>
+<rect x="736" y="86" width="229" height="62" fill="#8c8c8c" fill-opacity="0.2"/><rect x="736" y="86" width="229" height="4" fill="#8c8c8c"/>
+<text x="852.0" y="114" font-size="18" fill="#191919" text-anchor="middle" font-weight="700">Test</text>
+<text x="852.0" y="136" font-size="14.5" fill="#5f6670" text-anchor="middle">not seen in training</text>
+<rect x="968" y="86" width="229" height="62" fill="#f47230" fill-opacity="0.2"/><rect x="968" y="86" width="229" height="4" fill="#f47230"/>
+<text x="1084.0" y="114" font-size="18" fill="#191919" text-anchor="middle" font-weight="700">Live</text>
+<text x="1084.0" y="136" font-size="14.5" fill="#5f6670" text-anchor="middle">one day after another</text>
+<path d="M40.0 154 L40.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="40.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">0</text>
+<path d="M156.0 154 L156.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="156.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">7</text>
+<path d="M272.0 154 L272.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="272.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">14</text>
+<path d="M388.0 154 L388.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="388.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">21</text>
+<path d="M504.0 154 L504.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="504.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">28</text>
+<path d="M620.0 154 L620.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="620.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">35</text>
+<path d="M736.0 154 L736.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="736.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">42</text>
+<path d="M852.0 154 L852.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="852.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">49</text>
+<path d="M968.0 154 L968.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="968.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">56</text>
+<path d="M1084.0 154 L1084.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="1084.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">63</text>
+<path d="M1200.0 154 L1200.0 162" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="1200.0" y="180" font-size="15" fill="#5f6670" text-anchor="middle">70</text>
+<text x="35.0" y="206" font-size="15" fill="#5f6670" text-anchor="start">Day of the simulation</text>
+<path d="M272 72 V50 H965 V72" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<text x="620.0" y="34" font-size="16" fill="#191919" text-anchor="middle">The stack publishes days 14 to 55 at once when it starts, to fill the profiles</text>
+<svg x="952.0" y="190" width="32" height="32" viewBox="0 0 256 256"><path d="M215.94,182.08A48.33,48.33,0,0,1,168,224,136,136,0,0,1,32,88,48.33,48.33,0,0,1,73.92,40.06a8,8,0,0,1,8.3,4.8l21.13,47.2a8,8,0,0,1-.66,7.53L81.32,125a7.93,7.93,0,0,0-.54,7.81c8.27,16.93,25.77,34.22,42.75,42.41a7.92,7.92,0,0,0,7.83-.59l25-21.3a8,8,0,0,1,7.59-.69l47.16,21.13A8,8,0,0,1,215.94,182.08Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M144.27,45.93a8,8,0,0,1,9.8-5.66,86.22,86.22,0,0,1,61.66,61.66,8,8,0,0,1-5.66,9.8A8.23,8.23,0,0,1,208,112a8,8,0,0,1-7.73-5.94,70.35,70.35,0,0,0-50.33-50.33A8,8,0,0,1,144.27,45.93Zm-2.33,41.8c13.79,3.68,22.65,12.54,26.33,26.33A8,8,0,0,0,176,120a8.23,8.23,0,0,0,2.07-.27,8,8,0,0,0,5.66-9.8c-5.12-19.16-18.5-32.54-37.66-37.66a8,8,0,1,0-4.13,15.46Zm81.94,95.35A56.26,56.26,0,0,1,168,232C88.6,232,24,167.4,24,88A56.26,56.26,0,0,1,72.92,32.12a16,16,0,0,1,16.62,9.52l21.12,47.15,0,.12A16,16,0,0,1,109.39,104c-.18.27-.37.52-.57.77L88,129.45c7.49,15.22,23.41,31,38.83,38.51l24.34-20.71a8.12,8.12,0,0,1,.75-.56,16,16,0,0,1,15.17-1.4l.13.06,47.11,21.11A16,16,0,0,1,223.88,183.08Zm-15.88-2s-.07,0-.11,0h0l-47-21.05-24.35,20.71a8.44,8.44,0,0,1-.74.56,16,16,0,0,1-15.75,1.14c-18.73-9.05-37.4-27.58-46.46-46.11a16,16,0,0,1,1-15.7,6.13,6.13,0,0,1,.57-.77L96,95.15l-21-47a.61.61,0,0,1,0-.12A40.2,40.2,0,0,0,40,88,128.14,128.14,0,0,0,168,216,40.21,40.21,0,0,0,208,181.07Z"/></svg>
+<text x="942.0" y="212" font-size="15" fill="#5f6670" text-anchor="end">Labels: the frauds reported until day 56</text>
+</svg>

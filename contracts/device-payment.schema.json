@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Payment by device",
+  "description": "Topic device-payments, keyed by device_id. Scored online payments again, so that one consumer sees everything a device does.",
+  "type": "object",
+  "required": [
+    "payment_id", "event_time", "card_id", "amount", "merchant_id", "category", "channel",
+    "city", "country", "device_id", "fraud_probability", "expected_loss", "model_version"
+  ],
+  "properties": {
+    "payment_id": {"type": "string"},
+    "event_time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", "description": "Simulated time, which may run faster than the clock on the wall"},
+    "card_id": {"type": "string"},
+    "amount": {"type": "number", "minimum": 0, "description": "In euros"},
+    "merchant_id": {"type": "string"},
+    "category": {"enum": ["clothing", "digital_goods", "electronics", "food_delivery", "fuel", "groceries", "leisure", "marketplace", "pharmacy", "restaurants", "transport", "travel"], "description": "What the merchant sells"},
+    "channel": {"enum": ["chip", "contactless", "online", "swipe"], "description": "How the terminal read the card. A swipe reads the magnetic stripe, which is easy to copy"},
+    "city": {"type": "string", "description": "Of the terminal, or of the network address of an online payment"},
+    "country": {"type": "string", "description": "ISO 3166 code of two letters"},
+    "device_id": {"type": "string"},
+    "fraud_probability": {"type": "number", "minimum": 0, "maximum": 1},
+    "expected_loss": {"type": "number", "minimum": 0, "description": "In euros"},
+    "model_version": {"type": "string"}
+  },
+  "additionalProperties": false
+}

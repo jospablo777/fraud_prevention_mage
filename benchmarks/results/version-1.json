@@ -1,0 +1,25 @@
+{
+  "measured_on": "2026-12-25",
+  "commit": "6873bd6",
+  "images": "as published on Docker Hub",
+  "machine": {
+    "processor": "Apple M4 Pro",
+    "docker_cpus": 6
+  },
+  "backlog": {
+    "containers": 1,
+    "seconds": 40,
+    "payments_per_second": 327
+  },
+  "peak_memory_mb": {
+    "pipeline": 318,
+    "generator": 485
+  },
+  "log_bytes_per_payment": 1933,
+  "parquet_files_per_1000_payments": 3.6,
+  "image_mb": {
+    "pipeline": 2190,
+    "generator": 1220,
+    "dashboard": 585
+  }
+}
