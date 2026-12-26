@@ -98,6 +98,7 @@ def against_test(measured: float, expected: float) -> str:
 
 
 @st.fragment(run_every="60s")
+@shared.guarded
 def drift() -> None:
     lake = shared.lake()
     recent = lake.columns(current().features, days_before(lake.now(), 1))

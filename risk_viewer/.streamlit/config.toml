@@ -6,6 +6,7 @@ fileWatcherType = "none"
 
 [client]
 toolbarMode = "minimal"
+showErrorDetails = "none"  # the log has them
 
 [browser]
 gatherUsageStats = false

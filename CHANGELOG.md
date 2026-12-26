@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+- The dashboard no longer shows an error while the first payments of a day are being stored, or for a case whose payments are not in the Delta table.
+- An unexpected error shows visitors a short message. The details are in the log of the container.
+
 ## 2.0.0 (December 2026)
 
 A new system with the purpose of the old one. Version 1 is in the git history, up to the commit `6873bd6`.

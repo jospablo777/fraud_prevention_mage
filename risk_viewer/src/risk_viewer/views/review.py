@@ -12,6 +12,11 @@ from risk_viewer import cases, charts, shared
 
 DETECTORS = {"Any": "", "Model": "model", "Card testing rule": "card_testing"}
 HISTORY = 40
+# PostgreSQL can have an alert before the Delta table has its payment, and keeps it for longer.
+NOT_STORED = (
+    "The table does not hold these payments. New ones arrive within seconds, and old ones are "
+    "deleted after some weeks."
+)
 
 
 def table_columns() -> dict[str, Any]:
@@ -149,11 +154,19 @@ def reasons(payment: dict[str, Any]) -> None:
     shared.waterfall(evidence, shared.review_cost())
 
 
-def card_history(payment: dict[str, Any]) -> None:
+def history(field: str, payment: dict[str, Any]) -> list[dict[str, Any]]:
+    """The payments of the same card or device, up to a day after this one."""
     if not shared.lake().ready:
-        return
+        return []
     until = payment["event_time"] + timedelta(days=1)
-    rows = shared.lake().history("card_id", payment["card_id"], until, HISTORY)
+    return shared.lake().history(field, payment[field], until, HISTORY)
+
+
+def card_history(payment: dict[str, Any]) -> None:
+    rows = history("card_id", payment)
+    if not rows:
+        st.info(NOT_STORED)
+        return
     st.caption(f"The last {len(rows)} payments of the card. A ring marks the one under review.")
     st.altair_chart(charts.timeline(rows, payment["payment_id"]), width="stretch")
     st.altair_chart(charts.journey(rows, payment["payment_id"]), width="stretch")
@@ -167,10 +180,10 @@ def device_history(payment: dict[str, Any]) -> None:
             else "No device: the card was used in person."
         )
         return
-    if not shared.lake().ready:
+    rows = history("device_id", payment)
+    if not rows:
+        st.info(NOT_STORED)
         return
-    until = payment["event_time"] + timedelta(days=1)
-    rows = shared.lake().history("device_id", payment["device_id"], until, HISTORY)
     if len(rows) == 1:
         st.caption(f"Device {payment['device_id']} made no other payment.")
         return
