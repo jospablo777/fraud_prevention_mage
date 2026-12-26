@@ -8,6 +8,10 @@ updates:
       - /ml_and_experimentation
     schedule:
       interval: monthly
+    ignore:
+      # Streamlit sets the newest major version that the dashboard can use.
+      - dependency-name: pyarrow
+        update-types: ["version-update:semver-major"]
     groups:
       python-packages:
         patterns: ["*"]
