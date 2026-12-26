@@ -1,0 +1,27 @@
+line-length = 100
+target-version = "py314"
+extend-exclude = ["*.ipynb"]
+
+[lint]
+select = [
+    "ARG",  # unused arguments
+    "B",    # likely bugs
+    "C4",   # comprehensions
+    "E", "F", "W",
+    "I",    # import order
+    "NPY",  # NumPy's current API
+    "PERF",
+    "PT",   # pytest
+    "PTH",  # pathlib
+    "RET",
+    "RUF",
+    "SIM",
+    "UP",   # current syntax
+]
+
+[lint.per-file-ignores]
+# MageML calls blocks with positional and keyword arguments they may not use.
+"fraud_prevention_pipeline/{custom,transformers}/*.py" = ["ARG001"]
+
+[lint.isort]
+known-first-party = ["data_synthesizer", "fraud_bench", "fraud_ml", "fraud_prevention_pipeline", "risk_viewer"]
