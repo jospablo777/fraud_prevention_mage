@@ -1,1 +1,15 @@
-artifacts/
+*
+!pyproject.toml
+!uv.lock
+!metadata.yaml
+!*.py
+!custom
+!data_exporters
+!data_loaders
+!models
+!pipelines
+!services
+!transformers
+**/__pycache__
+**/.env*
+do_not_commit

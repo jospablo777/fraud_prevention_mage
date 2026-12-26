@@ -1,0 +1,8 @@
+connector_type: kafka
+bootstrap_server: "{{ env_var('KAFKA_BOOTSTRAP') }}"
+topic: scored-payments
+consumer_group: archive-scores
+auto_offset_reset: earliest
+batch_size: 20000
+timeout_ms: 5000
+delivery: exactly_once

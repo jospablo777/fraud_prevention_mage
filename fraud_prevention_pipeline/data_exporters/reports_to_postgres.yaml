@@ -1,0 +1,11 @@
+connector_type: postgres
+host: "{{ env_var('POSTGRES_HOST') }}"
+port: "{{ env_var('POSTGRES_PORT') }}"
+database: "{{ env_var('POSTGRES_DB') }}"
+username: "{{ env_var('POSTGRES_USER') }}"
+password: "{{ env_var('POSTGRES_PASSWORD') }}"
+schema: public
+table: fraud_reports
+unique_constraints: [payment_id]
+unique_conflict_method: IGNORE
+sslmode: prefer

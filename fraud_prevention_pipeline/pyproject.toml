@@ -1,10 +1,34 @@
 [project]
 name = "fraud-prevention-pipeline"
-version = "0.1.0"
-description = "Add your description here"
+version = "2.0.0"
+description = "MageML streams that score payments, find card testing and keep the results"
 readme = "README.md"
-requires-python = ">=3.11, <3.12"
+license = "MIT"
+requires-python = ">=3.12,<3.15"
+# What the blocks import. The service's image installs these and nothing else.
 dependencies = [
-    "catboost>=1.2.8",
-    "mage-ai[streaming]>=0.9.78",
+    "deltalake>=1.7.0",
+    "numpy>=2.5.5",
+    "orjson>=3.13.0",
 ]
+
+[dependency-groups]
+# The editor, the tests on samples and the export. Used to build the image, absent from it.
+mageml = [
+    "mage-ml[services]>=0.9.8.1",
+]
+dev = [
+    "jsonschema>=4.26.0",
+    "polars>=2.2.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.uv]
+package = false
+default-groups = ["mageml", "dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+addopts = "--strict-markers --import-mode=importlib"

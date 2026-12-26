@@ -1,0 +1,39 @@
+connector_type: delta
+table: "{{ env_var('LAKE_ROOT') }}/scored_payments"
+create_table: true
+partition_by: [event_date]
+columns:
+  payment_id: string
+  event_time: timestamp
+  card_id: string
+  amount: double
+  merchant_id: string
+  category: string
+  channel: string
+  device_id: string
+  city: string
+  country: string
+  latitude: double
+  longitude: double
+  times_usual_amount: double
+  spent_24h: double
+  payments_1h: long
+  payments_24h: long
+  small_payments_1h: long
+  same_amount_1h: long
+  minutes_since_last: double
+  travel_kmh: double
+  shop_days: double
+  device_days: double
+  country_days: double
+  category_share: double
+  hour_share: double
+  history_days: double
+  fraud_probability: double
+  expected_loss: double
+  review_cost: double
+  is_alert: boolean
+  model_version: string
+  event_date: string
+  published_at: timestamp
+  scored_at: timestamp

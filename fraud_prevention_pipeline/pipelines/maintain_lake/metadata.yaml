@@ -1,0 +1,12 @@
+name: maintain_lake
+uuid: maintain_lake
+description: Expire old days, merge small files and vacuum the Delta table
+type: python
+blocks:
+  - uuid: maintain_lake
+    name: maintain_lake
+    type: custom
+    language: python
+    executor_type: local_python
+    upstream_blocks: []
+    downstream_blocks: []

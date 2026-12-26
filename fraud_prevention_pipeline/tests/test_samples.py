@@ -1,0 +1,62 @@
+"""Replays the samples next to the pipelines through the blocks, in the order of the stream."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from fraud_prevention_pipeline.features import FEATURES
+
+PIPELINES = Path(__file__).resolve().parents[1] / "pipelines"
+GOLDEN = Path(__file__).with_name("golden.json")
+
+
+def sample(pipeline: str, name: str) -> list[Any]:
+    path = PIPELINES / pipeline / "samples" / f"{name}.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_the_stream_computes_what_the_model_was_trained_with(block) -> None:
+    """`fraud-ml train` wrote the features and the scores next to the scorecard."""
+    golden = json.loads(GOLDEN.read_text())
+    payments = sample("score_payments", "payments")
+    scored = block("score_payments")(block("card_features")(payments, state={}))
+    assert len(scored) == len(payments) == len(golden)
+    for message in scored:
+        payment = message["data"]
+        expected = golden[payment["payment_id"]]
+        assert {name: payment[name] for name in FEATURES} == {
+            name: expected[name] for name in FEATURES
+        }
+        assert payment["fraud_probability"] == pytest.approx(
+            expected["fraud_probability"], abs=2e-6
+        )
+
+
+def test_every_bad_message_is_refused_with_a_reason(block, contract) -> None:
+    messages = sample("score_payments", "refused")
+    state = {}
+    results = block("card_features")(messages, state=state)
+    refused = block("refused_payments")(results)
+    assert block("score_payments")(results) == []
+    assert state == {}
+    assert len(refused) == len(messages)
+    for message in refused:
+        contract("refused-payment").validate(message)
+    assert len({message["reason"] for message in refused}) == len(messages) - 2  # three not JSON
+
+
+def test_the_bot_is_the_only_device_with_alerts(block, contract) -> None:
+    payments = sample("detect_card_testing", "devices")
+    found = block("card_testing")(payments, state={}, timers={}, fired={})
+    alerts = [message["data"] for message in found]
+    cards = {}
+    for payment in payments:
+        cards.setdefault(payment["device_id"], set()).add(payment["card_id"])
+    bot = max(cards, key=lambda device: len(cards[device]))
+    assert len(cards) > 10
+    assert {alert["device_id"] for alert in alerts} == {bot}
+    assert len(alerts) == sum(payment["device_id"] == bot for payment in payments)
+    for alert in alerts:
+        contract("fraud-alert").validate(alert)

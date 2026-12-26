@@ -1,0 +1,15 @@
+connector_type: kafka
+bootstrap_server: "{{ env_var('KAFKA_BOOTSTRAP') }}"
+topic: device-payments
+consumer_group: detect-card-testing
+auto_offset_reset: earliest
+batch_size: 2000
+timeout_ms: 50
+delivery: exactly_once
+# The timers of card_testing follow the time in the payments, so the rule does the same at
+# every speed of the simulation. A payment that arrives late still counts.
+event_time:
+  field: event_time
+  format: rfc3339
+  lateness_seconds: 60
+  on_late: pass

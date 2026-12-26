@@ -1,0 +1,11 @@
+connector_type: kafka
+bootstrap_server: "{{ env_var('KAFKA_BOOTSTRAP') }}"
+topic: payments
+consumer_group: score-payments
+auto_offset_reset: earliest
+batch_size: 2000
+timeout_ms: 20
+delivery: exactly_once
+# With its metadata a message that is not JSON arrives as text. The first block refuses it
+# with a reason, so bad input never stops the stream.
+include_metadata: true

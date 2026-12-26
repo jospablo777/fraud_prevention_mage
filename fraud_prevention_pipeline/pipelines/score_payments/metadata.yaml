@@ -1,0 +1,77 @@
+name: score_payments
+uuid: score_payments
+description: Compare each payment with the past of its card, score it and explain the alerts
+type: streaming
+blocks:
+  - uuid: payments
+    name: payments
+    type: data_loader
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: []
+    downstream_blocks: [card_features]
+  - uuid: card_features
+    name: card_features
+    type: transformer
+    language: python
+    executor_type: local_python
+    configuration:
+      state_key: metadata.key
+    upstream_blocks: [payments]
+    downstream_blocks: [score_payments, refused_payments]
+  - uuid: score_payments
+    name: score_payments
+    type: transformer
+    language: python
+    executor_type: local_python
+    upstream_blocks: [card_features]
+    downstream_blocks: [model_alerts, payments_by_device, scored_to_kafka]
+  - uuid: refused_payments
+    name: refused_payments
+    type: transformer
+    language: python
+    executor_type: local_python
+    upstream_blocks: [card_features]
+    downstream_blocks: [refused_to_kafka]
+  - uuid: model_alerts
+    name: model_alerts
+    type: transformer
+    language: python
+    executor_type: local_python
+    upstream_blocks: [score_payments]
+    downstream_blocks: [alerts_to_kafka]
+  - uuid: payments_by_device
+    name: payments_by_device
+    type: transformer
+    language: python
+    executor_type: local_python
+    upstream_blocks: [score_payments]
+    downstream_blocks: [devices_to_kafka]
+  - uuid: scored_to_kafka
+    name: scored_to_kafka
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [score_payments]
+    downstream_blocks: []
+  - uuid: alerts_to_kafka
+    name: alerts_to_kafka
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [model_alerts]
+    downstream_blocks: []
+  - uuid: devices_to_kafka
+    name: devices_to_kafka
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [payments_by_device]
+    downstream_blocks: []
+  - uuid: refused_to_kafka
+    name: refused_to_kafka
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [refused_payments]
+    downstream_blocks: []

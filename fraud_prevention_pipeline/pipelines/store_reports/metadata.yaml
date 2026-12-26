@@ -1,0 +1,19 @@
+name: store_reports
+uuid: store_reports
+description: Write confirmed fraud reports to PostgreSQL
+type: streaming
+blocks:
+  - uuid: new_reports
+    name: new_reports
+    type: data_loader
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: []
+    downstream_blocks: [reports_to_postgres]
+  - uuid: reports_to_postgres
+    name: reports_to_postgres
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [new_reports]
+    downstream_blocks: []

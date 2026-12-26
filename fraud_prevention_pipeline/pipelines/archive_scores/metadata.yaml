@@ -1,0 +1,19 @@
+name: archive_scores
+uuid: archive_scores
+description: Append every scored payment to a Delta table
+type: streaming
+blocks:
+  - uuid: scored_payments
+    name: scored_payments
+    type: data_loader
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: []
+    downstream_blocks: [scored_to_lake]
+  - uuid: scored_to_lake
+    name: scored_to_lake
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [scored_payments]
+    downstream_blocks: []
