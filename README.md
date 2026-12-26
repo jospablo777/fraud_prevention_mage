@@ -39,6 +39,11 @@ Things to try:
 
 `make down` stops everything and keeps the data. `make clean` removes the data and the images too.
 
+Want to see more than the dashboard? Two tutorials of 15 minutes show the parts behind it:
+
+- [Explore the streaming pipelines](docs/tutorials/pipelines.md) in the MageML editor, and run them on samples.
+- [Follow a payment through the system](docs/tutorials/follow-a-payment.md): Kafka, the live streams, PostgreSQL and the Delta table.
+
 ## How it works
 
 <picture>
