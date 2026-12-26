@@ -1,14 +1,38 @@
 [project]
 name = "data-synthesizer"
-version = "0.1.0"
-description = "Add your description here"
+version = "2.0.0"
+description = "Simulates the cards of a bank, the fraud against them and the late reports of it"
 readme = "README.md"
-requires-python = ">=3.12, <3.13"
+license = "MIT"
+requires-python = ">=3.12,<3.15"
 dependencies = [
-    "aiokafka>=0.12.0",
-    "fastapi[standard]>=0.120.4",
-    "pydantic-settings>=2.11.0",
-    "rich>=14.2.0",
-    "sdv>=1.28.0",
-    "uvicorn>=0.38.0",
+    "aiokafka>=0.15.0",
+    "cramjam>=2.12.1",
+    "fastapi>=0.168.5",
+    "numpy>=2.5.5",
+    "orjson>=3.13.0",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.58.0",
 ]
+
+[project.scripts]
+data-synthesizer = "data_synthesizer.__main__:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "jsonschema>=4.26.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers"

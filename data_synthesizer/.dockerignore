@@ -1,11 +1,6 @@
-# general
-.git
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-*.DS_Store
-.venv/
-
-# datafiles
-*.csv
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+**/__pycache__
