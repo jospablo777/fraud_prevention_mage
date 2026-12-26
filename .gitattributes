@@ -1,0 +1,10 @@
+# Shell scripts run in Linux containers. A clone on Windows must not change their line endings.
+*.sh text eol=lf
+
+# GitHub folds these files in a diff and leaves them out of the language statistics.
+uv.lock linguist-generated
+docs/images/**/*.svg linguist-generated
+ml_and_experimentation/reports/*.json linguist-generated
+benchmarks/results/*.json linguist-generated
+fraud_prevention_pipeline/models/scorecard.json linguist-generated
+*.ipynb linguist-documentation

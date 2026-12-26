@@ -1,36 +1,215 @@
 # Python
 __pycache__/
 *.py[cod]
-.venv/
-.pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+*.whl
 build/
 dist/
+sdist/
 
-# Notebooks and training
+# Virtual environments. The locks (uv.lock) and .python-version belong in Git.
+.venv/
+.venv-*/
+venv/
+env/
+.pixi/
+
+# Tests, linters and type checkers
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.dmypy.json
+.ty_cache/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+coverage.json
+htmlcov/
+junit*.xml
+playwright-report/
+test-results/
+
+# Profilers and benchmarks
+.benchmarks/
+*.prof
+*.pstats
+*.lprof
+*.speedscope.json
+memray-*
+perf.data*
+
+# Notebooks
 .ipynb_checkpoints/
+.virtual_documents/
+*.nbconvert.ipynb
+
+# Training runs and model binaries. The scorecard is JSON and stays in Git.
 catboost_info/
+mlruns/
+mlartifacts/
+mlflow.db
+lightning_logs/
+wandb/
+*.cbm
+*.joblib
+*.onnx
+*.pickle
+*.pkl
+*.npy
+*.npz
+*.h5
+*.safetensors
 
-# Downloaded and generated data
+# Data
 *.csv
+*.tsv
+*.xlsx
 *.parquet
-*.duckdb
+*.feather
+*.arrow
+*.avro
+*.orc
+*.zip
+*.7z
+*.tar
+*.gz
+*.zst
 
-# What MageML writes next to a project
+# Databases, lakes and their logs
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite3
+*.dump
+_delta_log/
+/lake/
+metastore_db/
+spark-warehouse/
+
+# MageML: outputs, logs, builds and state it writes next to a project
 .file_versions/
+.log
 .logs/
+**/.mage/*.lock
+**/.mage/apps/
+**/.mage/build/
+**/.mage/deploy/
+**/.mage/dev/
+**/.mage/dev_data/
+**/.mage/reports/
+**/.mage/run/
+**/.mage/sharing/
+.mage_data/
 .mage_temp_profiles
 .preferences.yaml
 .ssh_tunnel/
 .variables/
-fraud_prevention_pipeline/artifacts/
+mage-ai.db*
 mage_data/
+fraud_prevention_pipeline/artifacts/
+fraud_prevention_pipeline/database
+fraud_prevention_pipeline/database.wal
 
-# This computer
+# Builds of MageML blocks in other languages
+target/
+*.rs.bk
+.Rproj.user/
+.RData
+.Rhistory
+**/renv/library/
+**/rv/library/
+dbt_modules/
+dbt_packages/
+
+# Secrets
 .env
+.env.*
+!.env.example
+secrets/
+**/.streamlit/secrets.toml
+credentials.json
+service-account*.json
+kaggle.json
+.netrc
+.pgpass
+*.jks
+*.key
+*.keystore
+*.p12
+*.pem
+*.pfx
+id_ed25519*
+id_rsa*
+
+# Docker, Kubernetes and Terraform on this computer
 compose.override.yaml
-.DS_Store
-.vscode/
+compose.override.yml
+docker-compose.override.yaml
+docker-compose.override.yml
+kubeconfig*
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Documentation builds
+.quarto/
+_site/
+site/
+node_modules/
+
+# Logs and leftovers
+logs/
+*.log
+nohup.out
+*.pid
+*.bak
+*.orig
+*.rej
+*.temp
+*.tmp
+
+# Notes that stay on this computer
+do_not_commit/
+
+# Editors
+.fleet/
+.history/
 .idea/
+.ropeproject/
+.spyproject/
+.vscode/
+.zed/
+*.code-workspace
+*.iml
+*.sublime-project
+*.sublime-workspace
+*.sw[op]
+*~
+
+# macOS, Windows and Linux
+.AppleDouble
+.DS_Store
+.LSOverride
+.Spotlight-V100
+.Trashes
+._*
+.Trash-*
+.directory
+.fuse_hidden*
+.nfs*
+$RECYCLE.BIN/
+*.lnk
+Thumbs.db
+[Dd]esktop.ini
