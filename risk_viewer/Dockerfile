@@ -1,61 +1,35 @@
 # syntax=docker/dockerfile:1
+ARG PYTHON=3.14.11
 
-#=============================
-# 0) Base with uv installed
-#=============================
-FROM python:3.12-slim AS base
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    UV_LINK_MODE=copy \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      curl ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install uv (Astral)
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH="/root/.local/bin:${PATH}"
-
-WORKDIR /build
-
-#=============================
-# 1) Dependencies layer (uv -> requirements.txt)
-#=============================
-FROM base AS deps
-WORKDIR /build
-# These must be next to the Dockerfile in your viewer project
-COPY pyproject.toml uv.lock ./
-# Produce a fully-pinned requirements.txt from uv.lock
-RUN uv export --frozen -o requirements.txt
-
-#=============================
-# 2) Runtime (slim, install pinned deps)
-#=============================
-FROM python:3.12-slim AS runtime
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
-# Non-root user + CA certs
-RUN useradd -m -u 10001 appuser && \
-    apt-get update && apt-get install -y --no-install-recommends ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
-
+FROM python:${PYTHON}-slim-trixie AS build
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
+COPY pyproject.toml uv.lock ./
+# The packages' own test suites take 60 MB.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --group bench --no-install-project \
+    && find .venv -type d -name tests -prune -exec rm -r {} +
+COPY README.md ./
+COPY src ./src
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --group bench --no-editable
+# Downloaded now, so the running container needs no internet.
+RUN HOME=/app .venv/bin/python -c "import duckdb; duckdb.sql('INSTALL delta')"
 
-# Install pinned requirements into system site-packages
-COPY --from=deps /build/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
-
-# App code
-COPY app.py ./app.py
-
-# Defaults: point to the volume where Mage exports files
-ENV DATA_ROOT=/var/lib/mage/data \
-    GRAIN=fraud_high_risk
-
-USER appuser
+FROM python:${PYTHON}-slim-trixie
+ENV PATH=/app/.venv/bin:$PATH HOME=/app PYTHONPATH=/app/pipeline PYTHONUNBUFFERED=1
+RUN useradd --uid 10001 --no-create-home fraud && install -d -o fraud /app /var/lib/lake
+WORKDIR /app
+COPY --from=build --chown=fraud /app /app
+COPY --chown=fraud .streamlit ./.streamlit
+# `pipeline` is the MageML project, a build context of its own. compose.yaml names it.
+COPY --from=pipeline --chown=fraud __init__.py features.py scorecard.py explanations.py \
+    ./pipeline/fraud_prevention_pipeline/
+COPY --from=pipeline --chown=fraud models/scorecard.json \
+    ./pipeline/fraud_prevention_pipeline/models/
+USER fraud
 EXPOSE 8501
-
-# Streamlit server
-CMD ["python", "-m", "streamlit", "run", "app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=15s \
+    CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2)"]
+CMD ["risk-viewer"]

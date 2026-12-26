@@ -1,1 +1,7 @@
-.venv/
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!.streamlit
+**/__pycache__
