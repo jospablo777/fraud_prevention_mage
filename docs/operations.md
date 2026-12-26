@@ -8,7 +8,7 @@ You need Docker with 4 GB of memory and Compose 2.17 or newer. `make` is a conve
 | --- | --- |
 | `make up` | builds the images and starts everything |
 | `make down` | stops the containers and keeps the data |
-| `make clean` | removes containers, data and images |
+| `make clean` | removes containers, data and images. The build cache stays: `docker builder prune` clears it for all your projects |
 | `make logs` | follows the logs |
 | `make check` | compares every stored row with the simulation |
 
@@ -40,33 +40,14 @@ Every port listens on 127.0.0.1 only.
 | http://127.0.0.1:8501 | the dashboard |
 | http://127.0.0.1:8080 | Kafka UI: topics, messages, consumer groups |
 | http://127.0.0.1:8000/docs | the API of the simulator, to try in the browser |
-| http://127.0.0.1:8000/days/57?only_fraud=true | the frauds of a simulated day, each with its scheme |
 | http://127.0.0.1:8000/metrics | counters of the simulator for Prometheus |
 | http://127.0.0.1:8090/metrics | those of the streams |
+| http://localhost:6789 | the MageML editor, after `make editor`. Sign in as `admin@admin.com` with the password `admin` |
 
-The state of the streams, with their lag:
+Two tutorials show how to use them:
 
-```bash
-curl -H "Authorization: Bearer local-only-read" http://127.0.0.1:8090/v1/streams
-```
-
-The open cases in PostgreSQL:
-
-```bash
-docker compose exec postgres psql -U fraud -c \
-  "SELECT event_time, amount, expected_loss, reasons FROM review_queue WHERE is_open ORDER BY expected_loss DESC LIMIT 5"
-```
-
-The scored payments, with DuckDB in the dashboard's container:
-
-```bash
-docker compose exec dashboard python -c "
-import duckdb
-print(duckdb.sql(\"\"\"
-    SELECT event_date, count(*) AS payments, count(*) FILTER (is_alert) AS alerts
-    FROM delta_scan('/var/lib/lake/scored_payments') GROUP BY 1 ORDER BY 1 DESC LIMIT 7
-\"\"\"))"
-```
+- [Explore the streaming pipelines](tutorials/pipelines.md) in the editor.
+- [Follow a payment through the system](tutorials/follow-a-payment.md), with the commands for the streams, PostgreSQL and the Delta table.
 
 ## Change the cost of a review
 
