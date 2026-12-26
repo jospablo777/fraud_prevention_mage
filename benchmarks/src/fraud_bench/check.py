@@ -1,0 +1,210 @@
+"""Compares the stores with what the simulation must have put there.
+
+The simulated bank depends on its seed alone. So this module makes the same payments again,
+runs the blocks of the pipeline on them in one process, without Kafka, and expects the same
+rows in the lake and in PostgreSQL. A payment that was lost, stored twice or compared with
+the wrong past shows up as a difference.
+"""
+
+from __future__ import annotations
+
+import os
+import runpy
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+
+import fraud_prevention_pipeline
+from data_synthesizer.rhythm import day_of, day_start
+from data_synthesizer.settings import Settings
+from data_synthesizer.simulation import LIVE_DAY, Incident, Simulation
+from fraud_bench.stack import Stack
+
+type Rows = list[dict[str, Any]]
+
+BLOCKS = Path(fraud_prevention_pipeline.__file__).parent / "transformers"
+# These come from the clock on the wall.
+NOT_COMPARED = {"published_at", "scored_at"}
+
+
+def check(stack: Stack) -> dict[str, Any]:
+    """`problems` is empty if the stores hold every row once, with the right values.
+
+    Simulated time stands still meanwhile. A changed cost of a review would move the alerts,
+    so the check asks for a stack that still has the cost of the scorecard.
+    """
+    until = stack.pause()
+    try:
+        return _compare_all(stack, until)
+    finally:
+        stack.simulator("POST", "/start")
+
+
+def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
+    costs = stack.lake("SELECT DISTINCT review_cost FROM scored_payments").fetchall()
+    if len(costs) > 1:
+        raise SystemExit("Somebody changed the cost of a review. Check a stack without that")
+    settings = Settings()
+    simulation = simulated(settings, stack.simulator("GET", "/status")["incidents"])
+    days = range(LIVE_DAY - settings.history_days, day_of(_ms(until)) + 1)
+    first_date = _first_kept_date(stack)
+    kept_from = datetime.fromisoformat(f"{first_date}T00:00:00Z")
+    expected = Expected()
+    payments = dict.fromkeys(
+        ("expected", "stored", "missing", "unexpected", "repeated", "different"), 0
+    )
+    examples: list[str] = []
+    reported: set[str] = set()
+    for day in days:
+        rows = expected.score(
+            [
+                message
+                for message in simulation.payments(day).messages(simulation.world)
+                if datetime.fromisoformat(message["event_time"]) < until
+            ]
+        )
+        reported |= {
+            report["payment_id"]
+            for report in simulation.reports(day).messages()
+            if datetime.fromisoformat(report["reported_at"]) < until
+        }
+        kept = [row for row in rows if row["event_date"] >= first_date]
+        if kept:
+            begin, end = max(_time(day_start(day)), kept_from), _time(day_start(day + 1))
+            found = _compare(stack, kept, begin, min(end, until))
+            examples += found.pop("examples")
+            payments = {name: payments[name] + found[name] for name in payments}
+    alerts = _sets(stack, "alerts", "alert_id", expected.alerts)
+    reports = _sets(stack, "fraud_reports", "payment_id", reported)
+    problems = [
+        f"{count} {name} {kind}"
+        for name, counts in (("payments", payments), ("alerts", alerts), ("reports", reports))
+        for kind, count in counts.items()
+        if kind not in ("expected", "stored") and count
+    ]
+    return {
+        "until": until.isoformat(),
+        "days": len(days),
+        "payments": payments,
+        "alerts": alerts,
+        "reports": reports,
+        "problems": problems + [f"payment {name}" for name in examples[:5]],
+    }
+
+
+def simulated(settings: Settings, incidents: Rows) -> Simulation:
+    """The bank of the simulator, which has the same variables in its environment."""
+    return Simulation(
+        seed=settings.seed,
+        cards=settings.cards,
+        payments_per_day=settings.payments_per_day,
+        imitation=settings.imitation,
+        fraud_share=settings.fraud_share,
+        incidents=[
+            Incident(
+                kind=incident["kind"],
+                start_ms=_ms(datetime.fromisoformat(incident["started_at"])),
+                attacks=incident["attacks"],
+                minutes=incident["minutes"],
+            )
+            for incident in incidents
+        ],
+    )
+
+
+class Expected:
+    """The blocks of the streams, called one after the other."""
+
+    def __init__(self) -> None:
+        self._features = _block("card_features")
+        self._score = _block("score_payments")
+        self._by_device = _block("payments_by_device")
+        self._rule = _block("card_testing")
+        self._profiles: dict[str, Any] = {}
+        self._devices: dict[str, Any] = {}
+        self.alerts: set[str] = set()
+
+    def score(self, payments: Rows) -> Rows:
+        place = {"partition": 0, "offset": 0, "time": 0}
+        messages = [{"data": p, "metadata": {"key": p["card_id"], **place}} for p in payments]
+        scored = self._score(self._features(messages, state=self._profiles))
+        devices = [message["data"] for message in self._by_device(scored)]
+        found = self._rule(devices, state=self._devices, timers={}, fired=())
+        rows = [message["data"] for message in scored]
+        self.alerts |= {message["data"]["alert_id"] for message in found}
+        self.alerts |= {f"model:{row['payment_id']}" for row in rows if row["is_alert"]}
+        return rows
+
+
+def _block(name: str) -> Callable[..., Rows]:
+    plain = {"transformer": lambda function: function}
+    return runpy.run_path(str(BLOCKS / f"{name}.py"), init_globals=plain)[name]
+
+
+def _compare(stack: Stack, rows: Rows, begin: datetime, end: datetime) -> dict[str, Any]:
+    """The rows of a period in the lake against the expected ones."""
+    names = [name for name in rows[0] if name not in NOT_COMPARED]
+    stack.register("expected", pa.Table.from_pylist([{n: row[n] for n in names} for row in rows]))
+    differs = " OR ".join(
+        f"s.{name} IS DISTINCT FROM e.{name}{'::TIMESTAMPTZ' if name == 'event_time' else ''}"
+        for name in names
+    )
+    counts = stack.lake(
+        f"""
+        WITH stored AS (
+            SELECT * FROM scored_payments
+            WHERE event_date BETWEEN $first AND $last
+              AND event_time >= $begin AND event_time < $end
+        ),
+        pairs AS (
+            SELECT coalesce(e.payment_id, s.payment_id) AS payment_id,
+                   s.payment_id IS NULL AS missing,
+                   e.payment_id IS NULL AS unexpected,
+                   NOT missing AND NOT unexpected AND ({differs}) AS different
+            FROM expected AS e FULL JOIN stored AS s ON s.payment_id = e.payment_id
+        )
+        SELECT count(*) FILTER (NOT missing) AS stored,
+               count(*) FILTER (missing) AS missing,
+               count(*) FILTER (unexpected) AS unexpected,
+               count(*) FILTER (NOT missing) - count(DISTINCT payment_id) FILTER (NOT missing)
+                   AS repeated,
+               count(*) FILTER (different) AS different,
+               coalesce(list(payment_id) FILTER (missing OR unexpected OR different), [])[:5]
+                   AS examples
+        FROM pairs
+        """,
+        first=begin.date().isoformat(),
+        last=end.date().isoformat(),
+        begin=begin,
+        end=end,
+    )
+    [found] = counts.fetchall()
+    return {"expected": len(rows)} | dict(zip(counts.columns, found, strict=True))
+
+
+def _sets(stack: Stack, table: str, key: str, expected: set[str]) -> dict[str, int]:
+    """The keys are primary, so PostgreSQL holds each of them once."""
+    stored = {row[0] for row in stack.database(f"SELECT {key} FROM {table}")}
+    return {
+        "expected": len(expected),
+        "stored": len(stored),
+        "missing": len(expected - stored),
+        "unexpected": len(stored - expected),
+    }
+
+
+def _first_kept_date(stack: Stack) -> str:
+    """The oldest date that the housekeeping leaves in the lake."""
+    dates = sorted(folder.name.removeprefix("event_date=") for folder in stack.days())
+    return dates[max(0, len(dates) - int(os.environ["LAKE_RETENTION_DAYS"]))]
+
+
+def _ms(time: datetime) -> int:
+    return round(time.timestamp() * 1000)
+
+
+def _time(ms: int) -> datetime:
+    return datetime.fromtimestamp(ms / 1000, UTC)
