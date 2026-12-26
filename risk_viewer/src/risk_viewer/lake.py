@@ -18,6 +18,10 @@ import pyarrow as pa
 BANDS = (0.001, 0.01, 0.1, 0.5, 0.9)
 
 
+class NoPayments(LookupError):
+    """The table holds no payment yet."""
+
+
 class Lake:
     """Read-only. Each query sees the newest version of the table."""
 
@@ -30,7 +34,7 @@ class Lake:
 
     @property
     def ready(self) -> bool:
-        """False until the stream committed its first batch."""
+        """False until the stream created the table, which is empty at first."""
         return any((self.path / "_delta_log").glob("*.json"))
 
     def _query(
@@ -48,12 +52,19 @@ class Lake:
             return cursor.sql(query, params=values).to_arrow_table()
 
     def now(self) -> datetime:
-        """The time of the newest payment."""
-        newest = max(folder.name for folder in self.path.glob("event_date=*"))
-        return self._query(
-            "SELECT max(event_time) AS now FROM scored_payments WHERE event_date >= $day",
-            day=newest.removeprefix("event_date="),
-        ).to_pylist()[0]["now"]
+        """The time of the newest payment.
+
+        The stream writes the files of a new day up to a second before it commits them. Until
+        then the day has a folder, but the table has no payments of it, and the day before counts.
+        """
+        for folder in sorted(self.path.glob("event_date=*"), reverse=True):
+            [newest] = self._query(
+                "SELECT max(event_time) AS time FROM scored_payments WHERE event_date = $day",
+                day=folder.name.removeprefix("event_date="),
+            ).to_pylist()
+            if newest["time"]:
+                return newest["time"]
+        raise NoPayments
 
     def summary(self, since: datetime) -> dict[str, Any]:
         """Totals of a period, and how long its newest payments waited for their score."""

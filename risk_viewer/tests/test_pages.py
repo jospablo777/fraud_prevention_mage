@@ -282,6 +282,33 @@ def test_pages_wait_for_the_first_payments(monkeypatch, tmp_path) -> None:
         assert "No scored payments yet" in open_page(page).info[0].value
 
 
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize("young_lake", ["created"], indirect=True)
+@pytest.mark.parametrize(
+    ("page", "message"),
+    [
+        ("overview", "No scored payments yet"),
+        ("health", "No scored payments yet"),
+        ("review", "does not hold these payments"),
+        ("simulator", "No fraud of this day is scored yet"),
+    ],
+)
+def test_pages_wait_while_the_table_is_empty(
+    monkeypatch, young_lake: Lake, page: str, message: str
+) -> None:
+    monkeypatch.setattr(shared, "lake", lambda: young_lake)
+    assert message in open_page(page).info[0].value
+
+
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize("young_lake", ["first minutes", "new day"], indirect=True)
+@pytest.mark.parametrize("page", ["overview", "review", "health", "simulator"])
+def test_pages_work_while_the_stream_starts(monkeypatch, young_lake: Lake, page: str) -> None:
+    monkeypatch.setattr(shared, "lake", lambda: young_lake)
+    monkeypatch.setattr(cases, "alerts_per_hour", lambda _: [])
+    open_page(page)
+
+
 def test_no_folder_is_called_pages() -> None:
     """Streamlit runs the files of such a folder as scripts, and a deep link shows nothing."""
     assert not Path(risk_viewer.__file__).with_name("pages").exists()

@@ -15,12 +15,13 @@ import streamlit as st
 from fraud_prevention_pipeline.explanations import sentence
 from fraud_prevention_pipeline.scorecard import current
 from risk_viewer import cases, charts
-from risk_viewer.lake import Lake
+from risk_viewer.lake import Lake, NoPayments
 from risk_viewer.services import ScoringService, Simulator
 from risk_viewer.settings import settings
 
 # Steps drawn in a waterfall. The other features share the last one.
 STEPS = 8
+NO_PAYMENTS = "No scored payments yet. The first ones arrive a few seconds after the start."
 
 
 @st.cache_resource
@@ -44,7 +45,7 @@ def reports() -> pa.Table:
 
 
 def guarded[**P](show: Callable[P, None]) -> Callable[P, None]:
-    """Puts the name of a server that is away in the place of this part of a page.
+    """Puts a message in the place of this part of a page while a server or the data is away.
 
     A part with `run_every` comes back by itself, the others with the next click.
     """
@@ -53,6 +54,8 @@ def guarded[**P](show: Callable[P, None]) -> Callable[P, None]:
     def shown(*args: P.args, **kwargs: P.kwargs) -> None:
         try:
             show(*args, **kwargs)
+        except NoPayments:
+            st.info(NO_PAYMENTS)
         except psycopg.OperationalError:
             st.error("PostgreSQL did not answer. New alerts wait in Kafka until it does.")
         except httpx.HTTPError as error:
@@ -83,7 +86,7 @@ def scored_payments() -> Lake | None:
     """The table, or None with a word to the reader while it does not exist."""
     if lake().ready:
         return lake()
-    st.info("No scored payments yet. The first ones arrive a few seconds after the start.")
+    st.info(NO_PAYMENTS)
     return None
 
 

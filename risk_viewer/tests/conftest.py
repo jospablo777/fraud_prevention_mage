@@ -13,7 +13,7 @@ import duckdb
 import httpx
 import pyarrow as pa
 import pytest
-from deltalake import write_deltalake
+from deltalake import DeltaTable, write_deltalake
 
 from risk_viewer import playground
 from risk_viewer.lake import Lake
@@ -84,6 +84,23 @@ def lake_root(scored: pa.Table, tmp_path_factory: pytest.TempPathFactory) -> Pat
 @pytest.fixture(scope="session")
 def lake(lake_root: Path) -> Lake:
     return Lake(str(lake_root))
+
+
+@pytest.fixture(params=["created", "first minutes", "new day"])
+def young_lake(request: pytest.FixtureRequest, scored: pa.Table, tmp_path: Path) -> Lake:
+    """The table while the stream starts: without a payment, or without those under review.
+
+    The files of a new day are there before the commit that makes them part of the table.
+    """
+    path = tmp_path / "scored_payments"
+    DeltaTable.create(str(path), scored.schema, partition_by=["event_date"])
+    if request.param != "created":
+        minutes = 30 if request.param == "first minutes" else 2000
+        write_deltalake(str(path), scored.slice(10_000, minutes), mode="append")
+    if request.param != "first minutes":
+        (path / "event_date=2026-03-03").mkdir()
+        (path / "event_date=2026-03-03" / "part-0.parquet").write_bytes(b"not committed")
+    return Lake(str(tmp_path))
 
 
 class FakeServer:

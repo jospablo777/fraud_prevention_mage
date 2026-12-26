@@ -4,11 +4,23 @@ import pyarrow as pa
 import pytest
 from conftest import DAYS, NOW
 
-from risk_viewer.lake import Lake, days_before
+from risk_viewer.lake import Lake, NoPayments, days_before
 
 
 def test_now_is_the_time_of_the_newest_payment(lake: Lake) -> None:
     assert lake.now() == NOW
+
+
+@pytest.mark.parametrize("young_lake", ["first minutes", "new day"], indirect=True)
+def test_a_day_counts_from_its_commit(young_lake: Lake) -> None:
+    assert young_lake.now() == NOW - timedelta(minutes=10_000)
+
+
+@pytest.mark.parametrize("young_lake", ["created"], indirect=True)
+def test_an_empty_table_has_no_newest_payment(young_lake: Lake) -> None:
+    assert young_lake.ready
+    with pytest.raises(NoPayments):
+        young_lake.now()
 
 
 def test_summary_counts_the_period(lake: Lake) -> None:
