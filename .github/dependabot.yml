@@ -27,6 +27,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Built by `make up`. No registry has them.
+      - dependency-name: "jospablo777/fraud-prevention-*"
     groups:
       services:
         patterns: ["*"]
