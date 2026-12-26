@@ -1,6 +1,6 @@
 [project]
 name = "risk-viewer"
-version = "2.0.0"
+version = "2.0.1"
 description = "Dashboard of the fraud system: review queue, scorecard, model health, simulator"
 readme = "README.md"
 license = "MIT"
