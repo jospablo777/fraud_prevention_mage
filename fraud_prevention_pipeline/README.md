@@ -50,7 +50,7 @@ The Docker build does the same before it exports the service, so an image exists
 uv run pytest
 ```
 
-MageML runs the `@test` functions of a block after a batch run. Blocks in a stream have no such moment, so theirs are in `tests/`. `test_samples.py` replays the samples and compares every feature and every probability with those that the training computed.
+MageML runs the `@test` functions of `maintain_lake` after each run. In a stream it runs them on the samples only, and they see nothing but the result of a block. The tests in `tests/` also choose the state, the timers and the order of the messages. `test_samples.py` replays the samples and compares every feature and every probability with those that the training computed.
 
 ## Python version
 

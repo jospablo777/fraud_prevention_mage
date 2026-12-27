@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -591,12 +591,12 @@ wheels = [
 
 [[package]]
 name = "column-atlas-native"
-version = "0.2.13"
+version = "0.2.14"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9c/96/3a62c1300b962a21e7f621e1682126b4aac7490034d2a67fb75d6306d185/column_atlas_native-0.2.13-cp312-abi3-macosx_12_0_arm64.whl", hash = "sha256:d4794d065cc5db41906e1754014134cbf8f679b7209c8d2dd9f82d0c4bc9da6f", size = 25052253, upload-time = "2026-12-19T20:16:01.96Z" },
-    { url = "https://files.pythonhosted.org/packages/01/ff/0d3d3b58347573e628dda46559461a9035e04831a78b8fd7312027950a3f/column_atlas_native-0.2.13-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:f435211bcbc2e1c882af48713a3eeb2deb38478a44e44c389236e5b71d636dcb", size = 26125016, upload-time = "2026-12-19T20:16:04.992Z" },
-    { url = "https://files.pythonhosted.org/packages/90/a2/b4c4918312b987c3575af41d2c238e112b91077bafd1f46faf6766a0bcd1/column_atlas_native-0.2.13-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:121108f8144a5b323fe63edf2bf40d1d270b242a5a5cd050ce3c7534fea245b1", size = 27786794, upload-time = "2026-12-19T20:16:08.108Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/93/13b4d3656211ac24975f2f23bbdbd10e87ebfdc137799b7f57af791f9c88/column_atlas_native-0.2.14-cp312-abi3-macosx_12_0_arm64.whl", hash = "sha256:dcc523dc31dea818ec1b26d4f5a0dbdbf0773696f01a4e61684083bcb0135022", size = 25052491, upload-time = "2026-12-27T02:38:02.824Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/1f/d1df1f3fa6dfca8f642b53e21b26dab16d0d5491798e2a9fbafbaceae1fd/column_atlas_native-0.2.14-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:8c217232b3cedef8d6ac5c7c1a29d68dcfad4bf44f6fa76d5a67c9aef63c71f8", size = 26128044, upload-time = "2026-12-27T02:38:05.099Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/4d/512df069f185fb2a6d75c014e8b01ba5a79c11618b90daab9f0a63594878/column_atlas_native-0.2.14-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:a1462c50a34618a68aa89f03d93237e83827ce9276cdcc889f4fe42b3e743ed0", size = 27785475, upload-time = "2026-12-27T02:38:07.303Z" },
 ]
 
 [[package]]
@@ -883,7 +883,6 @@ wheels = [
 name = "fraud-prevention-pipeline"
 version = "2.0.0"
 source = { virtual = "." }
-default-groups = ["dev", "mageml"]
 dependencies = [
     { name = "deltalake" },
     { name = "numpy" },
@@ -915,7 +914,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
 ]
-mageml = [{ name = "mage-ml", extras = ["services"], specifier = ">=0.9.8.1" }]
+mageml = [{ name = "mage-ml", extras = ["services"], specifier = ">=0.9.9" }]
 
 [[package]]
 name = "freezegun"
@@ -1430,7 +1429,7 @@ wheels = [
 
 [[package]]
 name = "mage-ml"
-version = "0.9.8.1"
+version = "0.9.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -1494,7 +1493,7 @@ dependencies = [
     { name = "watchdog" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d8/66/f7fd9382fe854be90a0d803e051520cb441f7cf5d1659a2e57a2257384cf/mage_ml-0.9.8.1-py3-none-any.whl", hash = "sha256:fac07bd3b1a96a5284c6094d7b4b504160498f64d653f8b7cdda865c13cd6e90", size = 47240470, upload-time = "2026-12-21T18:25:55.588Z" },
+    { url = "https://files.pythonhosted.org/packages/03/2c/c031ca7f7c712f869cdbc40a0380a18120c7bdd39bdd3e79a82e9cf13397/mage_ml-0.9.9-py3-none-any.whl", hash = "sha256:fa93d5e7e0916c2dd80a1be6dd79fd3080070640afb216e52ce84442152243ce", size = 47290947, upload-time = "2026-12-27T02:38:00.7Z" },
 ]
 
 [package.optional-dependencies]
@@ -1514,12 +1513,12 @@ wheels = [
 
 [[package]]
 name = "mageml-engine"
-version = "0.2.10"
+version = "0.2.11"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/18/6c/f1acf468758c8e3994c89117dcb5e8ceb6afddcf0eb25ad7c7a5c9e52383/mageml_engine-0.2.10-py3-none-macosx_12_0_arm64.whl", hash = "sha256:576872cc1e6e48f1175fcc952cdf6cffb5748d20dd1e64bfe084dabfdb3aeb3f", size = 39803037, upload-time = "2026-12-21T06:37:50.166Z" },
-    { url = "https://files.pythonhosted.org/packages/dc/44/4b144a034950ed747dd11dd86c9b9218f50fc33ce2671c5f0d56bd0f48be/mageml_engine-0.2.10-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:dfcb211fc3da807996c2f2348ea0ac13e0bbc55573d67182eaea2215afd017c5", size = 42375311, upload-time = "2026-12-21T06:38:13.772Z" },
-    { url = "https://files.pythonhosted.org/packages/29/e4/a1b6fbac2f6ee0db2816a3d1498679ef81493e0df77aed127f6f1ab38994/mageml_engine-0.2.10-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:21197ba103f2a88c6521c4a5bc9ab2ece20a045464e6b177ab4fa0691836eb68", size = 44236881, upload-time = "2026-12-21T06:38:17.521Z" },
+    { url = "https://files.pythonhosted.org/packages/f0/3e/28bc893d6d3c3e5cb1e1feed886b99ccbbdf2dc4c21641c3ab68ee0a21e0/mageml_engine-0.2.11-py3-none-macosx_12_0_arm64.whl", hash = "sha256:e04123f5d3857cccb76784eb106e24a31900849c2c359cacca7e85185be67412", size = 39847785, upload-time = "2026-12-27T02:38:04.674Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/c8/c5ba313e73d5b2b59af6d625931e5f88eb458a992bc0b5902b5bcf1f809b/mageml_engine-0.2.11-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:f91edf7de37868831df1d7c631beb4187e194fa57b2dbbbc57122317cce3b238", size = 42431072, upload-time = "2026-12-27T02:38:08.285Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/a4/d83f261c9b13ff8ea8e3a7216856a24338345dd1d10cc5b5f6dfc343c991/mageml_engine-0.2.11-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:6a2c01aa7aedbcbc6cbbb1daf87ed720a16b499fc74bf246622fbd968d2757f5", size = 44290578, upload-time = "2026-12-27T02:38:11.76Z" },
 ]
 
 [[package]]

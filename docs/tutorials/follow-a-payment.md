@@ -56,7 +56,7 @@ The five streams run in one container. Their service says how each of them is do
 curl -s -H "Authorization: Bearer local-only-read" http://127.0.0.1:8090/v1/streams | python3 -m json.tool | less
 ```
 
-`state` should be `running`, `messages_in` grows, and `lag` is what waits in Kafka. The page Streams of the dashboard shows the same numbers. To see the code behind them, [open the pipelines in the editor](pipelines.md).
+`state` should be `running`, `messages_in` grows, and `lag` is what the stream has not finished yet. The page Streams of the dashboard shows the same numbers. To see the code behind them, [open the pipelines in the editor](pipelines.md).
 
 ## 4. Look into PostgreSQL
 
