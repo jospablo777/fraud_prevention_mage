@@ -51,7 +51,7 @@ A payment that is counted twice changes the profile of its card, and a lost aler
 
 MageML does this with one line per source, `delivery: exactly_once`. The simulator uses the transactions of `aiokafka` for the same purpose.
 
-`store_alerts` and `store_reports` move their position after PostgreSQL has the rows. A crash in between sends the rows again, and the table skips a key that it already has. An earlier version kept the position in PostgreSQL, in the transaction of the rows. A test then stopped the database for 25 seconds. The streams started again while it was away, got no partition and stayed idle after its return, with the status "running". Now they try again until PostgreSQL answers.
+`store_alerts` and `store_reports` move their position after PostgreSQL has the rows. A crash in between sends the rows again, and the table skips a key that it already has. While PostgreSQL is away, both streams try again until it answers.
 
 `make check` tests the promise from end to end. The payments depend on a seed, so the tool computes them again, runs the blocks without Kafka, and compares each row in the lake and in PostgreSQL with what must be there.
 
@@ -91,10 +91,10 @@ A stack that somebody forgets on a laptop must not fill it. Each topic has a siz
 
 | What stops | Effect | What happens then |
 | --- | --- | --- |
-| Scoring service | 0.7 s without scores | Kafka drops the open transaction. The new process loads the profiles of the last commit and reads the batch again |
-| Simulator | 2.2 s without payments | It reads its clock from Kafka and goes on from there |
-| PostgreSQL, for 20 s | alerts wait 22 s, scores do not | The alerts stay in Kafka until the table takes them. The dashboard says that the database does not answer |
-| Kafka | 16 s without scores | The broker starts in 12 s, and its clients need some more to find it. Simulated time stands still until then |
+| Scoring service | 1.4 s without scores | Kafka drops the open transaction. The new process loads the profiles of the last commit and reads the batch again |
+| Simulator | 2.6 s without payments | It reads its clock from Kafka and goes on from there |
+| PostgreSQL, for 20 s | alerts wait 22 to 28 s, scores do not | The alerts stay in Kafka until the table takes them. The dashboard says that the database does not answer |
+| Kafka | 13 s without scores | The broker starts in 12 s, and the streams find it within a second. Simulated time stands still until then |
 
 Afterwards `make check` finds every payment, alert and report once.
 

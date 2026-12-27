@@ -75,8 +75,8 @@ A payment says little by itself. The stream remembers the past of each card: its
 | Fraud found on 14 test days | 79% of the payments and 90% of the euros |
 | Alerts | 165 a day among 46,000 payments, 36% of them right |
 | Average precision | 0.802, with 0.803 for boosted trees and 0.680 for logistic regression |
-| From a payment to its score | 41 ms in the median, 60 ms for 99% |
-| Speed | 25,059 payments per second with one scoring service on 6 processors |
+| From a payment to its score | 45 ms in the median, 63 ms for 99% |
+| Speed | 24,199 payments per second with one scoring service on 6 processors |
 | After killing four containers, one after the other | no payment lost, none counted twice |
 
 The [model card](docs/model-card.md) and the [benchmarks](benchmarks/README.md) say how each number was measured.

@@ -127,10 +127,10 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
-    # The service needs about 0.6 GB, and 0.4 GB more while it merges the files of the lake.
+    # The service needs about 0.7 GB, and 0.4 GB more while it merges the files of the lake.
     mem_limit: 1536m
-    # A stop finishes the batches in work: 0.4 s as a rule, 9 s during the replay. Docker kills
-    # after 10 s by default.
+    # A stop finishes the batches in work: 0.4 s as a rule, up to 1 s during the replay. A slow
+    # computer may need longer than the 10 s after which Docker kills by default.
     stop_grace_period: 30s
     restart: unless-stopped
     logging: *logging

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- MageML 0.9.9 replaces 0.9.8.1. A running system keeps its data: after the change every stored row still matches the simulation.
+- A stop during the replay takes less than 1 second in place of 9, and after a crash of Kafka the scores are back in 12.5 seconds in place of 15.5.
+- The benchmarks are measured again with the new version.
+
 ## 2.0.1 (December 2026)
 
 - The dashboard no longer shows an error while the first payments of a day are being stored, or for a case whose payments are not in the Delta table.
