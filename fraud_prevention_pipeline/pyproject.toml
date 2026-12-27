@@ -1,6 +1,6 @@
 [project]
 name = "fraud-prevention-pipeline"
-version = "2.0.0"
+version = "2.0.2"
 description = "MageML streams that score payments, find card testing and keep the results"
 readme = "README.md"
 license = "MIT"

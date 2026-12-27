@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.2 (December 2026)
 
 - MageML 0.9.9 replaces 0.9.8.1. A running system keeps its data: after the change every stored row still matches the simulation.
 - A stop during the replay takes less than 1 second in place of 9, and after a crash of Kafka the scores are back in 12.5 seconds in place of 15.5.

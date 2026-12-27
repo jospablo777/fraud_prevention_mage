@@ -71,7 +71,7 @@ services:
     logging: *logging
 
   simulator:
-    image: jospablo777/fraud-prevention-simulator:2.0.1
+    image: jospablo777/fraud-prevention-simulator:2.0.2
     build: ./data_synthesizer
     # An empty variable takes the default from data_synthesizer/settings.py.
     environment: &bank
@@ -96,7 +96,7 @@ services:
     logging: *logging
 
   scoring:
-    image: jospablo777/fraud-prevention-scoring:2.0.1
+    image: jospablo777/fraud-prevention-scoring:2.0.2
     build: ./fraud_prevention_pipeline
     environment:
       KAFKA_BOOTSTRAP: broker:29092
@@ -136,7 +136,7 @@ services:
     logging: *logging
 
   dashboard:
-    image: jospablo777/fraud-prevention-dashboard:2.0.1
+    image: jospablo777/fraud-prevention-dashboard:2.0.2
     build:
       context: ./risk_viewer
       additional_contexts:
@@ -182,7 +182,7 @@ services:
   # docker compose run --rm bench check
   bench:
     profiles: [bench]
-    image: jospablo777/fraud-prevention-dashboard:2.0.1
+    image: jospablo777/fraud-prevention-dashboard:2.0.2
     entrypoint: [python, -m, fraud_bench]
     environment:
       <<: *bank
