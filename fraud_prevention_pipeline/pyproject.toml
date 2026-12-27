@@ -1,6 +1,6 @@
 [project]
 name = "fraud-prevention-pipeline"
-version = "2.0.0"
+version = "2.0.2"
 description = "MageML streams that score payments, find card testing and keep the results"
 readme = "README.md"
 license = "MIT"
@@ -15,7 +15,7 @@ dependencies = [
 [dependency-groups]
 # The editor, the tests on samples and the export. Used to build the image, absent from it.
 mageml = [
-    "mage-ml[services]>=0.9.8.1",
+    "mage-ml[services]>=0.9.9",
 ]
 dev = [
     "jsonschema>=4.26.0",

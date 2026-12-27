@@ -43,8 +43,8 @@ class Stack:
     def pause(self, seconds: float = 300) -> datetime:
         """Stop simulated time and wait until all of it is stored. Returns that time.
 
-        The lag alone does not tell. It counts a message as read when the engine has fetched
-        it, and thousands can wait in the engine. So the counters have to stand still too.
+        The lag alone does not tell. It can be zero in one stream while the stream before it
+        still works on payments. So the counters have to stand still too.
         """
         status = self.simulator("POST", "/stop")
         deadline = time.monotonic() + seconds

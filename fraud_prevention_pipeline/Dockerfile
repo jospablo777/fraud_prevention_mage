@@ -41,7 +41,7 @@ ENV MAGE_SERVICE_DIR=/srv/mage-service \
     PYTHONUNBUFFERED=1
 # The engine has over 100 threads. With six processors, its two allocators (jemalloc and the
 # C library's) spread them over up to 72 pools with partly used blocks. With two pools each
-# the service needs 560 MB in place of 1,000 and scores as fast.
+# the service needs 670 MB in place of 1,050 and scores as fast.
 ENV _RJEM_MALLOC_CONF=narenas:2,tcache_max:4096 \
     MALLOC_ARENA_MAX=2
 USER fraud

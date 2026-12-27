@@ -56,9 +56,9 @@ z
    <g id="patch_3">
     <path d="M 58.752 68.066526 
 L 58.752 68.066526 
-Q 60.317904 68.066526 60.317904 65.545619 
-L 60.317904 44.326381 
-Q 60.317904 41.805474 58.752 41.805474 
+Q 60.373555 68.066526 60.373555 65.456029 
+L 60.373555 44.415971 
+Q 60.373555 41.805474 58.752 41.805474 
 L 58.752 41.805474 
 z
 " clip-path="url(#p193d61b498)" style="fill: #7d7d7d"/>
@@ -74,10 +74,10 @@ z
 " clip-path="url(#p193d61b498)" style="fill: #338ced"/>
    </g>
    <g id="text_3">
-    <text style="font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="63.917904" y="59.0005" transform="rotate(-0 63.917904 59.0005)">327</text>
+    <text style="font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="63.973555" y="59.0005" transform="rotate(-0 63.973555 59.0005)">327</text>
    </g>
    <g id="text_4">
-    <text style="font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="182.352" y="106.5205" transform="rotate(-0 182.352 106.5205)">25,059</text>
+    <text style="font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="182.352" y="106.5205" transform="rotate(-0 182.352 106.5205)">24,199</text>
    </g>
    <g id="text_5">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="58.752" y="19.8" transform="rotate(-0 58.752 19.8)">Payments scored per second</text>
@@ -176,9 +176,9 @@ z
    <g id="patch_10">
     <path d="M 508.608 115.586526 
 L 508.608 115.586526 
-Q 508.652697 115.586526 508.652697 115.514569 
-L 508.652697 89.397431 
-Q 508.652697 89.325474 508.608 89.325474 
+Q 508.653318 115.586526 508.653318 115.51357 
+L 508.653318 89.39843 
+Q 508.653318 89.325474 508.608 89.325474 
 L 508.608 89.325474 
 z
 " clip-path="url(#pce39bd48e4)" style="fill: #338ced"/>
@@ -187,7 +187,7 @@ z
     <text style="font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="632.208" y="59.0005" transform="rotate(-0 632.208 59.0005)">1,933</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="512.252697" y="106.5205" transform="rotate(-0 512.252697 106.5205)">0.72</text>
+    <text style="font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="512.253318" y="106.5205" transform="rotate(-0 512.253318 106.5205)">0.73</text>
    </g>
    <g id="text_15">
     <text style="font-weight: 700; font-size: 11px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Avant Garde', sans-serif; text-anchor: start; fill: #efefef" x="508.608" y="19.8" transform="rotate(-0 508.608 19.8)">Log in bytes per payment</text>

@@ -176,7 +176,7 @@ def images() -> dict[str, int]:
     """
     sizes = {}
     for name in IMAGES:
-        image = f"jospablo777/fraud-prevention-{name}:2.0.1"
+        image = f"jospablo777/fraud-prevention-{name}:2.0.2"
         command = ["docker", "history", "--human=false", "--format", "{{.Size}}", image]
         layers = subprocess.run(command, capture_output=True, text=True, check=True).stdout.split()
         sizes[name] = round(sum(map(int, layers)) / 1e6)
