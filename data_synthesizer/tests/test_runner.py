@@ -6,6 +6,7 @@ import pytest
 from conftest import MemoryPublisher
 
 from data_synthesizer import runner as runner_module
+from data_synthesizer.changes import Change
 from data_synthesizer.rhythm import day_start
 from data_synthesizer.runner import Runner
 from data_synthesizer.settings import Settings
@@ -203,3 +204,64 @@ async def test_an_incident_survives_a_restart(settings) -> None:
     expected = expected_ids(settings, LIVE_DAY, second.position, incident)
     assert publisher.payment_ids == expected
     assert len(set(expected) - set(expected_ids(settings, LIVE_DAY, second.position))) >= 200
+
+
+async def test_changes_survive_a_restart_as_they_were_altered(settings) -> None:
+    settings.history_days, settings.speed = 0, 100_000
+    publisher = MemoryPublisher()
+    first = make_runner(settings, publisher)
+    first.start()
+    await until(lambda: first.totals.transactions > 2)
+    number = first.change(Change("game_credits", first.next_day, hidden=True))
+    start = first.simulation.changes[number].start_day
+    await until(lambda: first.position > day_start(start) + HOUR_MS)
+    first.alter(number, end_day=first.next_day)
+    await until(lambda: first.position > day_start(start + 1) + HOUR_MS)
+    await first.stop()
+    second = make_runner(settings, publisher)
+    second.start()
+    await until(lambda: second.position > day_start(start + 2))
+    await second.stop()
+    change = Change("game_credits", start, end_day=start + 1, hidden=True)
+    assert second.simulation.changes == [change]
+    simulation = Simulation(cards=settings.cards, changes=[change])
+    sent = [
+        f"{number:016x}"
+        for day in range(LIVE_DAY, start + 2)
+        for number in simulation.payments(day).number.tolist()
+    ]
+    assert publisher.payment_ids[: len(sent)] == sent
+    assert len(publisher.payment_ids) == len(set(publisher.payment_ids))
+
+
+async def test_what_starts_before_kafka_answers_is_kept(settings) -> None:
+    settings.history_days, settings.speed = 0, 5_000
+    publisher = MemoryPublisher()
+    first = make_runner(settings, publisher)
+    first.change(Change("price_rise", LIVE_DAY + 1))
+    first.start()
+    await until(lambda: first.totals.transactions > 2)
+    await first.stop()
+    second = make_runner(settings, publisher)
+    second.change(Change("fraud_wave", LIVE_DAY + 2))
+    second.start()
+    await until(lambda: second.totals.transactions > 2)
+    await second.stop()
+    kinds = [change.kind for change in second.simulation.changes]
+    assert kinds == ["price_rise", "fraud_wave"]
+    assert [change["kind"] for change in publisher.clock["changes"]] == kinds
+
+
+async def test_a_skip_publishes_whole_days_and_goes_on_live(settings) -> None:
+    settings.history_days, settings.speed = 0, 60
+    runner = make_runner(settings, publisher := MemoryPublisher())
+    runner.start()
+    await until(lambda: runner.totals.transactions > 2)
+    runner.skip(2)
+    assert not runner.live
+    await until(lambda: runner.live)
+    assert day_start(LIVE_DAY + 2) - 1 <= runner.position < day_start(LIVE_DAY + 2) + HOUR_MS
+    sent = len(publisher.messages)
+    await until(lambda: len(publisher.messages) > sent)
+    await runner.stop()
+    assert publisher.payment_ids == expected_ids(settings, LIVE_DAY, runner.position)

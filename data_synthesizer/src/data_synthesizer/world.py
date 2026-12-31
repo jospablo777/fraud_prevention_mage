@@ -75,6 +75,10 @@ CATEGORY = {name: number for number, (name, *_) in enumerate(CATEGORIES)}
 # A tenth of the cards is issued during the first 120 days.
 NEW_CARDS, CARD_DAYS = 0.1, 120
 
+# Share of the cardholders at home who leave in a fortnight of the full holiday season, on
+# top of the usual eighth
+HOLIDAYS = 0.35
+
 # Not every device belongs to one card. Couples share a tablet, and phones of a popular model
 # with factory settings cannot be told apart.
 COUPLES = 0.15
@@ -213,12 +217,13 @@ class World:
         rank = fixed(self.seed, Purpose.FAVOURITES, card, category, online, choice)
         return self.merchants.pick(place, category, rank)
 
-    def trip(self, day: int) -> np.ndarray:
+    def trip(self, day: int, season: float = 0.0) -> np.ndarray:
         """The city abroad where each cardholder is on a day, or -1."""
         fortnight, today = divmod(day, 14)
         rng = draws(self.seed, Purpose.TRIPS, fortnight)
         cards = len(self.cardholders)
-        leaves = rng.random(cards) < self.cardholders.trips
+        chance = self.cardholders.trips
+        leaves = rng.random(cards) < chance + (1 - chance) * HOLIDAYS * season
         start, nights = rng.integers(0, 11, cards), rng.integers(2, 8, cards)
         city = rng.integers(len(self.cities), size=cards)
         abroad = self.cities.country[city] != self.cities.country[self.cardholders.home]

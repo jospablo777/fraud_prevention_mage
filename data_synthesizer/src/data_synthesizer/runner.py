@@ -6,9 +6,10 @@ import asyncio
 import contextlib
 import logging
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
+from data_synthesizer.changes import Change
 from data_synthesizer.clock import Clock
 from data_synthesizer.outbox import Outbox
 from data_synthesizer.publisher import Publisher
@@ -45,12 +46,13 @@ class Runner:
         self.totals = Totals()
         self.last_error: str | None = None
         self.waiting = False  # for the reader group
-        self._live_from = day_start(LIVE_DAY)
+        self.live_from = day_start(LIVE_DAY)  # the days before it go out at full speed
         # Everything up to this millisecond is sent, the millisecond itself included
         self.position = day_start(LIVE_DAY - settings.history_days) - 1
         self._lead_ms = round(settings.max_lead_hours * 3_600_000)
         self._read_until = self.position  # by the reader group, as far as this process knows
-        self.clock = Clock(self._live_from, settings.speed)
+        self.clock = Clock(self.live_from, settings.speed)
+        self._known = False  # what the clock in Kafka says about incidents and changes
         self._days: dict[int, asyncio.Task[Outbox]] = {}
         self._task: asyncio.Task[None] | None = None
 
@@ -71,8 +73,8 @@ class Runner:
 
     @property
     def live(self) -> bool:
-        """False while the days before the live ones are being published."""
-        return self.time_ms >= self._live_from
+        """False while days are being published at full speed."""
+        return self.time_ms >= self.live_from
 
     def start(self) -> None:
         if not self.running:
@@ -94,6 +96,26 @@ class Runner:
         self.simulation.incidents.append(incident)
         self._days.clear()
         return incident
+
+    @property
+    def next_day(self) -> int:
+        """The first day of which nothing is sent. Changes start and end on such days."""
+        return day_of(self.position) + 1
+
+    def change(self, change: Change) -> int:
+        """Start a change on `next_day` or later. Returns its number."""
+        self.simulation.changes.append(change)
+        self._days.clear()
+        return len(self.simulation.changes) - 1
+
+    def alter(self, number: int, **values: Any) -> None:
+        """Give a change an end on `next_day` or later, or stop hiding it."""
+        self.simulation.changes[number] = replace(self.simulation.changes[number], **values)
+        self._days.clear()
+
+    def skip(self, days: int) -> None:
+        """Publish the rest of the day and `days - 1` more at full speed."""
+        self.live_from = day_start(day_of(max(self.time_ms, self.live_from)) + days)
 
     async def _run(self) -> None:
         delay = FIRST_RETRY_SECONDS
@@ -122,15 +144,17 @@ class Runner:
                     f"Kafka holds payments of another simulation: {stored['simulation']}. Use "
                     "its settings, or remove the volumes and start again"
                 )
-            incidents = [Incident(**incident) for incident in stored["incidents"]]
-            if incidents != self.simulation.incidents[: len(incidents)]:
-                self.simulation.incidents[:] = incidents
+            if not self._known:
+                # Before the ones that somebody started while this process had no broker
+                self.simulation.incidents[:0] = [Incident(**one) for one in stored["incidents"]]
+                self.simulation.changes[:0] = [Change(**one) for one in stored.get("changes", [])]
                 self._days.clear()
             self.position = stored["time_ms"]
             # The group may be as far behind as the limit allows. `_limit` asks before the
             # next payment goes out.
             self._read_until = self.position - self._lead_ms
-        self.clock.change(time_ms=max(self.position, self._live_from))
+        self._known = True
+        self.clock.change(time_ms=max(self.position, self.live_from))
 
     async def _advance(self) -> None:
         """Publish what happened since the last tick, or the next piece of the history."""
@@ -140,7 +164,7 @@ class Runner:
                 self.clock.change(time_ms=self.position)
                 return
         else:
-            until = self._live_from - 1
+            until = self.live_from - 1
         limit = await self._limit()
         self.waiting = limit <= self.position
         day = day_of(self.time_ms)
@@ -153,6 +177,7 @@ class Runner:
             "time_ms": reached,
             "simulation": self.simulation.parameters,
             "incidents": [asdict(incident) for incident in self.simulation.incidents],
+            "changes": [asdict(change) for change in self.simulation.changes],
         }
         await self.publisher.publish(outbox, rows, clock)
         was_live, self.position = self.live, reached

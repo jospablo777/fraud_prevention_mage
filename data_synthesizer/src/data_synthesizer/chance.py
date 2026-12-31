@@ -27,6 +27,8 @@ class Purpose(IntEnum):
     FAVOURITES = 11
     DEVICES = 12
     IDENTIFIERS = 13
+    # `hashed` adds the first key to the purpose, so 14 on a day would repeat 13 on the next.
+    CHANGES = 1 << 40
 
 
 def draws(seed: int, purpose: Purpose, *keys: int) -> np.random.Generator:

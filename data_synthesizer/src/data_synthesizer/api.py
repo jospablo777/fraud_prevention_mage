@@ -1,20 +1,22 @@
-"""HTTP API: health, the clock, incidents, a look at a simulated day, and metrics."""
+"""HTTP API: health, the clock, incidents, changes, a look at a simulated day, and metrics."""
 
 from __future__ import annotations
 
+import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 import numpy as np
-from fastapi import FastAPI, Path, Query, Response, status
+from fastapi import FastAPI, HTTPException, Path, Query, Response, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from data_synthesizer.attacks import SCHEMES
+from data_synthesizer.changes import FAMILIES, KINDS, NAMES, Change, Shape
 from data_synthesizer.payments import GENUINE, timestamps
 from data_synthesizer.publisher import KafkaPublisher, Publisher
-from data_synthesizer.rhythm import day_of
+from data_synthesizer.rhythm import day_of, day_start
 from data_synthesizer.runner import Runner
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import Incident, Simulation
@@ -37,9 +39,40 @@ class StartedIncident(BaseModel):
     minutes: int
 
 
+class NewChange(BaseModel):
+    kind: Literal[*NAMES]
+    strength: float = Field(default=1.0, gt=0, le=1, description="1 is the full effect")
+    shape: Shape = "sudden"
+    days: int = Field(
+        default=14,
+        ge=1,
+        le=90,
+        description="How long a gradual change grows, a temporary one lasts, and each part of a "
+        "recurring one with or without it",
+    )
+    in_days: int = Field(default=1, ge=1, le=60, description="1: it starts with the next day")
+    hidden: bool = Field(default=False, description="`/changes` keeps what it is to itself")
+
+
+class StartedChange(BaseModel):
+    number: int
+    hidden: bool
+    kind: str | None = Field(description="None if hidden, as everything below")
+    strength: float | None = None
+    shape: Shape | None = None
+    days: int | None = None
+    starts_at: str | None = None
+    ends_at: str | None = None
+
+
+class Skip(BaseModel):
+    days: int = Field(ge=1, le=60, description="1: to the end of the simulated day")
+
+
 class Status(BaseModel):
     running: bool
-    live: bool = Field(description="False while the days before the live ones are published")
+    live: bool = Field(description="False while days are published at full speed")
+    live_from: str = Field(description="The simulated time at which the live payments begin")
     waiting: bool = Field(description="Time stands still: the reader group is too far behind")
     simulated_time: str
     day: int = Field(description="Of the simulation, as in /days/{day}")
@@ -51,6 +84,7 @@ class Status(BaseModel):
     publish_errors: int
     last_error: str | None
     incidents: list[StartedIncident]
+    changes: list[StartedChange]
 
 
 def create_app(settings: Settings | None = None, publisher: Publisher | None = None) -> FastAPI:
@@ -78,6 +112,7 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
         return Status(
             running=runner.running,
             live=runner.live,
+            live_from=_text(runner.live_from),
             waiting=runner.waiting,
             simulated_time=_text(runner.time_ms),
             day=day_of(runner.time_ms),
@@ -89,7 +124,18 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
             publish_errors=totals.publish_errors,
             last_error=runner.last_error,
             incidents=[_started(incident) for incident in simulation.incidents],
+            changes=known(),
         )
+
+    def known(reveal: bool = False) -> list[StartedChange]:
+        return [
+            _changed(number, change, reveal) for number, change in enumerate(simulation.changes)
+        ]
+
+    def existing(number: int) -> int:
+        if number >= len(simulation.changes):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"There is no change {number}")
+        return number
 
     @app.get("/health")
     async def health(response: Response) -> dict[str, str | None]:
@@ -123,6 +169,62 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
     async def add_incident(incident: NewIncident) -> StartedIncident:
         """Start a burst of attacks, or of malformed messages, at the current simulated time."""
         return _started(runner.add(incident.kind, incident.attacks, incident.minutes))
+
+    @app.post("/skip")
+    async def skip(ahead: Skip) -> Status:
+        """Publish the next days at full speed, as the ones before the first live day."""
+        runner.skip(ahead.days)
+        return current()
+
+    @app.get("/changes/kinds")
+    async def kinds() -> dict[str, Any]:
+        """The changes that the simulation knows, by what they do to a model."""
+        return {
+            "families": FAMILIES,
+            "kinds": [
+                {
+                    "name": kind.name,
+                    "family": kind.family,
+                    "title": kind.title,
+                    "story": kind.story,
+                }
+                for kind in KINDS
+            ],
+            "shapes": get_args(Shape.__value__),
+        }
+
+    @app.get("/changes")
+    async def changes(
+        reveal: Annotated[bool, Query(description="Name the hidden ones too")] = False,
+    ) -> list[StartedChange]:
+        return known(reveal)
+
+    @app.post("/changes", status_code=status.HTTP_201_CREATED)
+    async def start_change(new: NewChange) -> StartedChange:
+        """Change the bank from the next day on. Payments already sent stay as they are."""
+        start = runner.next_day + new.in_days - 1
+        change = Change(new.kind, start, new.strength, new.shape, new.days, hidden=new.hidden)
+        return _changed(runner.change(change), change)
+
+    @app.post("/changes/mystery", status_code=status.HTTP_201_CREATED)
+    async def start_mystery() -> StartedChange:
+        """A change that nobody names. It starts within five days."""
+        luck = random.SystemRandom()
+        start = runner.next_day + luck.randrange(5)
+        change = Change(luck.choice(NAMES), start, luck.choice((0.5, 0.75, 1.0)), hidden=True)
+        return _changed(runner.change(change), change)
+
+    @app.post("/changes/{number}/end")
+    async def end_change(number: int) -> StartedChange:
+        """The next day is without the change, as after a repair."""
+        change = simulation.changes[existing(number)]
+        runner.alter(number, end_day=min(runner.next_day, change.end_day or runner.next_day))
+        return known()[number]
+
+    @app.post("/changes/{number}/reveal")
+    async def reveal_change(number: int) -> StartedChange:
+        runner.alter(existing(number), hidden=False)
+        return known()[number]
 
     @app.get("/schemes")
     async def schemes() -> list[dict[str, str]]:
@@ -181,6 +283,21 @@ def _started(incident: Incident) -> StartedIncident:
         started_at=_text(incident.start_ms),
         attacks=incident.attacks,
         minutes=incident.minutes,
+    )
+
+
+def _changed(number: int, change: Change, reveal: bool = False) -> StartedChange:
+    if change.hidden and not reveal:
+        return StartedChange(number=number, hidden=True, kind=None)
+    return StartedChange(
+        number=number,
+        hidden=change.hidden,
+        kind=change.kind,
+        strength=change.strength,
+        shape=change.shape,
+        days=change.days,
+        starts_at=_text(day_start(change.start_day)),
+        ends_at=None if change.end_day is None else _text(day_start(change.end_day)),
     )
 
 

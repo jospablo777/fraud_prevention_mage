@@ -58,6 +58,49 @@ async def test_incidents(client) -> None:
     assert (await client.post("/incidents", json={"kind": "flood"})).status_code == 422
 
 
+async def test_a_change_starts_with_the_next_day_and_can_end(client) -> None:
+    kinds = (await client.get("/changes/kinds")).json()
+    assert {kind["family"] for kind in kinds["kinds"]} == set(kinds["families"])
+    assert kinds["shapes"] == ["sudden", "gradual", "temporary", "recurring"]
+    answer = await client.post("/changes", json={"kind": "price_rise", "strength": 0.5})
+    assert answer.status_code == 201
+    change = answer.json()
+    assert (change["number"], change["starts_at"]) == (0, "2026-03-02T04:00:00.000Z")
+    later = await client.post("/changes", json={"kind": "fraud_wave", "in_days": 3})
+    assert later.json()["starts_at"] == "2026-03-04T04:00:00.000Z"
+    ended = (await client.post("/changes/0/end")).json()
+    assert ended["ends_at"] == change["starts_at"]
+    assert (await client.get("/status")).json()["changes"] == [ended, later.json()]
+    assert (await client.post("/changes/2/end")).status_code == 404
+    assert (await client.post("/changes", json={"kind": "flood"})).status_code == 422
+    too_strong = {"kind": "price_rise", "strength": 2}
+    assert (await client.post("/changes", json=too_strong)).status_code == 422
+
+
+async def test_a_mystery_stays_one_until_somebody_reveals_it(client) -> None:
+    hidden = {"number": 0, "hidden": True, "kind": None}
+    answer = (await client.post("/changes/mystery")).json()
+    assert {name: answer[name] for name in hidden} == hidden
+    assert answer["starts_at"] is None
+    assert (await client.get("/changes")).json() == [answer]
+    [truth] = (await client.get("/changes", params={"reveal": True})).json()
+    assert truth["hidden"] is True
+    names = {kind["name"] for kind in (await client.get("/changes/kinds")).json()["kinds"]}
+    assert truth["kind"] in names
+    revealed = (await client.post("/changes/0/reveal")).json()
+    assert revealed == truth | {"hidden": False}
+    assert (await client.get("/changes")).json() == [revealed]
+
+
+async def test_skipping_moves_the_start_of_the_live_payments(client) -> None:
+    status = (await client.post("/skip", json={"days": 2})).json()
+    assert status["live"] is False
+    assert status["live_from"] == "2026-03-04T04:00:00.000Z"
+    again = (await client.post("/skip", json={"days": 1})).json()
+    assert again["live_from"] == "2026-03-05T04:00:00.000Z"
+    assert (await client.post("/skip", json={"days": 0})).status_code == 422
+
+
 async def test_a_day_shows_the_truth_and_publishes_nothing(client, publisher, contract) -> None:
     day = (await client.get("/days/60", params={"only_fraud": True, "limit": 500})).json()
     fraud = sum(number for name, number in day["schemes"].items() if name != "genuine")
