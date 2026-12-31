@@ -13,7 +13,16 @@ dependencies = [
 ]
 
 [dependency-groups]
-# The editor, the tests on samples and the export. Used to build the image, absent from it.
+# What the blocks of the monitoring service import. Its image installs these in addition.
+monitoring = [
+    "duckdb>=2.0.1",
+    "evidently>=0.7.23",
+    "nannyml>=0.13.1; python_version < '3.13'",  # does not run on a newer Python yet
+    "psycopg[binary]>=3.3.11",
+    "river>=0.28.0",
+    "ruptures>=1.1.10",
+]
+# The editor, the tests on samples and the export. Used to build the images, absent from them.
 mageml = [
     "mage-ml[services]>=0.9.13",
 ]
@@ -26,7 +35,14 @@ dev = [
 
 [tool.uv]
 package = false
-default-groups = ["mageml", "dev"]
+default-groups = ["monitoring", "mageml", "dev"]
+constraint-dependencies = ["pandas<3.1"]  # Evidently 0.7.23 cannot be imported with 3.1
+# NannyML brings a browser that saves plots as images (270 MB) and, on Linux, a library that
+# connects graphics cards (300 MB). Nothing here uses them.
+override-dependencies = [
+    "kaleido; sys_platform == 'never'",
+    "nvidia-nccl-cu12; sys_platform == 'never'",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
