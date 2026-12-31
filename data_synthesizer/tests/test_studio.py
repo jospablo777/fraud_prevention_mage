@@ -17,7 +17,7 @@ def bank() -> Simulation:
 def test_without_changes_both_sides_are_equal(bank) -> None:
     both = compare(bank, bank, {}, DAY)
     assert both["calm"] == both["changed"]
-    assert both["example"] is None
+    assert both["example"]["made"] == both["example"]["sent"]
 
 
 def test_the_numbers_of_a_day_agree_with_each_other(bank) -> None:

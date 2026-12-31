@@ -18,7 +18,7 @@ RUN mage service test fraud-scoring --project "$PWD" \
 # What both services have: the engine, a user and the settings of the engine.
 FROM python:${PYTHON}-slim-trixie AS service
 RUN useradd --uid 10001 --no-create-home fraud \
-    && install -d -o fraud /var/lib/mage-service /var/lib/lake /var/lib/monitoring
+    && install -d -o fraud /var/lib/mage-service /var/lib/lake
 WORKDIR /srv/mage-service
 # The mageml-engine wheel ships the engine already compiled for amd64 and arm64.
 COPY --from=export /opt/mageml/bin/mage-service /usr/local/bin/
@@ -40,14 +40,18 @@ ENTRYPOINT ["mage-service"]
 CMD ["serve"]
 
 FROM service AS monitoring
-# uv is mounted for this step only. The packages' own test suites take 120 MB.
+# NannyML imports LightGBM, which needs OpenMP.
+RUN apt-get update && apt-get install --yes --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+# uv is mounted for this step only. The packages bring 190 MB of tests and example data.
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/bin/uv \
     cd /srv/packages \
     && UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/usr/local uv sync \
         --locked --no-default-groups --group monitoring --compile-bytecode --inexact \
     && find /usr/local/lib/python3.*/site-packages -type d -name tests \
-        -not -path '*/evidently/*' -prune -exec rm -r {} +
+        -not -path '*/evidently/*' -prune -exec rm -r {} + \
+    && rm -r /usr/local/lib/python3.*/site-packages/nannyml/datasets/data
 # DuckDB reads the lake with an extension. It is downloaded now, so the running container
 # needs no internet. Matplotlib keeps its list of fonts there as well.
 ENV HOME=/srv/home MPLCONFIGDIR=/srv/home/matplotlib
@@ -68,7 +72,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=from=ghcr.io/astral-sh/uv:0.14.0,source=/uv,target=/bin/uv \
     cd /srv/packages \
     && UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/usr/local uv sync \
-        --locked --no-default-groups --compile-bytecode --inexact \
+        --locked --no-default-groups --group scoring --compile-bytecode --inexact \
     && find /usr/local/lib/python3.*/site-packages -type d -name tests -prune \
         -exec rm -r {} +
 COPY --from=export /export/scoring/python ./python

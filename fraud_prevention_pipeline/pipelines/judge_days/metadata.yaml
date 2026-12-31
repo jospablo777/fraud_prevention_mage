@@ -3,7 +3,7 @@ uuid: judge_days
 description: Measure each day of payments, compare it with the reference and say what is wrong
 type: python
 variables:
-  days_per_run: 7
+  days_per_run: 14
 variable_types:
   days_per_run: integer
 blocks:

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -653,7 +653,7 @@ wheels = [
 
 [[package]]
 name = "data-synthesizer"
-version = "2.0.0"
+version = "2.1.0"
 source = { editable = "../data_synthesizer" }
 dependencies = [
     { name = "aiokafka" },
@@ -662,6 +662,7 @@ dependencies = [
     { name = "numpy" },
     { name = "orjson" },
     { name = "pydantic-settings" },
+    { name = "pyyaml" },
     { name = "uvicorn" },
 ]
 
@@ -673,6 +674,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "orjson", specifier = ">=3.13.0" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 

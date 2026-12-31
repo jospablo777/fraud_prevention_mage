@@ -5,15 +5,16 @@ description = "MageML streams that score payments, find card testing and keep th
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.15"
-# What the blocks import. The service's image installs these and nothing else.
+# What the blocks of both services import. An image has these and the group of its service.
 dependencies = [
-    "deltalake>=1.7.0",
     "numpy>=2.5.5",
     "orjson>=3.13.0",
 ]
 
 [dependency-groups]
-# What the blocks of the monitoring service import. Its image installs these in addition.
+scoring = [
+    "deltalake>=1.7.0",
+]
 monitoring = [
     "duckdb>=2.0.1",
     "evidently>=0.7.23",
@@ -35,7 +36,7 @@ dev = [
 
 [tool.uv]
 package = false
-default-groups = ["monitoring", "mageml", "dev"]
+default-groups = ["scoring", "monitoring", "mageml", "dev"]
 constraint-dependencies = ["pandas<3.1"]  # Evidently 0.7.23 cannot be imported with 3.1
 # NannyML brings a browser that saves plots as images (270 MB) and, on Linux, a library that
 # connects graphics cards (300 MB). Nothing here uses them.

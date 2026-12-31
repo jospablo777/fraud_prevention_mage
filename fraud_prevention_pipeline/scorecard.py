@@ -67,7 +67,8 @@ class Scorecard:
         self.review_cost: float = card["policy"]["review_cost"]
         self.fraud_fee: float = card["policy"]["fraud_fee"]
         self.features: tuple[str, ...] = tuple(card["features"])
-        self.tested_on: dict[str, Any] = card["tested_on"]
+        # Empty while a training is at work: the test comes after the scorecard.
+        self.tested_on: dict[str, Any] = card.get("tested_on", {})
         self.terms = tuple(
             Term(tuple(map(_axis, term["axes"])), np.array(term["points"]))
             for term in card["terms"]

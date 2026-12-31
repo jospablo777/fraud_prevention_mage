@@ -71,14 +71,14 @@ def picture(simulation: Simulation, day: int) -> dict[str, Any]:
     }
 
 
-def example(simulation: Simulation, day: int) -> dict[str, Any] | None:
-    """One payment whose message is wrong: what happened, and what the shop sent."""
+def example(simulation: Simulation, day: int) -> dict[str, Any]:
+    """One payment: what happened, and what the shop sent. A wrong message, if there is one."""
     made, sent = simulation.made(day), simulation.payments(day)
-    wrong = np.flatnonzero((made.cents != sent.cents) | (made.device != sent.device))
-    if not len(wrong):
-        return None
-    row = wrong[len(wrong) // 2 : len(wrong) // 2 + 1]
-    [true], [told] = (list(rows[row].messages(simulation.world)) for rows in (made, sent))
+    rows = np.flatnonzero((made.cents != sent.cents) | (made.device != sent.device))
+    if not len(rows):
+        rows = np.flatnonzero(sent.channel == ONLINE)
+    row = rows[len(rows) // 2 : len(rows) // 2 + 1]
+    [true], [told] = (list(all_[row].messages(simulation.world)) for all_ in (made, sent))
     return {"made": true, "sent": told}
 
 

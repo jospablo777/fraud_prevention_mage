@@ -5,6 +5,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from fraud_prevention_pipeline.explanations import NAMES as LABELS
 from fraud_prevention_pipeline.features import CATEGORIES, CHANNELS, FEATURES
 from fraud_prevention_pipeline.monitoring import (
     BINS,
@@ -63,6 +64,7 @@ def describe_reference(payments: pd.DataFrame, limits: pd.DataFrame, *args, **kw
         "without_device": float(payments.device_days[online].isna().mean()),
         "largest_amount": float(payments.amount.quantile(EXTREME)),
         "edges": BINS,
+        "labels": LABELS,
         "names": NAMES,
         "with_missing": MISSING,
         "shares": shares,

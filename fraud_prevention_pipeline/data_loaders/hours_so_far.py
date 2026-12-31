@@ -1,5 +1,6 @@
 """What the bank looks like from hour to hour. A verdict per day would notice a fault late."""
 
+import numpy as np
 import pandas as pd
 
 from fraud_prevention_pipeline.monitoring import (
@@ -18,6 +19,7 @@ if "test" not in globals():
     from mage_ai.data_preparation.decorators import test
 
 MINUTES_LATE = 10  # An hour is over when a payment this far into the next one has arrived.
+SMALLEST = 1e-6  # The stream keeps six decimals of a score, and the log-odds of 0 are infinite.
 
 
 @data_loader
@@ -48,14 +50,18 @@ def hours_so_far(*args, **kwargs) -> pd.DataFrame:
         lake()
         .execute(
             f"""
-        WITH paid AS (SELECT * FROM payments($day, DATE '9999-12-30') WHERE event_time >= $after)
+        WITH paid AS (
+            SELECT *, greatest({SMALLEST}, least(1 - {SMALLEST}, {SCORE})) AS chance
+            FROM payments($day, DATE '9999-12-30')
+            WHERE event_time >= $after
+        )
         SELECT date_trunc('hour', event_time)::TIMESTAMP AS hour,
             count(*)::DOUBLE AS payments,
             count(*) FILTER (channel = 'online') / count(*) AS online,
             count(*) FILTER (channel = 'online' AND device_days IS NULL)
                 / nullif(count(*) FILTER (channel = 'online'), 0) AS without_device,
             exp(avg(ln(1 + amount))) - 1 AS amount,
-            avg(ln({SCORE} / (1 - {SCORE}))) AS score,
+            avg(ln(chance / (1 - chance))) AS score,
             count(*) FILTER (is_alert)::DOUBLE AS alerts
         FROM paid
         GROUP BY ALL
@@ -75,6 +81,12 @@ def hours_so_far(*args, **kwargs) -> pd.DataFrame:
 @test
 def comes_in_order(hours: pd.DataFrame, *args) -> None:
     assert hours.hour.is_monotonic_increasing, "An earlier hour comes after a later one"
+
+
+@test
+def has_finite_signals(hours: pd.DataFrame, *args) -> None:
+    endless = np.isinf(hours.select_dtypes("number")).any(axis=1).sum()
+    assert endless == 0, f"{endless} hours have an infinite signal"
 
 
 @test

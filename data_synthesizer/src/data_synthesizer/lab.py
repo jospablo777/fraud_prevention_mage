@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, HTTPException, Path, Query, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
+from data_synthesizer import calibration
 from data_synthesizer.attacks import SCHEMES
 from data_synthesizer.changes import NAMES
 from data_synthesizer.rhythm import day_of
@@ -36,7 +37,7 @@ class ScenarioFile(BaseModel):
     task: str
     answer: str
     kinds: list[str]
-    days: int = Field(description="Until the last change has its full effect or is over")
+    days: int = Field(description="That it sends at full speed. The rest comes hour by hour")
     error: str | None = None
 
 
@@ -50,8 +51,15 @@ class Loaded(BaseModel):
 def router(runner: Runner, settings: Settings) -> APIRouter:
     api = APIRouter()
 
+    def bank() -> dict[str, float]:
+        """The settings of this bank. The share of fraud is a number also if nobody chose one."""
+        chosen = runner.simulation.parameters | {"history_days": settings.history_days}
+        if chosen["fraud_share"] is None:
+            chosen["fraud_share"] = calibration.load().fraud_share
+        return chosen
+
     def load(scenario: Scenario) -> Loaded:
-        here = runner.simulation.parameters | {"history_days": settings.history_days}
+        here = bank()
         other = {
             name: value
             for name, value in scenario.bank.model_dump(exclude_none=True).items()
@@ -78,7 +86,7 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
         """What stays the same: the settings of the bank, its cities, shops and frauds."""
         homes = [share for *_, share in CITIES]
         return {
-            "settings": runner.simulation.parameters | {"history_days": settings.history_days},
+            "settings": bank(),
             "live_day": LIVE_DAY,
             "shops": len(runner.simulation.world.merchants),
             "cities": [
@@ -181,10 +189,6 @@ def _described(name: str, text: str) -> ScenarioFile:
         return ScenarioFile(
             name=name, title=name, story="", task="", answer="", kinds=[], days=0, error=str(error)
         )
-    ends = [
-        one.last_day or one.first_day + (0 if one.shape == "sudden" else one.days)
-        for one in scenario.changes
-    ]
     return ScenarioFile(
         name=name,
         title=scenario.title,
@@ -192,5 +196,5 @@ def _described(name: str, text: str) -> ScenarioFile:
         task=scenario.task,
         answer=scenario.answer,
         kinds=[one.kind for one in scenario.changes if not one.hidden],
-        days=max([1, *ends]),
+        days=scenario.skip_days,
     )

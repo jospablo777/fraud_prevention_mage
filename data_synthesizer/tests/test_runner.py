@@ -1,6 +1,7 @@
 """The service must send every payment once, whatever happens to it or to Kafka."""
 
 import asyncio
+import time
 
 import pytest
 from conftest import MemoryPublisher
@@ -50,9 +51,12 @@ async def test_history_comes_first_and_then_live_payments(settings) -> None:
     runner.start()
     await until(lambda: runner.live)
     assert {time < day_start(LIVE_DAY) for time, _, _ in publisher.messages} == {True}
+    began = time.monotonic()
     await asyncio.sleep(1.0)
     await runner.stop()
-    assert 1_000 * 1_200 < runner.position - day_start(LIVE_DAY) < 1_000 * 3_000
+    # A day began to go out while nobody measured, so up to a second more may have passed.
+    passed_ms = 1_000 * settings.speed * (time.monotonic() - began)
+    assert 0.4 * passed_ms < runner.position - day_start(LIVE_DAY) < 1.5 * passed_ms
     assert publisher.payment_ids == expected_ids(settings, LIVE_DAY - 1, runner.position)
     assert runner.totals.payments == len(publisher.payment_ids)
 
@@ -114,9 +118,9 @@ async def test_a_payment_on_the_border_of_two_batches_is_sent(settings) -> None:
     today = runner.simulation.payments(LIVE_DAY).time_ms
     tomorrow = runner.simulation.payments(LIVE_DAY + 1).time_ms
     midnight = day_start(LIVE_DAY + 1)
-    for time in [*today[::7], today[-1], midnight - 1, midnight, *tomorrow[:20]]:
-        clock.change(time_ms=int(time))
-        while runner.position < time:
+    for moment in [*today[::7], today[-1], midnight - 1, midnight, *tomorrow[:20]]:
+        clock.change(time_ms=int(moment))
+        while runner.position < moment:
             await runner._advance()
     assert publisher.payment_ids == expected_ids(settings, LIVE_DAY, int(tomorrow[19]))
 

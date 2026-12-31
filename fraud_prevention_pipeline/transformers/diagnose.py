@@ -304,7 +304,10 @@ def fraud_changed(today: Today) -> Finding | None:
     lost = today.beyond("fraud_points")
     lost = lost[lost.value < lost.low].head(3)
     points = _enumerate(
-        [f"{NAMES[name].lower()} ({one.value - one.usual:+.1f})" for name, one in lost.iterrows()]
+        [
+            f"{NAMES[name].lower()} (−{one.usual - one.value:.1f})"  # noqa: RUF001
+            for name, one in lost.iterrows()
+        ]
     )
     lower = f" The stolen cards get fewer points than before for {points}." if points else ""
     moved = "" if len(today.beyond("inputs")) else " All payments together look as before."

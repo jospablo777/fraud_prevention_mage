@@ -28,13 +28,20 @@ async def client(settings, publisher):
         yield client
 
 
+async def eventually(client, path: str, holds, seconds: float = 10.0):
+    """The first answer for which something holds. A busy computer may need longer for it."""
+    async with asyncio.timeout(seconds):
+        while not holds(answer := await client.get(path)):
+            await asyncio.sleep(0.02)
+    return answer
+
+
 async def test_start_and_stop(client) -> None:
     status = (await client.get("/status")).json()
     assert status["running"] is False
     assert status["simulated_time"] == "2026-03-02T04:00:00.000Z"
     assert (await client.post("/start")).json()["running"] is True
-    await asyncio.sleep(0.4)
-    assert (await client.get("/status")).json()["payments"] > 0
+    await eventually(client, "/status", lambda answer: answer.json()["payments"] > 0)
     stopped = (await client.post("/stop")).json()
     assert stopped["running"] is False
     await asyncio.sleep(0.2)
@@ -45,9 +52,7 @@ async def test_start_and_stop(client) -> None:
 async def test_health_fails_while_kafka_does(client, publisher) -> None:
     publisher.refuse = 1_000
     await client.post("/start")
-    await asyncio.sleep(0.3)
-    answer = await client.get("/health")
-    assert answer.status_code == 503
+    answer = await eventually(client, "/health", lambda answer: answer.status_code == 503)
     assert "no broker" in answer.json()["error"]
 
 
@@ -175,4 +180,5 @@ async def test_the_page_can_ask_who_a_cardholder_is(client) -> None:
     assert (await client.get("/cardholders/2000")).status_code == 404
     world = (await client.get("/world")).json()
     assert world["settings"]["cards"] == 2_000
+    assert world["settings"]["fraud_share"] == pytest.approx(0.00167, rel=0.01)
     assert sum(city["home"] for city in world["cities"]) == pytest.approx(1)

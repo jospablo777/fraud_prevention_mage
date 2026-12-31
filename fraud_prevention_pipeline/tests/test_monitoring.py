@@ -118,7 +118,7 @@ class Bank:
             probability = card.probability(points)
             loss = probability * (paid.amount + card.fraud_fee)
             scored = paid.assign(
-                fraud_probability=probability,
+                fraud_probability=probability.round(6),  # as the stream does
                 is_alert=loss > card.review_cost,
                 review_cost=card.review_cost,
                 event_date=paid.event_time.dt.strftime("%Y-%m-%d"),
