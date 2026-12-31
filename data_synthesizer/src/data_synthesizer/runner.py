@@ -14,6 +14,7 @@ from data_synthesizer.clock import Clock
 from data_synthesizer.outbox import Outbox
 from data_synthesizer.publisher import Publisher
 from data_synthesizer.rhythm import day_of, day_start
+from data_synthesizer.scenario import Scenario
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import LIVE_DAY, Incident, Simulation
 
@@ -52,6 +53,7 @@ class Runner:
         self._lead_ms = round(settings.max_lead_hours * 3_600_000)
         self._read_until = self.position  # by the reader group, as far as this process knows
         self.clock = Clock(self.live_from, settings.speed)
+        self.scenario = ""  # title of the last one loaded
         self._known = False  # what the clock in Kafka says about incidents and changes
         self._days: dict[int, asyncio.Task[Outbox]] = {}
         self._task: asyncio.Task[None] | None = None
@@ -117,6 +119,24 @@ class Runner:
         """Publish the rest of the day and `days - 1` more at full speed."""
         self.live_from = day_start(day_of(max(self.time_ms, self.live_from)) + days)
 
+    def end_changes(self) -> None:
+        """From `next_day` on the bank is calm, planned changes included."""
+        for number, change in enumerate(self.simulation.changes):
+            self.alter(number, end_day=min(change.end_day or self.next_day, self.next_day))
+
+    def load(self, scenario: Scenario, first_day: int | None = None) -> None:
+        """Do what a scenario says, from `next_day` on. It replaces the changes in force."""
+        first_day = self.next_day if first_day is None else first_day
+        self.end_changes()
+        self.simulation.changes += scenario.changes_from(first_day)
+        self.simulation.incidents += scenario.incidents_from(first_day)
+        self._days.clear()
+        self.scenario = scenario.title
+        if scenario.speed is not None:
+            self.clock.change(speed=scenario.speed)
+        if scenario.skip_days:
+            self.live_from = max(self.live_from, day_start(first_day + scenario.skip_days))
+
     async def _run(self) -> None:
         delay = FIRST_RETRY_SECONDS
         while True:
@@ -148,11 +168,14 @@ class Runner:
                 # Before the ones that somebody started while this process had no broker
                 self.simulation.incidents[:0] = [Incident(**one) for one in stored["incidents"]]
                 self.simulation.changes[:0] = [Change(**one) for one in stored.get("changes", [])]
+                self.scenario = self.scenario or stored.get("scenario", "")
                 self._days.clear()
             self.position = stored["time_ms"]
             # The group may be as far behind as the limit allows. `_limit` asks before the
             # next payment goes out.
             self._read_until = self.position - self._lead_ms
+        elif not self._known and (scenario := self.settings.first_scenario()):
+            self.load(scenario, LIVE_DAY)
         self._known = True
         self.clock.change(time_ms=max(self.position, self.live_from))
 
@@ -178,6 +201,7 @@ class Runner:
             "simulation": self.simulation.parameters,
             "incidents": [asdict(incident) for incident in self.simulation.incidents],
             "changes": [asdict(change) for change in self.simulation.changes],
+            "scenario": self.scenario,
         }
         await self.publisher.publish(outbox, rows, clock)
         was_live, self.position = self.live, reached

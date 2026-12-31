@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, Literal, get_args
+from typing import Annotated, Any, get_args
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Path, Query, Response, status
@@ -14,18 +14,20 @@ from pydantic import BaseModel, Field
 
 from data_synthesizer.attacks import SCHEMES
 from data_synthesizer.changes import FAMILIES, KINDS, NAMES, Change, Shape
+from data_synthesizer.lab import router
 from data_synthesizer.payments import GENUINE, timestamps
 from data_synthesizer.publisher import KafkaPublisher, Publisher
 from data_synthesizer.rhythm import day_of, day_start
 from data_synthesizer.runner import Runner
+from data_synthesizer.scenario import Attacks, IncidentKind, Kind, Minutes, ShapeDays, Strength
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import Incident, Simulation
 
 
 class NewIncident(BaseModel):
-    kind: Literal["testing_campaign", "number_leak", "remote_access", "malformed"]
-    attacks: int = Field(default=40, ge=1, le=2_000, description="Messages, for `malformed`")
-    minutes: int = Field(default=120, ge=1, le=1_440, description="Of simulated time")
+    kind: IncidentKind
+    attacks: Attacks = 40
+    minutes: Minutes = 120
 
 
 class Speed(BaseModel):
@@ -40,16 +42,10 @@ class StartedIncident(BaseModel):
 
 
 class NewChange(BaseModel):
-    kind: Literal[*NAMES]
-    strength: float = Field(default=1.0, gt=0, le=1, description="1 is the full effect")
+    kind: Kind
+    strength: Strength = 1.0
     shape: Shape = "sudden"
-    days: int = Field(
-        default=14,
-        ge=1,
-        le=90,
-        description="How long a gradual change grows, a temporary one lasts, and each part of a "
-        "recurring one with or without it",
-    )
+    days: ShapeDays = 14
     in_days: int = Field(default=1, ge=1, le=60, description="1: it starts with the next day")
     hidden: bool = Field(default=False, description="`/changes` keeps what it is to itself")
 
@@ -83,6 +79,7 @@ class Status(BaseModel):
     transactions: int
     publish_errors: int
     last_error: str | None
+    scenario: str = Field(description="Title of the last one loaded")
     incidents: list[StartedIncident]
     changes: list[StartedChange]
 
@@ -105,7 +102,8 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
         yield
         await runner.stop()
 
-    app = FastAPI(title="Payment simulator", version="2.0.0", lifespan=lifespan)
+    app = FastAPI(title="Payment simulator", version="2.1.0", lifespan=lifespan)
+    app.include_router(router(runner, settings))
 
     def current() -> Status:
         totals = runner.totals
@@ -123,6 +121,7 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
             transactions=totals.transactions,
             publish_errors=totals.publish_errors,
             last_error=runner.last_error,
+            scenario=runner.scenario,
             incidents=[_started(incident) for incident in simulation.incidents],
             changes=known(),
         )
@@ -213,6 +212,12 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
         start = runner.next_day + luck.randrange(5)
         change = Change(luck.choice(NAMES), start, luck.choice((0.5, 0.75, 1.0)), hidden=True)
         return _changed(runner.change(change), change)
+
+    @app.post("/calm")
+    async def calm() -> Status:
+        """From the next day on, no change is in force. Planned ones never start."""
+        runner.end_changes()
+        return current()
 
     @app.post("/changes/{number}/end")
     async def end_change(number: int) -> StartedChange:

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: Devices go missing
+story: A new version of a payment page forgets to send the device. Four in five shops use it.
+task: Find out which field is wrong, in how many shops, and since when.
+answer: >-
+  This is broken data. Online payments without a device rise above their usual 8% within hours,
+  in shops that always sent one before. The scorecard takes a missing device for a sign of
+  fraud, so the analysts get three times as many alerts. Repair the field first.
+skip_days: 9
+changes:
+  - kind: missing_devices
+    first_day: 3
+    last_day: 6

@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: A wave of fraud
+story: Fraudsters attack three times as many cards, in the ways that the scorecard knows.
+task: Is the scorecard worse than before, or is there more to find?
+answer: >-
+  This is label shift. Reports with and without an alert rise by the same factor, so the
+  scorecard finds the same share. It needs no new training. The analysts need more hands.
+skip_days: 9
+changes:
+  - kind: fraud_wave
+    first_day: 3

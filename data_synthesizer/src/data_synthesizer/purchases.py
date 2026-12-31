@@ -15,7 +15,7 @@ from data_synthesizer.chance import Purpose, draws, fixed, hashed
 from data_synthesizer.changes import CALM, Levels
 from data_synthesizer.payments import CHIP, CONTACTLESS, GENUINE, NO_DEVICE, SWIPE, Payments
 from data_synthesizer.payments import ONLINE as ONLINE_CHANNEL
-from data_synthesizer.rhythm import genuine_rhythm
+from data_synthesizer.rhythm import START_HOUR, day_start, genuine_rhythm
 from data_synthesizer.world import CATEGORIES, CATEGORY, World
 
 # Chances of one, two, three and four payments on an occasion, and the pause between them.
@@ -87,6 +87,11 @@ class Purchases:
         visits = fixed(self.world.seed, Purpose.TRIPS, np.arange(len(home)), day) < DAY_TRIPS
         abroad = self.world.trip(day, season)
         return np.where(abroad >= 0, abroad, np.where(visits, cities.neighbour[home], home))
+
+    def usual_hours(self, card: int) -> list[float]:
+        """The two hours of the day around which a card pays."""
+        times = self._rhythm.times(0, self.world.cardholders.usual_time[card]) - day_start(0)
+        return sorted(((times / 3_600_000 + START_HOUR) % 24).tolist())
 
     def _plan(self, day: int, levels: Levels = CALM) -> tuple[Payments, np.ndarray]:
         """Who pays, when and where, and the level of each amount."""

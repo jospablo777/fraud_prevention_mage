@@ -1,6 +1,6 @@
 [project]
 name = "data-synthesizer"
-version = "2.0.0"
+version = "2.1.0"
 description = "Simulates the cards of a bank, the fraud against them and the late reports of it"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,7 @@ dependencies = [
     "numpy>=2.5.5",
     "orjson>=3.13.0",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.5",
     "uvicorn>=0.58.0",
 ]
 

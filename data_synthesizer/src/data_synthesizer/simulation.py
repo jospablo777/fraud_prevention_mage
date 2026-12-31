@@ -7,9 +7,11 @@ that the stream carries, and a test can compute what the lake must hold.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from copy import copy
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from typing import Self
 
 import numpy as np
 
@@ -125,28 +127,39 @@ class Simulation:
         names = ("seed", "cards", "payments_per_day", "imitation", "fraud_share")
         return {name: getattr(self, name) for name in names}
 
+    def altered(self, changes: Sequence[Change]) -> Self:
+        """The same bank with other changes and without incidents."""
+        other = copy(self)
+        other.changes, other.incidents = list(changes), []
+        other._joined = lru_cache(4)(other._join)
+        return other
+
     def levels(self, day: int) -> Levels:
         """How much of each kind of change is in force."""
         return Levels.on(day, self.changes)
 
     def payments(self, day: int) -> Payments:
-        """Every payment made on a day, in time order."""
+        """Every payment of a day as its message tells it, in time order."""
+        return as_sent(self.made(day), self.levels(day), self.seed)
+
+    def made(self, day: int) -> Payments:
+        """The payments of a day as the cardholders and the fraudsters made them."""
         parts = [
             plan(d, self.levels(d))
             for d in (day - 1, day)
             if d >= 0
-            for population in self._populations(d)
+            for population in self.populations(d)
             for plan in (population.bought, population.stolen)
         ]
         parts += [self._incident(number) for number in self._started(day - 1, day)]
-        return as_sent(_within(Payments.concat(parts), day), self.levels(day), self.seed)
+        return _within(Payments.concat(parts), day)
 
     def reports(self, day: int) -> Reports:
         """Every fraud report made on a day, in time order."""
         first = max(0, day - LONGEST_DAYS - 1)
         parts = []
         for d in range(first, day + 1):
-            for population in self._populations(d):
+            for population in self.populations(d):
                 parts.append(population.told(d, self.levels(d)))
                 if d >= day - 2:
                     parts.append(population.mistaken(d, self.levels(d)))
@@ -161,7 +174,7 @@ class Simulation:
         share = self._calibration.fraud_share if self.fraud_share is None else self.fraud_share
         return Population(world, self._calibration, share, self.imitation, first_card, first_attack)
 
-    def _populations(self, day: int) -> list[Population]:
+    def populations(self, day: int) -> list[Population]:
         """The bank's own cardholders and those who joined it."""
         joined = [
             self._joined(number, change)

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: A new habit
+story: Players of a new game buy credits in small, quick payments, as only bots used to do.
+task: The analysts complain about their queue. Find the feature behind the new alerts.
+answer: >-
+  This is concept drift on the side of the honest cardholders. The number of alerts multiplies
+  within a day, and the scorecard still finds the fraud. The points come from equal amounts
+  within an hour. Until a new training, a higher cost of a review keeps the queue short.
+skip_days: 8
+changes:
+  - kind: game_credits
+    first_day: 3

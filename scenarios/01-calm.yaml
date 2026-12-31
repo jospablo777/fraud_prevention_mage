@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: A calm fortnight
+story: Nothing changes. The numbers of the monitor still go up and down.
+task: Look at a few days. How far do the inputs and the reports move by chance?
+answer: >-
+  The inputs move by less than the limit of 0.04, and the reports stay within three standard
+  deviations of their usual number. Every alarm on these days would be a false one.
+skip_days: 14

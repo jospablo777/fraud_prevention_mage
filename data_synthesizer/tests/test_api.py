@@ -1,10 +1,14 @@
 import asyncio
+from pathlib import Path
 
 import httpx
 import pytest
 from conftest import MemoryPublisher
 
 from data_synthesizer.api import create_app
+
+YAML = {"content-type": "application/yaml"}
+SCENARIOS = Path(__file__).resolve().parents[2] / "scenarios"
 
 
 @pytest.fixture
@@ -15,6 +19,7 @@ def publisher() -> MemoryPublisher:
 @pytest.fixture
 async def client(settings, publisher):
     settings.auto_start, settings.history_days, settings.speed = False, 0, 5_000
+    settings.scenarios_folder = SCENARIOS
     app = create_app(settings, publisher)
     async with (
         app.router.lifespan_context(app),
@@ -116,3 +121,58 @@ async def test_metrics_are_prometheus_text(client) -> None:
     text = (await client.get("/metrics")).text
     assert "# TYPE simulator_payments_total counter\nsimulator_payments_total 0" in text
     assert "simulator_running 0" in text
+
+
+async def test_a_scenario_is_loaded_from_its_text_and_from_the_folder(client) -> None:
+    text = "title: Dear\nchanges: [{kind: price_rise, first_day: 2}]"
+    answer = await client.post("/scenario", content=text, headers=YAML)
+    assert answer.status_code == 201
+    assert answer.json() == {"title": "Dear", "first_day": 56, "changes": 1, "incidents": 0}
+    status = (await client.get("/status")).json()
+    assert status["scenario"] == "Dear"
+    assert status["changes"][0]["starts_at"] == "2026-03-03T04:00:00.000Z"
+    names = [one["name"] for one in (await client.get("/scenarios")).json()]
+    assert "05-fraudsters-learn" in names
+    started = await client.post("/scenarios/05-fraudsters-learn/start")
+    assert started.json()["title"] == "Fraudsters learn"
+    assert "careful_fraudsters" in (await client.get("/scenarios/05-fraudsters-learn")).text
+    assert (await client.get("/scenarios/..%2FREADME")).status_code == 404
+    kept = (await client.get("/scenario")).text
+    assert "careful_fraudsters" in kept
+    assert "price_rise" not in kept, "the second scenario cancelled it before it began"
+
+
+async def test_a_scenario_with_a_mistake_or_for_another_bank_is_refused(client) -> None:
+    wrong = await client.post("/scenario", content="title: a\nchange: []", headers=YAML)
+    assert wrong.status_code == 422
+    assert "change: Extra inputs are not permitted" in wrong.json()["detail"]
+    other = await client.post("/scenario", content="title: a\nbank: {seed: 9}", headers=YAML)
+    assert other.status_code == 409
+    assert "seed 9" in other.json()["detail"]
+    assert (await client.get("/status")).json()["changes"] == []
+
+
+async def test_everything_can_be_called_off(client) -> None:
+    await client.post("/changes", json={"kind": "fraud_wave", "in_days": 9})
+    [change] = (await client.post("/calm")).json()["changes"]
+    assert change["ends_at"] <= change["starts_at"]
+
+
+async def test_a_preview_sends_nothing(client, publisher) -> None:
+    asked = {"changes": {"price_rise": 0.5}, "bank": {"imitation": 0.9}}
+    both = (await client.post("/preview", json=asked)).json()
+    assert both["changed"]["amount"] > 1.15 * both["calm"]["amount"]
+    assert both["changed"]["near_cardholder"] > both["calm"]["near_cardholder"]
+    assert publisher.messages == []
+    assert (await client.post("/preview", json={"changes": {"flood": 1}})).status_code == 422
+    huge = {"bank": {"cards": 100_000, "payments_per_day": 10}}
+    assert (await client.post("/preview", json=huge)).status_code == 422
+
+
+async def test_the_page_can_ask_who_a_cardholder_is(client) -> None:
+    person = (await client.get("/cardholders/17", params={"days": 2})).json()
+    assert person["card_id"] == "card-00017"
+    assert (await client.get("/cardholders/2000")).status_code == 404
+    world = (await client.get("/world")).json()
+    assert world["settings"]["cards"] == 2_000
+    assert sum(city["home"] for city in world["cities"]) == pytest.approx(1)

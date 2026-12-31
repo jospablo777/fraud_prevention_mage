@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What happens to the simulated bank, and when. docs/monitoring-lab.md shows examples.",
+  "$defs": {
+    "Attacks": {
+      "description": "Messages, for `malformed`",
+      "maximum": 2000,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "Bank": {
+      "additionalProperties": false,
+      "description": "What holds from the first payment on. Environment variables of these names win.",
+      "properties": {
+        "seed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Another seed is another bank",
+          "title": "Seed"
+        },
+        "cards": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 100,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cards"
+        },
+        "payments_per_day": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 20,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Of a card, on average",
+          "title": "Payments Per Day"
+        },
+        "imitation": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Chance that a fraudster copies a habit",
+          "title": "Imitation"
+        },
+        "fraud_share": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 0.5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Of payments",
+          "title": "Fraud Share"
+        },
+        "history_days": {
+          "anyOf": [
+            {
+              "maximum": 56,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "History Days"
+        }
+      },
+      "title": "Bank",
+      "type": "object"
+    },
+    "IncidentKind": {
+      "enum": [
+        "testing_campaign",
+        "number_leak",
+        "remote_access",
+        "malformed"
+      ],
+      "type": "string"
+    },
+    "Kind": {
+      "enum": [
+        "online_shopping",
+        "price_rise",
+        "travel_season",
+        "new_customers",
+        "careful_fraudsters",
+        "remote_access",
+        "game_credits",
+        "fraud_wave",
+        "missing_devices",
+        "amounts_in_cents",
+        "slow_reports",
+        "lost_reports"
+      ],
+      "type": "string"
+    },
+    "Minutes": {
+      "description": "Of simulated time",
+      "maximum": 1440,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ScenarioChange": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "strength": {
+          "$ref": "#/$defs/Strength",
+          "default": 1.0
+        },
+        "shape": {
+          "$ref": "#/$defs/Shape",
+          "default": "sudden"
+        },
+        "days": {
+          "$ref": "#/$defs/ShapeDays",
+          "default": 14
+        },
+        "first_day": {
+          "$ref": "#/$defs/ScenarioDay",
+          "default": 1
+        },
+        "last_day": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScenarioDay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hidden": {
+          "default": false,
+          "description": "The page does not name it",
+          "title": "Hidden",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ScenarioChange",
+      "type": "object"
+    },
+    "ScenarioDay": {
+      "description": "1 is the first live day if the bank starts with this file, and the next day if it is running already",
+      "maximum": 365,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ScenarioIncident": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/IncidentKind"
+        },
+        "day": {
+          "$ref": "#/$defs/ScenarioDay",
+          "default": 1
+        },
+        "hour": {
+          "default": 12.0,
+          "description": "In UTC. 14.5 is half past two",
+          "exclusiveMaximum": 24,
+          "minimum": 0,
+          "title": "Hour",
+          "type": "number"
+        },
+        "attacks": {
+          "$ref": "#/$defs/Attacks",
+          "default": 40
+        },
+        "minutes": {
+          "$ref": "#/$defs/Minutes",
+          "default": 120
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ScenarioIncident",
+      "type": "object"
+    },
+    "Shape": {
+      "enum": [
+        "sudden",
+        "gradual",
+        "temporary",
+        "recurring"
+      ],
+      "type": "string"
+    },
+    "ShapeDays": {
+      "description": "How long a gradual change grows, a temporary one lasts, and each part of a recurring one with or without it",
+      "maximum": 90,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "Strength": {
+      "description": "1 is the full effect",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "story": {
+      "default": "",
+      "description": "What happens at the bank",
+      "title": "Story",
+      "type": "string"
+    },
+    "task": {
+      "default": "",
+      "description": "What the reader should find out",
+      "title": "Task",
+      "type": "string"
+    },
+    "answer": {
+      "default": "",
+      "description": "What the monitoring shows. Hidden at first",
+      "title": "Answer",
+      "type": "string"
+    },
+    "bank": {
+      "$ref": "#/$defs/Bank",
+      "default": {
+        "seed": null,
+        "cards": null,
+        "payments_per_day": null,
+        "imitation": null,
+        "fraud_share": null,
+        "history_days": null
+      }
+    },
+    "speed": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Simulated seconds per second",
+      "title": "Speed"
+    },
+    "skip_days": {
+      "default": 0,
+      "description": "Days that go out at full speed, from the first one on",
+      "maximum": 60,
+      "minimum": 0,
+      "title": "Skip Days",
+      "type": "integer"
+    },
+    "changes": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ScenarioChange"
+      },
+      "title": "Changes",
+      "type": "array"
+    },
+    "incidents": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ScenarioIncident"
+      },
+      "title": "Incidents",
+      "type": "array"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}
