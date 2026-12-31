@@ -17,7 +17,7 @@ Two runs on one version differ by up to 5%, and so do two versions. The version 
 
 ## Why 3.14
 
-MageML 0.9.9 accepts Python 3.12 to 3.14. The newest of them gets security fixes for the longest time, and every package in the four lock files has a build for it.
+MageML 0.9.13 accepts Python 3.12 to 3.14. The newest of them gets security fixes for the longest time, and every package in the four lock files has a build for it.
 
 ## A difference on Linux
 
@@ -25,7 +25,7 @@ Python starts worker processes on Linux in another way since 3.14. Before that i
 
 ## Python 3.15
 
-Python 3.15 came out on 9 October 2026. Two packages stand in the way: MageML 0.9.9 does not accept it, and CatBoost 1.2.10, which the training needs, has no build for it. All the others have one.
+Python 3.15 came out on 9 October 2026. Two packages stand in the way: MageML 0.9.13 does not accept it, and CatBoost 1.2.10, which the training needs, has no build for it. All the others have one.
 
 The exported service contains MageML's engine and the blocks, without MageML itself. The last row of the table comes from a service that was exported on 3.14 and ran on 3.15.
 

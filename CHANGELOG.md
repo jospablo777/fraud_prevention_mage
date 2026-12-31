@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- MageML 0.9.13 replaces 0.9.9.
+
 ## 2.0.2 (December 2026)
 
 - MageML 0.9.9 replaces 0.9.8.1. A running system keeps its data: after the change every stored row still matches the simulation.

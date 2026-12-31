@@ -1,7 +1,6 @@
 -- Runs once, when the database volume is created.
 --
--- `stored_at` has a default and no NOT NULL. The stream stages its rows in a copy of the
--- table that has the constraints without the defaults, where NOT NULL would refuse them.
+-- The streams leave `stored_at` out, so the database fills it in.
 --
 -- `event_time` and `reported_at` are simulated time. `stored_at` and `decided_at` come from
 -- the clock on the wall.
