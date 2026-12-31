@@ -1,0 +1,83 @@
+"""What the bank looks like from hour to hour. A verdict per day would notice a fault late."""
+
+import pandas as pd
+
+from fraud_prevention_pipeline.monitoring import (
+    DAY_STARTS_AT,
+    SCORE,
+    database,
+    lake,
+    lake_is_ready,
+    query,
+)
+from fraud_prevention_pipeline.scorecard import current
+
+if "data_loader" not in globals():
+    from mage_ai.data_preparation.decorators import data_loader
+if "test" not in globals():
+    from mage_ai.data_preparation.decorators import test
+
+MINUTES_LATE = 10  # An hour is over when a payment this far into the next one has arrived.
+
+
+@data_loader
+def hours_so_far(*args, **kwargs) -> pd.DataFrame:
+    """One row per hour since the start of the reference. `is_new` marks those not yet stored.
+
+    `amount` is the geometric mean and `score` the mean of the log-odds, because a few large
+    payments or a few likely frauds would rule any other mean.
+    """
+    nothing = pd.DataFrame({"hour": pd.Series(dtype="datetime64[us]"), "is_new": []})
+    with database() as connection:
+        [exists] = connection.execute("SELECT to_regclass('monitoring.reference')").fetchone()
+        reference = (
+            exists
+            and connection.execute(
+                "SELECT first_day, last_day FROM monitoring.reference WHERE model_version = %s",
+                [current().version],
+            ).fetchone()
+        )
+        if not reference or not lake_is_ready():
+            return nothing
+        stored = query(connection, "SELECT hour, signal, value FROM monitoring.hours", {})
+    first, last = (pd.Timestamp(day) + pd.Timedelta(hours=DAY_STARTS_AT) for day in reference)
+    stored["hour"] = pd.to_datetime(stored.hour).dt.tz_localize(None)
+    stored = stored[stored.hour >= first].pivot(index="hour", columns="signal", values="value")
+    after = stored.index.max() + pd.Timedelta(hours=1) if len(stored) else first
+    new = (
+        lake()
+        .execute(
+            f"""
+        WITH paid AS (SELECT * FROM payments($day, DATE '9999-12-30') WHERE event_time >= $after)
+        SELECT date_trunc('hour', event_time)::TIMESTAMP AS hour,
+            count(*)::DOUBLE AS payments,
+            count(*) FILTER (channel = 'online') / count(*) AS online,
+            count(*) FILTER (channel = 'online' AND device_days IS NULL)
+                / nullif(count(*) FILTER (channel = 'online'), 0) AS without_device,
+            exp(avg(ln(1 + amount))) - 1 AS amount,
+            avg(ln({SCORE} / (1 - {SCORE}))) AS score,
+            count(*) FILTER (is_alert)::DOUBLE AS alerts
+        FROM paid
+        GROUP BY ALL
+        HAVING hour + INTERVAL {60 + MINUTES_LATE} MINUTE
+            <= (SELECT max(event_time)::TIMESTAMP FROM paid)
+        ORDER BY hour
+        """,
+            {"day": (after - pd.Timedelta(hours=DAY_STARTS_AT)).date(), "after": after.isoformat()},
+        )
+        .df()
+    )
+    hours = pd.concat([stored.reset_index().assign(is_new=False), new.assign(is_new=True)])
+    hours["is_reference"] = hours.hour < last + pd.Timedelta(days=1)
+    return hours.reset_index(drop=True) if len(new) else nothing
+
+
+@test
+def comes_in_order(hours: pd.DataFrame, *args) -> None:
+    assert hours.hour.is_monotonic_increasing, "An earlier hour comes after a later one"
+
+
+@test
+def has_no_hour_twice(hours: pd.DataFrame, *args) -> None:
+    twice = int(hours.hour.duplicated().sum())
+    assert twice == 0, f"{twice} hours are there twice"

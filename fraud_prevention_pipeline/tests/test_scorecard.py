@@ -12,6 +12,7 @@ SMALL = {
     "base": -2.0,
     "policy": {"review_cost": 5.0, "fraud_fee": 25.0},
     "features": ["amount", "channel"],
+    "tested_on": {},
     "terms": [
         {
             "axes": [{"feature": "amount", "cuts": [10.0, 100.0]}],

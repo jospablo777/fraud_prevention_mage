@@ -3,6 +3,7 @@
 !uv.lock
 !metadata.yaml
 !*.py
+!conditionals
 !custom
 !data_exporters
 !data_loaders

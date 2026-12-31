@@ -1,0 +1,75 @@
+"""Fits the monitors of NannyML on the reference and keeps them for the days to come."""
+
+import nannyml as nml
+import numpy as np
+import pandas as pd
+from nannyml.io.store import FilesystemStore
+
+from fraud_prevention_pipeline.monitoring import NUMBERS, SCORE, TEXTS, folder
+from fraud_prevention_pipeline.scorecard import current
+
+if "transformer" not in globals():
+    from mage_ai.data_preparation.decorators import transformer
+if "test" not in globals():
+    from mage_ai.data_preparation.decorators import test
+
+# NannyML counts a feature in 10,000 bins of equal width. The logarithm spreads those with a
+# few very large values over them. It changes no rank, so the statistic stays the same.
+SKEWED = ("amount", "times_usual_amount", "spent_24h", "minutes_since_last", "travel_kmh")
+
+
+@transformer
+def fit_monitors(payments: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
+    """Returns how far the days of the reference are from the whole of it.
+
+    The univariate monitor compares the distribution of each feature with the reference. The
+    estimator (CBPE) turns the scores of a day into the recall and the precision that they
+    promise.
+    """
+    spread = {name: np.log1p(payments[name]) for name in SKEWED}
+    table = payments.assign(**spread, is_reported=payments.is_reported.astype(int))
+    inputs = nml.UnivariateDriftCalculator(
+        column_names=[*NUMBERS, *TEXTS, SCORE],
+        timestamp_column_name="bank_time",
+        continuous_methods=["kolmogorov_smirnov"],
+        categorical_methods=["l_infinity"],
+        chunk_period="D",
+    ).fit(table)
+    performance = nml.CBPE(
+        problem_type="classification_binary",
+        y_pred_proba=SCORE,
+        y_pred="is_alert",
+        y_true="is_reported",
+        timestamp_column_name="bank_time",
+        metrics=["recall", "precision"],
+        chunk_period="D",
+    ).fit(table.astype({"is_alert": int}))
+    inputs.result.reference_data = None  # 73 MB that only its own plots of distributions use
+    store = FilesystemStore(root_path=str(folder() / current().version))
+    store.store(inputs, filename="inputs.pkl")
+    store.store(performance, filename="performance.pkl")
+
+    drift = inputs.result.filter(period="reference").to_df()
+    rows = [
+        {
+            "subject": name,
+            "usual": values["value"].mean(),
+            "limit": values["upper_threshold"].iloc[0],
+            "largest": values["value"].max(),
+        }
+        for name in inputs.column_names
+        for values in [drift[name].droplevel(0, axis=1)]  # one method per feature
+    ]
+    return pd.DataFrame(rows)
+
+
+@test
+def knows_every_feature(limits: pd.DataFrame, *args) -> None:
+    lacking = {*NUMBERS, *TEXTS, SCORE} - set(limits.subject)
+    assert not lacking, f"No limit for {lacking}"
+
+
+@test
+def finds_the_reference_close_to_itself(limits: pd.DataFrame, *args) -> None:
+    worst = limits.loc[limits.usual.idxmax()]
+    assert worst.usual < 0.05, f"{worst.subject} moves by {worst.usual:.3f} from day to day"

@@ -1,0 +1,35 @@
+name: judge_days
+uuid: judge_days
+description: Measure each day of payments, compare it with the reference and say what is wrong
+type: python
+variables:
+  days_per_run: 7
+variable_types:
+  days_per_run: integer
+blocks:
+  - {uuid: days_to_judge, name: days_to_judge, type: data_loader, language: python, upstream_blocks: []}
+  - {uuid: payments_to_judge, name: payments_to_judge, type: data_loader, language: python, upstream_blocks: [days_to_judge]}
+  - {uuid: reference_facts, name: reference_facts, type: data_loader, language: python, upstream_blocks: [days_to_judge]}
+  - {uuid: check_data, name: check_data, type: transformer, language: python, upstream_blocks: [payments_to_judge, reference_facts]}
+  - {uuid: compare_inputs, name: compare_inputs, type: transformer, language: python, upstream_blocks: [payments_to_judge, reference_facts]}
+  - {uuid: explain_scores, name: explain_scores, type: transformer, language: python, upstream_blocks: [payments_to_judge, reference_facts]}
+  - {uuid: estimate_performance, name: estimate_performance, type: transformer, language: python, upstream_blocks: [payments_to_judge, reference_facts]}
+  - {uuid: count_reports, name: count_reports, type: transformer, language: python, upstream_blocks: [days_to_judge, reference_facts]}
+  - {uuid: explain_fraud, name: explain_fraud, type: transformer, language: python, upstream_blocks: [days_to_judge, reference_facts]}
+  - uuid: diagnose
+    name: diagnose
+    type: transformer
+    language: python
+    upstream_blocks: [days_to_judge, reference_facts, check_data, compare_inputs, explain_scores, estimate_performance, count_reports, explain_fraud]
+  - uuid: save_verdicts
+    name: save_verdicts
+    type: data_exporter
+    language: python
+    upstream_blocks: [days_to_judge, diagnose, check_data, compare_inputs, explain_scores, estimate_performance, count_reports, explain_fraud]
+  - {uuid: tell_people, name: tell_people, type: data_exporter, language: python, upstream_blocks: [save_verdicts]}
+conditionals:
+  - uuid: a_day_is_over
+    name: a_day_is_over
+    type: conditional
+    language: python
+    upstream_blocks: [payments_to_judge, reference_facts, count_reports, explain_fraud]

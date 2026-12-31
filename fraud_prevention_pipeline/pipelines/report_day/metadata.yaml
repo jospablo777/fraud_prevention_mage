@@ -1,0 +1,12 @@
+name: report_day
+uuid: report_day
+description: Let Evidently compare one day with the reference in every detail
+type: python
+variables:
+  day: "2026-03-02"
+variable_types:
+  day: string
+blocks:
+  - {uuid: payments_of_a_day, name: payments_of_a_day, type: data_loader, language: python, upstream_blocks: []}
+  - {uuid: evidently_report, name: evidently_report, type: transformer, language: python, upstream_blocks: [payments_of_a_day]}
+  - {uuid: save_report, name: save_report, type: data_exporter, language: python, upstream_blocks: [evidently_report]}

@@ -51,7 +51,8 @@ def test_the_alerts_table_has_the_columns_of_the_contract(contract) -> None:
         assert f"\n    {name} " in table
 
 
-def test_the_service_runs_every_pipeline() -> None:
-    service = yaml.safe_load((PROJECT / "services/fraud-scoring/service.yaml").read_text())
+def test_every_pipeline_runs_in_one_service() -> None:
+    files = PROJECT.glob("services/*/service.yaml")
+    running = [name for file in files for name in yaml.safe_load(file.read_text())["pipelines"]]
     folders = {p.parent.name for p in PROJECT.glob("pipelines/*/metadata.yaml")}
-    assert set(service["pipelines"]) == folders
+    assert sorted(running) == sorted(folders)

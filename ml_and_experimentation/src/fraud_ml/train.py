@@ -12,7 +12,7 @@ import polars as pl
 from data_synthesizer.attacks import CARD_TESTING, SCHEMES
 from data_synthesizer.payments import GENUINE, Payments
 from data_synthesizer.reports import LONGEST_DAYS
-from data_synthesizer.rhythm import DAY_MS
+from data_synthesizer.rhythm import DAY_MS, day_start
 from data_synthesizer.simulation import LIVE_DAY, MINUTE_MS, Simulation
 from fraud_ml import paths
 from fraud_ml.blocks import block
@@ -91,6 +91,7 @@ def train() -> None:
     facts = ("average_precision", "average_precision_95", "precision", "recall", "alerts")
     content["tested_on"] = (
         report["days"]["test"]
+        | {"first_day": _date(TEST.start), "last_day": _date(TEST.stop - 1)}
         | {name: result[name] for name in facts}
         | {"against_reports": against_reports(test, alerts)}
     )
@@ -99,6 +100,11 @@ def train() -> None:
     write_json(paths.REPORTS / "model.json", report)
     write_samples(simulation, rows, predict)
     print(json.dumps(content["tested_on"], indent=2))
+
+
+def _date(day: int) -> str:
+    """The date on which a simulated day begins."""
+    return str(np.datetime64(day_start(day), "ms").astype("datetime64[D]"))
 
 
 def _ordered(content: dict[str, Any]) -> list[str]:

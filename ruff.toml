@@ -21,7 +21,7 @@ select = [
 
 [lint.per-file-ignores]
 # MageML calls blocks with positional and keyword arguments they may not use.
-"fraud_prevention_pipeline/{custom,transformers}/*.py" = ["ARG001"]
+"fraud_prevention_pipeline/{conditionals,custom,data_exporters,data_loaders,transformers}/*.py" = ["ARG001"]
 
 [lint.isort]
 known-first-party = ["data_synthesizer", "fraud_bench", "fraud_ml", "fraud_prevention_pipeline", "risk_viewer"]
