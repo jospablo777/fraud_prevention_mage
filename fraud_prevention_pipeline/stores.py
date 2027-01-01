@@ -6,6 +6,7 @@ import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
+from tempfile import gettempdir
 from typing import Any
 
 import duckdb
@@ -55,7 +56,12 @@ def lake() -> duckdb.DuckDBPyConnection:
     hours of a day of the bank. That day no longer counts as a full one.
     """
     table = f"delta_scan('{os.environ['LAKE_ROOT']}/scored_payments')"
-    connection = duckdb.connect(config={"threads": 2, "memory_limit": "400MB"})
+    # What does not fit into the limit goes to disk. The default folder is the one in which the
+    # process runs, and a container may not write there.
+    overflow = str(Path(gettempdir(), "duckdb"))
+    connection = duckdb.connect(
+        config={"threads": 2, "memory_limit": "400MB", "temp_directory": overflow}
+    )
     connection.execute("SET TimeZone = 'UTC'")
     connection.execute("LOAD delta")
     connection.execute(f"""
