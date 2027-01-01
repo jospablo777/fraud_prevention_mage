@@ -83,8 +83,8 @@ def outage(stack: Stack, since: datetime) -> dict[str, Any]:
     `waits_ms` has the longest wait of the payments of each tenth of a second after it.
     """
     now = datetime.now(UTC)
-    stack.pause()  # so that every score until now is in the lake
-    stack.simulator("POST", "/start")
+    with stack.paused():
+        pass  # every score until now is in the lake
     [(longest, slowest)] = stack.lake(
         """
         WITH batches AS (

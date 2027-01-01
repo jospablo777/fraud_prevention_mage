@@ -2,7 +2,7 @@
 
 `make bench` measures speed, memory and crashes on a stack of its own, and writes [version-2.json](results/version-2.json). `make check` compares what the stores hold with what the simulation must have put there.
 
-The numbers below are from 27 December 2026, with MageML 0.9.9 on an Apple M4 Pro whose Docker machine had 6 processors and 5 GB of memory.
+The numbers below are from 1 January 2027, with MageML 0.9.13 on an Apple M4 Pro whose Docker machine had 6 processors and 4 GB of memory. [Three studies](#the-studies) measure the monitoring, the case analysis and the tools for interpretation.
 
 ## Speed
 
@@ -76,7 +76,7 @@ The Delta table takes 249 MB for 1.4 million payments with their features. That 
 
 The Delta table keeps 30 days, so the first row covers those.
 
-The bank depends on its seed alone, so the tool simulates the same days again. It runs the blocks of the pipeline on them in one process, without Kafka, and compares each payment with its 17 features and its score, each alert and each report. A payment that is missing, stored twice or compared with the wrong past counts as a problem, and the command ends with an error.
+The payments follow from the settings of the bank and from the incidents and changes that somebody started, so the tool can simulate the same days again. It runs the blocks of the pipeline on them in one process, without Kafka, and compares each payment with its 17 features and its score, each alert and each report. A payment that is missing, stored twice or compared with the wrong past counts as a problem, and the command ends with an error.
 
 The check has found two defects that no unit test had seen. Five of 48,262 payments of a day were lost at the border between two batches of the simulator. And 4 of 10,195 alerts were missing after a replay in which the partitions of a topic ran too far apart ([order](../docs/architecture.md#order)).
 
@@ -91,6 +91,16 @@ Version 1 was measured on the same laptop, with its published images and one con
 
 Version 2 needs more memory. The pipeline of version 1 stayed at 318 MB. The scoring service remembers 20,000 cards, runs five streams and holds a part of the backlog.
 
+## The studies
+
+These three ask how good the models and their explanations are. They simulate banks of their own and need no running system. The first two start a PostgreSQL in Docker.
+
+| Command | Question | Time | Results |
+| --- | --- | ---: | --- |
+| `make bench-monitor` | How soon does the monitoring find each of twelve changes, and how often does it call without one? | 20 minutes | [Monitoring](../docs/monitoring.md#how-well-it-works) |
+| `make bench-cases` | What do five more answers add to a score, and do they hold a week later? | 4 minutes | [From a score to a decision](../docs/interpretation.md) |
+| `make tools` | What do CatBoost's tools for interpretation cost, and where do they disagree? | 6 minutes | [What CatBoost can tell about a model](../docs/catboost.md) |
+
 ## Run it yourself
 
 ```bash
@@ -104,5 +114,7 @@ Single measurements work on the running system too:
 | Command | What it measures |
 | --- | --- |
 | `docker compose run --rm bench check` | every row in the stores |
+| `docker compose run --rm bench desk` | what the Case desk says about 20 cases, against the stores |
+| `docker compose run --rm bench lesson 03-devices-go-missing silent_shops` | how long the monitoring needs to name the cause of a lesson |
 | `docker compose run --rm bench replay` | the speed of the replay at the start |
 | `docker compose run --rm bench latency --speed 600` | seconds from a payment to its score and its alert |

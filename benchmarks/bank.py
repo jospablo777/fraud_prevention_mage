@@ -135,7 +135,7 @@ def raise_alerts(connection: psycopg.Connection, paid: pd.DataFrame) -> None:
     cards = paid.groupby("device_id").card_id.nunique()
     devices = cards.index[cards >= card_testing.__globals__["CARDS"]]
     shared = _messages(paid[paid.device_id.isin(devices)])
-    found += card_testing(shared, state={}, timers={}, fired=[])
+    found += card_testing(shared, state={}, timers={}, fired={}, watermark=0)
     with connection.cursor().copy(f"COPY alerts ({', '.join(ALERT)}) FROM STDIN") as copy:
         for alert in found:
             row = alert["data"] | {"evidence": Jsonb(alert["data"]["evidence"])}

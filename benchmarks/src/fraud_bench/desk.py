@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 import httpx2
@@ -21,34 +23,40 @@ ANALYST = "the check"
 def visit(stack: Stack, seconds: float) -> dict[str, Any]:
     """`problems` is empty if the Case desk says what the lake and PostgreSQL hold.
 
-    Waits for the service `case-analysis` to answer for every open case. The last case of the
-    queue gets a decision, because a case that is decided must leave the queue.
+    Waits for the service `case-analysis` to answer for every open case. It stops the bank
+    before, because a large one has new cases faster than they are counted. The last case of
+    the queue gets a decision, because a case that is decided must leave the queue.
     """
     began = time.monotonic()
-    while waiting := _without_answers(stack):
-        if time.monotonic() > began + seconds:
-            raise TimeoutError(f"{waiting} are still missing")
-        time.sleep(2)
-    answered = time.monotonic() - began
-    stack.pause()
-    try:
+    _wait_for(partial(_missing_facts, stack), began + seconds)
+    with stack.paused():
+        _wait_for(partial(_cases_without_answer, stack), began + seconds)
+        answered = time.monotonic() - began
         found = _compare(stack, httpx2.Client(base_url=os.environ["DESK_URL"], timeout=30))
-    finally:
-        stack.simulator("POST", "/start")
     return {"seconds_for_answers": round(answered), **found}
 
 
-def _without_answers(stack: Stack) -> list[str]:
-    """What the analysis still has to do: facts, and open cases without an answer."""
-    [[exists]] = stack.database("SELECT to_regclass('analysis.cases') IS NOT NULL")
+def _wait_for(missing: Callable[[], list[str]], deadline: float) -> None:
+    while waiting := missing():
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"{', '.join(waiting)} are still missing")
+        time.sleep(2)
+
+
+def _missing_facts(stack: Stack) -> list[str]:
+    [[exists]] = stack.database("SELECT to_regclass('analysis.facts') IS NOT NULL")
     if not exists:
         return ["tables"]
     known = {name for (name,) in stack.database("SELECT name FROM analysis.facts")}
+    return [name for name in FACTS if name not in known]
+
+
+def _cases_without_answer(stack: Stack) -> list[str]:
     [[cases]] = stack.database(
         "SELECT count(*) FROM review_queue AS q WHERE is_open AND NOT EXISTS"
         " (SELECT FROM analysis.cases AS c WHERE c.payment_id = q.payment_id)"
     )
-    return [name for name in FACTS if name not in known] + ([f"{cases} cases"] if cases else [])
+    return [f"{cases} cases"] if cases else []
 
 
 def _compare(stack: Stack, desk: httpx2.Client) -> dict[str, Any]:

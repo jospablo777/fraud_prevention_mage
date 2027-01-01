@@ -22,7 +22,7 @@ clean:  ## stop it and delete its data and images
 logs:  ## follow the logs
 	docker compose logs --follow --tail 20
 scenario:  ## change the running bank: make scenario FILE=scenarios/02-prices-rise.yaml
-	@curl --silent --show-error --fail-with-body --data-binary @$(FILE) \
+	@curl --silent --show-error --fail-with-body --data-binary "@$(FILE)" \
 		--header "Content-Type: application/yaml" http://$$(docker compose port simulator 8000)/scenario
 	@echo
 check:  ## compare every stored row with the simulation

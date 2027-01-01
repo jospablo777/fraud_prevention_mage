@@ -25,17 +25,23 @@ Copy `.env.example` to `.env` and change what you need. The most useful ones:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SEED` | 1 | another number is another bank |
-| `CARDS` | 20000 | more cards need more memory in the scoring service |
+| `CARDS` | 20000 | 100 to 60,000, with at most 150,000 payments a day. [A larger bank](#a-larger-bank) needs more memory |
 | `SPEED` | 60 | simulated seconds per second |
 | `IMITATION` | 0.35 | how well fraudsters hide, 0 to 1 |
 | `FRAUD_SHARE` | that of the real data | share of the payments that are fraud |
-| `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts. With less than 28, the monitoring has to wait for its reference |
+| `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts. With less than 28, the monitoring has to wait for its reference. Only the first start uses it |
 | `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table |
 | `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes |
 | `ALERT_WEBHOOK_URL` | none | address to which every new alarm of the monitoring goes, as `{"text": "..."}` |
 | `DASHBOARD_PORT` and others | 8501 | ports on your computer. `.env.example` has all of them |
 
 A bank is fixed once its first payment is out. If you change its seed, cards or fraud later, the simulator refuses to go on and says so. Run `make clean` first.
+
+### A larger bank
+
+With `CARDS=60000` the bank makes 139,000 payments a day. Give Docker 6 GB for it. In a test with this size, all containers together used 4.9 GB at most. The first live payment came after five minutes, and the verdicts on two weeks and the answers about all alerts were there after ten. `make check` then found every row.
+
+Three times the cards also bring three times the cases, about 600 a day.
 
 ## Look inside
 
@@ -117,7 +123,7 @@ An open case gets new answers once a day, and keeps its first label "unusual". T
 docker compose exec postgres psql -U fraud -c "DELETE FROM analysis.cases"
 ```
 
-The next run explains up to 4,000 alerts, the open ones first. That took six seconds.
+The next run explains up to 4,000 alerts, the newest first. That took six seconds.
 
 ## When something is wrong
 

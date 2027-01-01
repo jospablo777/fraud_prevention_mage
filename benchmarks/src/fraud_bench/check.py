@@ -1,9 +1,9 @@
 """Compares the stores with what the simulation must have put there.
 
-The simulated bank depends on its seed alone. So this module makes the same payments again,
-runs the blocks of the pipeline on them in one process, without Kafka, and expects the same
-rows in the lake and in PostgreSQL. A payment that was lost, stored twice or compared with
-the wrong past shows up as a difference.
+The payments follow from the settings of the bank and from what somebody has started there.
+So this module makes the same ones again, runs the blocks of the pipeline on them in one
+process, without Kafka, and expects the same rows in the lake and in PostgreSQL. A payment
+that was lost, stored twice or compared with the wrong past shows up as a difference.
 """
 
 from __future__ import annotations
@@ -35,11 +35,8 @@ def check(stack: Stack) -> dict[str, Any]:
     Simulated time stands still meanwhile. A changed cost of a review would move the alerts,
     so the check asks for a stack that still has the cost of the scorecard.
     """
-    until = stack.pause()
-    try:
+    with stack.paused() as until:
         return _compare_all(stack, until)
-    finally:
-        stack.simulator("POST", "/start")
 
 
 def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
@@ -147,10 +144,11 @@ class Expected:
         scored = self._score(self._features(messages, state=self._profiles))
         devices = [message["data"] for message in self._by_device(scored)]
         # The rule asks the engine to wake it when it may forget a device.
-        due = [device for device, time in self._timers.items() if time <= now]
+        due = {device: time for device, time in self._timers.items() if time <= now}
         for device in due:
             del self._timers[device]
-        found = self._rule(devices, state=self._devices, timers=self._timers, fired=due)
+        memory = {"state": self._devices, "timers": self._timers, "fired": due, "watermark": now}
+        found = self._rule(devices, **memory)
         rows = [message["data"] for message in scored]
         self.alerts |= {message["data"]["alert_id"] for message in found}
         self.alerts |= {f"model:{row['payment_id']}" for row in rows if row["is_alert"]}

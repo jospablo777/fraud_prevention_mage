@@ -32,7 +32,7 @@ The container `simulator` runs [data_synthesizer](../data_synthesizer). It has o
 
 To compute a day, [simulation.py](../data_synthesizer/src/data_synthesizer/simulation.py) asks four modules. `purchases.py` makes what cardholders buy and `attacks.py` what thieves do. `faults.py` breaks messages, and `reports.py` decides who calls the bank and when. Each of them reads from `changes.py` how far every change has come on this day, as a number from 0 to 1. The random numbers come from `chance.py`, which has a generator for each purpose and each day of a seed. So day 60 can be computed without day 59, in about 20 ms.
 
-Sending is a loop. Ten times a second [runner.py](../data_synthesizer/src/data_synthesizer/runner.py) takes the messages up to the simulated time and hands them to [publisher.py](../data_synthesizer/src/data_synthesizer/publisher.py). A thread prepares the next day in the meantime.
+Sending is a loop. Ten times a second [runner.py](../data_synthesizer/src/data_synthesizer/runner.py) asks [outbox.py](../data_synthesizer/src/data_synthesizer/outbox.py) for the messages up to the simulated time and hands them to [publisher.py](../data_synthesizer/src/data_synthesizer/publisher.py). A thread computes the next day in the meantime. Both days wait as numbers, 88 bytes for each payment, and a message is written when it goes out. Ready messages took 380 bytes each, and with 60,000 cards they ended the container.
 
 | State | When | What goes out |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Everything can be asked and changed over HTTP. http://127.0.0.1:8000/docs docume
 | `/world`, `/preview`, `/days/{day}`, `/cardholders/{card}` | the bank, a day and a person. They compute and change nothing |
 | `/health`, `/metrics` | Docker and Prometheus |
 
-A preview, a day and a person each need the memory for whole days of payments. They share one thread, so visitors wait for each other. With twelve of them at once the last picture came after 1.9 seconds and the container used 237 of its 384 MB. Before, each request had a thread of its own, and twelve at once ended the container. A preview may have up to 150,000 payments a day, three times as many as the standard bank, which takes 303 MB.
+A preview, a day and a person each need the memory for whole days of payments. They share one thread, so visitors wait for each other. With twelve of them at once the last picture came after 1.9 seconds and the container used 237 of its 384 MB. Before, each request had a thread of its own, and twelve at once ended the container. A bank may have up to 150,000 payments a day, three times as many as the standard one. Previews of such banks took 303 MB.
 
 [The simulated bank](simulation.md) explains the people, and [the lab](monitoring-lab.md) the changes.
 

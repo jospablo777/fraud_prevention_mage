@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -37,17 +39,28 @@ class Stack:
             if time.monotonic() > deadline:
                 raise TimeoutError("The simulator still publishes the days before the live ones")
             time.sleep(0.5)
-        until = self.pause(deadline - time.monotonic())
-        self.simulator("POST", "/start")
-        return until
+        with self.paused(deadline - time.monotonic()) as until:
+            return until
 
-    def pause(self, seconds: float = 300) -> datetime:
-        """Stop simulated time and wait until all of it is stored. Returns that time.
+    @contextmanager
+    def paused(self, seconds: float = 300) -> Iterator[datetime]:
+        """Simulated time stands still, and all of it is stored. Gives that time.
 
-        The lag alone does not tell. It can be zero in one stream while the stream before it
+        Afterwards the bank goes on, unless somebody had paused it before.
+        """
+        was_running = self.simulator("GET", "/status")["running"]
+        status = self.simulator("POST", "/stop")
+        try:
+            self._wait_until_stored(seconds)
+            yield datetime.fromisoformat(status["simulated_time"])
+        finally:
+            if was_running:
+                self.simulator("POST", "/start")
+
+    def _wait_until_stored(self, seconds: float) -> None:
+        """The lag alone does not tell. It can be zero in one stream while the stream before it
         still works on payments. So the counters have to stand still too.
         """
-        status = self.simulator("POST", "/stop")
         deadline = time.monotonic() + seconds
         before, since = None, time.monotonic()
         while time.monotonic() - since < QUIET_SECONDS:
@@ -57,7 +70,6 @@ class Stack:
             now = self._counters()
             if now is None or now != before:
                 before, since = now, time.monotonic()
-        return datetime.fromisoformat(status["simulated_time"])
 
     def lake(self, sql: str, **values: Any) -> duckdb.DuckDBPyRelation:
         """Run SQL in which `scored_payments` stands for the Delta table."""

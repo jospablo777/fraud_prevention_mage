@@ -97,9 +97,9 @@ MageML does this with one line per source, `delivery: exactly_once`. The simulat
 
 ## Memory of the past
 
-`score_payments` remembers every card and `detect_card_testing` every device. This memory is MageML's keyed state: a block reads and assigns values in a dictionary, and the engine saves the changes with each transaction. A timer removes a device a day after its last payment.
+`score_payments` remembers every card and `detect_card_testing` every device. This memory is MageML's keyed state: a block reads and assigns values in a dictionary, and the engine saves the changes with each transaction. A timer removes a device a week after its last payment. The timers follow the clock of the engine. If they followed the time in the payments, a single one with a wrong date in the future would make the rule forget every device.
 
-The profile of a card is stored as a line of JSON text. A dictionary would be the natural choice, but the engine holds each value twice as a parsed tree, and a profile of 1 kB takes 7 kB in that form. With text, 20,000 cards need 300 MB less, and the stream reaches 23,450 payments a second in place of 15,230.
+The profile of a card is stored as a line of JSON text, and so are the payments of a device. A dictionary would be the natural choice, but the engine holds each value twice as a parsed tree, and a profile of 1 kB takes 7 kB in that form. With text, 20,000 cards need 300 MB less, and the stream reaches 23,450 payments a second in place of 15,230.
 
 ## Order
 
@@ -181,7 +181,7 @@ The parts meet at nine interfaces. Each has a description that a program can che
 
 A stack that somebody forgets on a laptop must not fill it. Each topic has a size limit, and all of them together stay below 3 GB. The Delta table keeps 30 days. The logs of a container stop at 30 MB. The monitoring and the case analysis forget their runs after two days and keep no outputs of their blocks.
 
-Every container has a memory limit. DuckDB may use 400 MB inside each of these services. A run of the monitoring judges at most 14 days, so a long pause does not need more memory than a short one. The case analysis learns from samples of 60,000 and 100,000 payments, so a larger bank does not need more either.
+Every container has a memory limit. DuckDB may use 400 MB inside each of these services, and writes to disk what does not fit. A run of the monitoring judges at most 14 days and 700,000 payments, so neither a long pause nor a large bank makes it larger. The case analysis learns from samples. They hold all suspicious payments, three of 100, so a bank with three times the cards needs more memory for them: 1.35 GB in place of 650 MB. Such a bank, with 60,000 cards, is the largest one that the simulator makes, because the limits were tested up to there.
 
 If the computer itself runs out of memory, Linux ends one of the processes. [compose.yaml](../compose.yaml) tells it which ones to take first [[4](#references)]: the check, then the monitoring, the case analysis, the three web apps and Kafka UI. They repeat their work after a restart. Kafka, the streams, PostgreSQL and the simulator come last. Two tests on a machine with 4 GB took memory away for half a minute. With 1.7 GB less, Linux ended Kafka UI and the Case desk, and nothing else. With 2.4 GB less, it ended these, the other web apps, the monitoring and the case analysis, and after them the scoring and Kafka. Docker had them back within 15 seconds, apart from the dashboard. Linux had ended it in the middle of a start, and Docker gives up then. `make up` brought it back, and `make check` found every row.
 
