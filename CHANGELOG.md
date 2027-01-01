@@ -8,6 +8,7 @@ The monitoring
 
 - A second MageML service compares every day with the days on which the scorecard was tested, with NannyML, Evidently, River and ruptures. It names one cause for each problem, says since when it lasts, and tells people once.
 - A test for reports of fraud says on the first evening whether fewer frauds are found than usual, although most reports are still missing by then.
+- Six signals are watched from hour to hour. A message goes out four or five hours after a field breaks, and another one when its values are back at their usual level.
 - `make bench-monitor` measures how fast and how reliable all this is: twelve banks, twelve changes, and 336 calm days with one finding.
 
 Model watch

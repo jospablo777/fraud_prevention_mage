@@ -54,7 +54,7 @@ The [benchmarks](../benchmarks/README.md) say how the times were measured.
 3. The pipeline `watch_hours` compares each finished hour with the same hour of the test days. Four hours after the fault it writes a message.
 4. When the day is over, `judge_days` measures its data, inputs, scores and reports, and names the main cause: 465 shops stopped sending the device.
 5. Model watch shows the verdict within seconds. `tell_people` sends it to a chat, if there is an address for one.
-6. A person has the page repaired. If the fraud itself had changed, the answer would be `make train`, and the new scorecard would come with the next image.
+6. A person has the page repaired, and three hours later a second message says that the devices are back. If the fraud itself had changed, the answer would be `make train`, and the new scorecard would come with the next image.
 
 The path is slow on purpose. A day has to be over before it can be compared, and fraud has to be reported before anybody can count it. [Monitoring](monitoring.md) explains each measurement.
 
@@ -109,6 +109,8 @@ Kafka keeps the order within a partition. `payments` has three of them, and afte
 The rule accepts any order. It looks for an hour with four cards wherever that hour falls, and it remembers payments for a day longer than it needs. The simulator does the rest: it stays within 12 simulated hours of the slowest partition. It stores the end of each partition with its clock and compares that with the offsets that the stream has committed.
 
 An earlier version limited the unread payments to 100,000 and did not look at the hours. With one Kafka setting the partitions then ran 26 hours apart, and `make check` found that 4 of 10,195 alerts were missing. No unit test had noticed.
+
+The limit holds for the scoring. `archive_scores` writes the Delta table behind it, and after a pause of 30 days one partition arrived there 18 hours later than another. So the monitoring compares the number of payments of each day and each hour with the number it knows, and measures again what has more of them now.
 
 Real payments do not wait for a stream. With them, this rule could miss alerts after the service has been down for more than a day.
 
