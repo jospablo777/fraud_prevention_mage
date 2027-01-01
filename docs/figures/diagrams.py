@@ -13,6 +13,7 @@ from math import exp, log10
 from pathlib import Path
 from random import Random
 
+import case_diagrams
 import component_diagrams
 import monitoring_diagrams
 from drawing import Drawing, Point
@@ -28,7 +29,7 @@ def system(theme: Theme) -> Drawing:
         1240,
         1016,
         theme,
-        "The system: a simulated bank, Kafka, the scoring, the monitoring, two stores, two pages",
+        "The system: a simulated bank, Kafka, three services, two stores and three web apps",
     )
     blue, orange, green, gray = theme.blue, theme.orange, theme.green, theme.gray
 
@@ -79,75 +80,91 @@ def system(theme: Theme) -> Drawing:
     d.text(705, 206, "scores", size=16, soft=True, anchor="middle")
     d.text(705, 248, "alerts", size=16, soft=True, anchor="middle")
 
-    d.card(748, 448, 484, 234, dashed=True, fill="none", radius=22)
-    d.card(760, 460, 220, 210)
-    d.symbol("stack", 834, 476, 72, blue)
-    d.text(870, 576, "Delta Lake", size=20, bold=True, anchor="middle")
+    # The stores stand in the middle. Everything below the streams reads them.
+    d.card(400, 450, 440, 226, dashed=True, fill="none", radius=22)
+    d.card(412, 462, 202, 202)
+    d.symbol("stack", 478, 476, 70, blue)
+    d.text(513, 574, "Delta Lake", size=20, bold=True, anchor="middle")
     text = ["every payment with its", "score and its features"]
-    d.lines(870, 604, text, size=17, soft=True, anchor="middle")
-    d.card(1000, 460, 220, 210)
-    d.logo("postgresql", 1076, 478, 68)
-    d.text(1110, 576, "PostgreSQL", size=20, bold=True, anchor="middle")
-    text = ["alerts, reports, decisions,", "and a verdict per day"]
-    d.lines(1110, 604, text, size=17, soft=True, anchor="middle")
-    d.arrow((870, 360), (870, 454), color=blue)
-    d.arrow((1110, 360), (1110, 454), color=orange)
+    d.lines(513, 604, text, size=17, soft=True, anchor="middle")
+    d.card(626, 462, 202, 202)
+    d.logo("postgresql", 695, 478, 64)
+    d.text(727, 574, "PostgreSQL", size=20, bold=True, anchor="middle")
+    text = ["alerts, decisions, and", "what the services find"]
+    d.lines(727, 604, text, size=17, soft=True, anchor="middle")
+    d.arrow((784, 360), (784, 394), (513, 394), (513, 456), color=blue)
+    d.arrow((818, 360), (818, 424), (727, 424), (727, 456), color=orange)
 
-    d.card(340, 460, 310, 210)
-    d.logo("streamlit", 358, 474, 34)
-    d.text(400, 498, "Dashboard", size=20, bold=True)
-    _small_dashboard(d, 360, 522)
-    d.logo("duckdb", 683, 482, 34)
-    d.arrow((748, 540), (656, 540), color=blue)
-    d.arrow((748, 604), (656, 604), color=orange, both=True)
-    d.text(702, 588, "cases and", size=15, soft=True, anchor="middle")
-    d.text(702, 630, "decisions", size=15, soft=True, anchor="middle")
+    d.card(20, 456, 310, 214)
+    d.symbol("heartbeat", 32, 464, 44, blue)
+    d.text(82, 494, "Model watch", size=20, bold=True)
+    d.text(314, 494, "model owner", size=16, soft=True, anchor="end")
+    _small_verdicts(d, 40, 522)
+    d.arrow((400, 563), (336, 563), color=gray)
+    d.text(367, 549, "verdicts", size=15, soft=True, anchor="middle")
+
+    d.card(910, 456, 310, 214)
+    d.logo("streamlit", 928, 470, 34)
+    d.text(970, 494, "Dashboard", size=20, bold=True)
+    d.text(1204, 494, "the bank, live", size=16, soft=True, anchor="end")
+    _small_dashboard(d, 930, 518)
+    d.arrow((840, 563), (904, 563), color=blue)
+    d.logo("duckdb", 858, 514, 32)
 
     # What people decide goes back into the system.
-    d.arrow(
-        (560, 460),
-        (560, 410),
-        (705, 410),
-        (705, 320),
-        (754, 320),
-        color=gray,
-        flow=False,
-        dashed=True,
+    d.arrow((160, 456), (160, 366), color=gray, flow=False, dashed=True)
+    d.lines(174, 404, ["drift and faults, by", "hand or from a file"], step=20, size=16, soft=True)
+    d.arrow((1064, 456), (1064, 366), color=gray, flow=False, dashed=True)
+    d.text(1050, 414, "limit for alerts", size=16, soft=True, anchor="end")
+
+    d.card(20, 772, 310, 224)
+    d.logo("mageml", 36, 784, 32)
+    d.text(314, 808, "monitoring", size=17, soft=True, anchor="end")
+    checks = (
+        ("tray", blue, "Is the data whole?"),
+        ("sliders-horizontal", blue, "Did the inputs move?"),
+        ("gauge", blue, "Is the scorecard still good?"),
+        ("phone-call", orange, "Do the reports agree?"),
+        ("bell-ringing", orange, "Who has to know?"),
     )
-    d.text(550, 402, "limit for alerts", size=16, soft=True, anchor="end")
-    change = (380, 786), (380, 736), (274, 736), (274, 366)
-    d.arrow(*change, color=gray, flow=False, dashed=True)
-    d.text(392, 740, "drift and faults, by hand or from a file", size=16, soft=True)
+    _questions(d, checks, 36, 828)
+    way = (430, 676), (430, 726), (175, 726), (175, 766)
+    d.arrow(*way, color=blue, both=True)
+    d.text(302, 714, "after each day", size=16, soft=True, anchor="middle")
 
-    _people(d, 460, "Analysts", ("review the cases with", "the largest losses"), blue)
-    d.arrow((240, 565), (334, 565), color=gray)
-    _people(d, 786, "Model owner", ("sees what changed, and", "trains a new scorecard"), gray)
-    d.arrow((240, 891), (334, 891), color=gray)
-
-    d.card(340, 786, 310, 210)
-    d.symbol("heartbeat", 354, 794, 44, blue)
-    d.text(404, 824, "Model watch", size=20, bold=True)
-    _small_verdicts(d, 360, 850)
-    d.arrow((748, 660), (702, 660), (702, 891), (656, 891), color=gray)
-
-    d.card(760, 786, 460, 210)
-    d.logo("mageml", 780, 800, 36)
-    d.text(1200, 826, "monitoring: each day", size=17, soft=True, anchor="end")
-    steps = (
-        ("table", blue, "Check the data", ("whole, valid and", "like the test days?")),
-        ("phone-call", orange, "Count reports", ("does it still find", "the fraud?")),
+    d.card(910, 772, 310, 224)
+    d.logo("mageml", 926, 784, 32)
+    d.text(1204, 808, "case analysis", size=17, soft=True, anchor="end")
+    views = (
+        ("diamond", theme.violet, "Is the payment unusual?"),
+        ("tree-structure", blue, "What does a second model say?"),
+        ("stack", blue, "Do eight versions agree?"),
+        ("folders", blue, "How did similar cases end?"),
+        ("shapes", orange, "Which kind of fraud is it?"),
     )
-    _steps(d, steps, 856)
-    d.rule((780, 940), (1200, 940))
-    d.symbol("chart-bar", 780, 948, 38, gray)
-    d.text(830, 973, "NannyML, Evidently, River and ruptures", size=16, soft=True)
-    d.arrow((870, 670), (870, 780), color=blue)
-    d.text(882, 740, "payments", size=16, soft=True)
-    d.arrow((1070, 670), (1070, 780), color=gray)
-    d.text(1058, 740, "reports", size=16, soft=True, anchor="end")
-    d.arrow((1150, 786), (1150, 676), color=gray)
-    d.text(1162, 740, "verdicts", size=16, soft=True)
+    _questions(d, views, 926, 828)
+    way = (810, 676), (810, 726), (1065, 726), (1065, 766)
+    d.arrow(*way, color=blue, both=True)
+    d.text(938, 714, "after each alert", size=16, soft=True, anchor="middle")
+
+    d.card(400, 772, 440, 224, line=blue)
+    d.symbol("traffic-signal", 412, 780, 42, blue)
+    d.text(460, 808, "Case desk", size=20, bold=True)
+    d.text(824, 808, "for fraud analysts", size=17, soft=True, anchor="end")
+    _small_case(d, 416, 830)
+    d.arrow((560, 676), (560, 766), color=blue)
+    d.text(548, 726, "cases", size=16, soft=True, anchor="end")
+    d.arrow((680, 772), (680, 682), color=orange)
+    d.text(692, 726, "decisions", size=16, soft=True)
     return d
+
+
+def _questions(d: Drawing, rows: Sequence[tuple[str, str, str]], x: float, top: float) -> None:
+    """What a service asks, one question per line."""
+    for number, (symbol, color, text) in enumerate(rows):
+        y = top + number * 32
+        d.symbol(symbol, x, y, 26, color)
+        d.text(x + 38, y + 19, text, size=16)
 
 
 def _steps(d: Drawing, steps: Sequence[tuple], top: float) -> None:
@@ -157,13 +174,6 @@ def _steps(d: Drawing, steps: Sequence[tuple], top: float) -> None:
         d.symbol(symbol, x, y, 54, color)
         d.text(x + 62, y + 20, title, size=19, bold=True)
         d.lines(x + 62, y + 44, text, size=17, soft=True, step=22)
-
-
-def _people(d: Drawing, top: float, name: str, text: Sequence[str], color: str) -> None:
-    d.card(20, top, 220, 210)
-    d.symbol("users-three", 90, top + 16, 80, color)
-    d.text(130, top + 116, name, size=20, bold=True, anchor="middle")
-    d.lines(130, top + 144, text, size=17, soft=True, anchor="middle")
 
 
 def _small_verdicts(d: Drawing, x: float, y: float) -> None:
@@ -194,6 +204,36 @@ def _small_dashboard(d: Drawing, x: float, y: float) -> None:
     d.card(x + 184, y + 46, 86, 86, fill=theme.surface, radius=6)
     for number, height in enumerate((22, 40, 14, 58, 30)):
         d.bar(x + 194 + number * 14, y + 122 - height, 9, height, theme.orange)
+
+
+def _small_case(d: Drawing, x: float, y: float) -> None:
+    """A page in miniature: cases in order, a traffic light, and bars to both sides of zero."""
+    theme = d.theme
+    levels = (theme.red, theme.red, theme.red, theme.amber, theme.amber, theme.green)
+    for row, color in enumerate(levels):
+        d.card(x, y + row * 25, 122, 21, fill=theme.surface, radius=6)
+        d.dot(x + 13, y + row * 25 + 10.5, 5, color)
+        d.bar(x + 26, y + row * 25 + 7, (56, 70, 48, 62, 40, 54)[row], 7, theme.soft)
+    d.card(x + 132, y, 276, 146, fill=theme.surface, radius=6)
+    _light(d, x + 144, y + 12, 0.98)
+    d.text(x + 182, y + 44, "98%", size=30, bold=True)
+    for row, (length, name) in enumerate(((62, 34), (44, 42), (30, 26), (-22, 38), (-12, 30))):
+        middle = y + 17 + row * 16
+        d.bar(x + 256, middle, name, 7, theme.line)
+        d.bar(
+            x + 330 + min(length, 0),
+            middle,
+            abs(length),
+            8,
+            theme.red if length > 0 else theme.green,
+        )
+    d.rule((x + 330, y + 10), (x + 330, y + 94))
+    colors = theme.violet, theme.red, theme.red, theme.orange, theme.gray
+    for place, color in enumerate(colors):
+        left = x + 144 + place * 51.5
+        d.card(left, y + 104, 46, 30, radius=6)
+        d.dot(left + 11, y + 119, 4.5, color)
+        d.bar(left + 20, y + 116, (18, 14, 19, 12, 16)[place], 6, theme.soft)
 
 
 def streams(theme: Theme) -> Drawing:
@@ -603,6 +643,7 @@ DIAGRAMS: tuple[Callable[[Theme], Drawing], ...] = (
     timeline,
     payment,
     *monitoring_diagrams.DIAGRAMS,
+    *case_diagrams.DIAGRAMS,
     *component_diagrams.DIAGRAMS,
 )
 
