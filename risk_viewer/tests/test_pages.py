@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import psycopg
-import pyarrow as pa
 import pytest
 from conftest import NOW, scored_payment
 from streamlit.testing.v1 import AppTest
@@ -18,7 +17,7 @@ import risk_viewer
 from fraud_prevention_pipeline.scorecard import current
 from risk_viewer import cases, shared, tables
 from risk_viewer.lake import Lake
-from risk_viewer.services import ScoringService, Simulator
+from risk_viewer.services import ScoringService
 
 RULE = {"cards": 6, "payments": 6, "device_id": "device-1", "first_at": "2026-03-02T11:00:00.000Z"}
 
@@ -42,7 +41,7 @@ def flagged(minute: int, loss: float, detectors: str, **outcome: Any) -> dict[st
 
 
 @pytest.fixture
-def world(monkeypatch, lake, reports, scoring_server, simulator_server) -> dict[str, Any]:
+def world(monkeypatch, lake, reports, scoring_server) -> dict[str, Any]:
     """The pages see one open case of each detector and two that are closed."""
     decisions: list[tuple] = []
     found = [
@@ -57,20 +56,17 @@ def world(monkeypatch, lake, reports, scoring_server, simulator_server) -> dict[
         return [row for row in rows if row["is_open"] or not only_open][:limit]
 
     per_hour = [{"time": "2026-03-02T11:00:00", "detector": "model", "alerts": 3}]
-    flags = pa.table({"payment_id": ["p-0", "p-60"], "detector": ["card_testing", "model"]})
     monkeypatch.setattr(cases, "queue", queue)
     monkeypatch.setattr(cases, "open_cases", lambda: {"cases": 2, "expected": 64.6})
     monkeypatch.setattr(cases, "alerts_per_hour", lambda _: per_hour)
-    monkeypatch.setattr(cases, "alerts", lambda: flags)
+    monkeypatch.setattr(cases, "verdict", lambda: {"day": date(2026, 3, 1), "findings": []})
     monkeypatch.setattr(cases, "decide", lambda *decision: decisions.append(decision))
     monkeypatch.setattr(shared, "reports", lambda: reports)
     monkeypatch.setattr(shared, "lake", lambda: lake)
     scoring = ScoringService("http://test", "secret", scoring_server.transport)
-    simulator = Simulator("http://test", simulator_server.transport)
     monkeypatch.setattr(shared, "scoring_service", lambda: scoring)
-    monkeypatch.setattr(shared, "simulator", lambda: simulator)
     shared.review_cost.clear()
-    return {"scoring": scoring_server, "simulator": simulator_server, "decisions": decisions}
+    return {"scoring": scoring_server, "decisions": decisions}
 
 
 def show(name: str) -> None:
@@ -209,6 +205,22 @@ def test_health_measures_a_week_against_the_reports() -> None:
         assert app.metric[1].delta == f"{gap:+.1f} points against the test days"
 
 
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize(
+    ("severity", "shown"), [("alarm", "error"), ("watch", "warning"), (None, "info")]
+)
+def test_health_begins_with_the_verdict_of_the_monitor(monkeypatch, severity, shown) -> None:
+    assert "Sunday 1 March" in open_page("health").success[0].value
+    finding = {"severity": severity, "title": "Devices go missing", "text": "Since Monday."}
+    last = severity and {"day": date(2026, 3, 9), "findings": [finding]}
+    monkeypatch.setattr(cases, "verdict", lambda: last)
+    app = open_page("health")
+    [message] = app.get(shown)
+    assert ("Devices go missing" if severity else "not judged a day yet") in message.value
+    [link] = [one.proto for one in app.get("link_button")]
+    assert (link.label, link.url) == ("Model watch", "http://127.0.0.1:8502/")
+
+
 def test_review_cost_needs_a_reason(world) -> None:
     app = open_page("health")
     app.number_input[0].set_value(8.0)
@@ -224,24 +236,6 @@ def test_review_cost_needs_a_reason(world) -> None:
     assert app.dataframe[-1].value["Review cost"].tolist() == [8.0]
 
 
-def test_the_simulator_page_starts_an_incident(world) -> None:
-    app = open_page("simulator")
-    app.pills[0].set_value("number_leak").run()
-    button(app, "Start").click().run()
-    assert not app.exception
-    asked = {"kind": "number_leak", "attacks": 60, "minutes": 60}
-    assert world["simulator"].changes == [("POST", "/incidents", asked)]
-    button(app, "Pause").click().run()
-    assert world["simulator"].changes[-1][1] == "/stop"
-
-
-@pytest.mark.usefixtures("world")
-def test_the_truth_is_split_by_scheme() -> None:
-    app = open_page("simulator")
-    table = app.dataframe[-1].value.set_index("Scheme")
-    assert table["Reported so far"].to_dict() == {"stolen number": 0.0, "card testing": 100.0}
-
-
 @pytest.mark.usefixtures("world")
 def test_streams_page_shows_a_failure() -> None:
     app = open_page("streams")
@@ -251,24 +245,22 @@ def test_streams_page_shows_a_failure() -> None:
 
 
 @pytest.mark.usefixtures("world")
-@pytest.mark.parametrize("page", ["streams", "simulator"])
-def test_a_silent_service_is_named(monkeypatch, page: str) -> None:
-    def refuse(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("refused", request=request)
+def test_a_silent_service_is_named(monkeypatch) -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused", request=request)
 
-    silent = httpx.MockTransport(refuse)
+    silent = httpx2.MockTransport(refuse)
     monkeypatch.setattr(shared, "scoring_service", lambda: ScoringService("http://x", "", silent))
-    monkeypatch.setattr(shared, "simulator", lambda: Simulator("http://x", silent))
-    assert "did not answer" in open_page(page).error[0].value
+    assert "did not answer" in open_page("streams").error[0].value
 
 
 @pytest.mark.usefixtures("world")
-@pytest.mark.parametrize("page", ["overview", "review", "health", "simulator"])
+@pytest.mark.parametrize("page", ["overview", "review", "health"])
 def test_a_silent_database_is_named(monkeypatch, page: str) -> None:
     def refuse(*_: Any, **__: Any) -> None:
         raise psycopg.OperationalError("connection refused")
 
-    for name in ("open_cases", "queue", "alerts"):
+    for name in ("open_cases", "queue", "verdict"):
         monkeypatch.setattr(cases, name, refuse)
     monkeypatch.setattr(shared, "reports", refuse)
     assert "PostgreSQL did not answer" in open_page(page).error[0].value
@@ -290,7 +282,6 @@ def test_pages_wait_for_the_first_payments(monkeypatch, tmp_path) -> None:
         ("overview", "No scored payments yet"),
         ("health", "No scored payments yet"),
         ("review", "does not hold these payments"),
-        ("simulator", "No fraud of this day is scored yet"),
     ],
 )
 def test_pages_wait_while_the_table_is_empty(
@@ -302,7 +293,7 @@ def test_pages_wait_while_the_table_is_empty(
 
 @pytest.mark.usefixtures("world")
 @pytest.mark.parametrize("young_lake", ["first minutes", "new day"], indirect=True)
-@pytest.mark.parametrize("page", ["overview", "review", "health", "simulator"])
+@pytest.mark.parametrize("page", ["overview", "review", "health"])
 def test_pages_work_while_the_stream_starts(monkeypatch, young_lake: Lake, page: str) -> None:
     monkeypatch.setattr(shared, "lake", lambda: young_lake)
     monkeypatch.setattr(cases, "alerts_per_hour", lambda _: [])

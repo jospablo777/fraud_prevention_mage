@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     scoring_url: str = "http://localhost:8090"
     scoring_token: str = "local-only"
-    simulator_url: str = "http://localhost:8000"
+    watch_port: int = 8502  # for the links to Model watch
 
     refresh_seconds: int = 5
 

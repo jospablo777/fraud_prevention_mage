@@ -1,6 +1,6 @@
 [project]
 name = "risk-viewer"
-version = "2.0.1"
+version = "2.1.0"
 description = "Dashboard of the fraud system: review queue, scorecard, model health, simulator"
 readme = "README.md"
 license = "MIT"
@@ -8,7 +8,7 @@ requires-python = ">=3.12,<3.15"
 dependencies = [
     "altair>=6.4.0",
     "duckdb>=2.0.1",
-    "httpx>=0.29.0",
+    "httpx2>=2.18.4",
     "numpy>=2.5.5",
     "psycopg[binary]>=3.3.11",
     "pyarrow>=26.0.1",

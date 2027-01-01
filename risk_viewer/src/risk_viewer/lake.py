@@ -146,17 +146,6 @@ class Lake:
         ).to_pylist()
         return rows[0] if rows else None
 
-    def columns(self, names: Sequence[str], since: datetime) -> pa.Table:
-        """Some columns of a period, to compare with the days the model was trained on."""
-        return self._query(
-            f"""
-            SELECT {", ".join(names)} FROM scored_payments
-            WHERE event_date >= $day AND event_time > $since
-            """,
-            day=_day(since),
-            since=since,
-        )
-
     def outcomes(self, reports: pa.Table, since: datetime, until: datetime) -> dict[str, Any]:
         """Alerts against reported fraud, over the payments of a period."""
         return self._query(
@@ -232,32 +221,6 @@ class Lake:
             day=_day(since),
             since=since,
             until=until,
-        ).to_pylist()
-
-    def schemes(self, truth: pa.Table, alerts: pa.Table, reports: pa.Table) -> list[dict[str, Any]]:
-        """What became of the simulated fraud, by scheme. Payments not scored yet stay out."""
-        return self._query(
-            """
-            WITH found AS (
-                SELECT payment_id, bool_or(detector = 'model') AS model,
-                       bool_or(detector = 'card_testing') AS device
-                FROM alerts GROUP BY payment_id
-            )
-            SELECT
-                t.scheme,
-                count(*) AS payments,
-                sum(t.amount) AS amount,
-                count(*) FILTER (f.model) AS by_model,
-                count(*) FILTER (f.device AND NOT f.model) AS by_device_only,
-                count(*) FILTER (f.payment_id IS NULL) AS missed,
-                count(r.payment_id) AS reported
-            FROM truth AS t
-            JOIN scored_payments AS s USING (payment_id)
-            LEFT JOIN found AS f USING (payment_id)
-            LEFT JOIN reports AS r USING (payment_id)
-            GROUP BY t.scheme ORDER BY payments DESC
-            """,
-            {"truth": truth, "alerts": alerts, "reports": reports},
         ).to_pylist()
 
     def storage(self) -> dict[str, int]:

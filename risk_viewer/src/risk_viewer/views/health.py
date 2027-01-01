@@ -2,8 +2,7 @@
 
 import streamlit as st
 
-from fraud_prevention_pipeline.scorecard import current
-from risk_viewer import charts, shared, tables
+from risk_viewer import cases, charts, shared, tables
 from risk_viewer.lake import days_before
 
 # Limits compared in the charts under "Review cost".
@@ -11,17 +10,16 @@ CHOICES = (0.5, 1.0, 2.0, 3.0, 5.0, 8.0, 12.0, 20.0, 35.0, 60.0, 100.0)
 # How long the reports have had to arrive, and the days that are measured before that.
 SETTLE = {"1 day": 1, "3 days": 3, "1 week": 7}
 WINDOW = 7
-# The usual reading of the index: below the first limit stable, above the second one moved.
-DRIFT_LIMITS = (0.1, 0.25)
 
 
 def render() -> None:
     shared.header(
         "Model health", "What cardholders reported so far is all that a bank knows about fraud."
     )
+    verdict()
     if shared.scored_payments() is None:
         return
-    outcomes, features, limit = st.tabs(["Outcomes", "Drift", "Review cost"])
+    outcomes, limit = st.tabs(["Outcomes", "Review cost"])
     with outcomes:
         settle = st.segmented_control(
             "One week of payments, up to",
@@ -33,10 +31,27 @@ def render() -> None:
             "and 88% within a week.",
         )
         performance(SETTLE[settle])
-    with features:
-        drift()
     with limit:
         review_cost()
+
+
+@st.fragment(run_every="30s")
+@shared.guarded
+def verdict() -> None:
+    """The main finding of the monitoring service. Model watch shows what is behind it."""
+    said, link = st.columns([5, 1], vertical_alignment="center")
+    link.link_button("Model watch", shared.watch(), icon=":material/open_in_new:", width="stretch")
+    last = cases.verdict()
+    if last is None:
+        said.info("The monitoring has not judged a day yet.", icon=":material/hourglass_empty:")
+        return
+    day = f"{last['day']:%A} {last['day'].day} {last['day']:%B}"
+    if not last["findings"]:
+        said.success(f"{day}: the scorecard does as well as in its test.", icon=":material/check:")
+        return
+    main = last["findings"][0]
+    show = said.error if main["severity"] == "alarm" else said.warning
+    show(f"**{day}: {main['title']}.** {main['text']}", icon=":material/monitor_heart:")
 
 
 @st.fragment(run_every="30s")
@@ -95,19 +110,6 @@ def performance(settle: int) -> None:
 def against_test(measured: float, expected: float) -> str:
     """The test days were measured in the same way: a week, and the reports known by then."""
     return f"{(measured - expected) * 100:+.1f} points against the test days"
-
-
-@st.fragment(run_every="60s")
-@shared.guarded
-def drift() -> None:
-    lake = shared.lake()
-    recent = lake.columns(current().features, days_before(lake.now(), 1))
-    st.caption(
-        f"The {recent.num_rows:,} payments of the last day against those the model was trained "
-        "on. Below 0.1 the difference is small. Above 0.25 the payments are no longer the ones "
-        "the model knows."
-    )
-    st.altair_chart(charts.drift(tables.drift(recent), DRIFT_LIMITS), width="stretch")
 
 
 @shared.guarded

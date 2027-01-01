@@ -1,6 +1,6 @@
 # Dashboard
 
-A Streamlit app for the analysts. It reads the Delta table with DuckDB, the alerts from PostgreSQL, and the state of the services from their APIs.
+A Streamlit app for the analysts. It reads the Delta table with DuckDB, the alerts from PostgreSQL, and the state of the streams from the scoring service. It has what a bank has, so it knows nothing of the simulator. [Model watch](../model_watch) has the controls of the simulated bank, and says what is wrong with the model if something is.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/images/screenshots/review-dark.png">
@@ -12,8 +12,7 @@ A Streamlit app for the analysts. It reads the Delta table with DuckDB, the aler
 | Overview | how many payments and alerts there are, and where |
 | Review queue | which cases cost the most, why they were flagged, and what the card did before |
 | How it decides | what the model has learned, and what it would say about a payment that you invent |
-| Model health | whether the model still does as well as in its test, and what another review cost would change |
-| Simulator | the speed of time, incidents, and the truth behind the payments |
+| Model health | what the monitoring says, how the reports of the last weeks compare with the test, and what another review cost would change |
 | Streams | whether the streams keep up |
 
 `make up` in the root folder starts it at http://127.0.0.1:8501.
@@ -24,8 +23,8 @@ A Streamlit app for the analysts. It reads the Delta table with DuckDB, the aler
 | --- | --- |
 | `src/risk_viewer/views/` | one module per page |
 | `lake.py` | the SQL for the Delta table |
-| `cases.py` | the review queue and the decisions, in PostgreSQL |
-| `services.py` | clients of the scoring service and the simulator |
+| `cases.py` | the review queue, the decisions and the verdict of the monitoring, in PostgreSQL |
+| `services.py` | a client of the scoring service |
 | `tables.py`, `playground.py` | the scorecard as curves, and payments to try |
 | `charts.py` | every chart, in Altair |
 | `land.json` | coastlines from [Natural Earth](https://www.naturalearthdata.com), public domain. `tools/land.py` made it |

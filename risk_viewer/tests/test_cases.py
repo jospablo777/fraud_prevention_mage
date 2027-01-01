@@ -4,16 +4,20 @@ Skipped unless TEST_POSTGRES_PORT names a server on this computer with the user 
 whose password is `local-only`. Every test gets its own database.
 """
 
+import json
 import os
+from datetime import date
 from pathlib import Path
 
 import psycopg
 import pytest
 
+from fraud_prevention_pipeline.monitoring import TABLES
 from risk_viewer import cases
 from risk_viewer.settings import settings
 
 PORT = os.environ.get("TEST_POSTGRES_PORT")
+SERVER = {"host": "127.0.0.1", "port": PORT, "user": "fraud", "password": "local-only"}
 SCHEMA = Path(__file__).resolve().parents[2] / "infra/postgres/schema.sql"
 ALERT = """
     INSERT INTO alerts (alert_id, detector, payment_id, event_time, card_id, amount, merchant_id,
@@ -30,14 +34,13 @@ pytestmark = pytest.mark.skipif(PORT is None, reason="TEST_POSTGRES_PORT is not 
 
 @pytest.fixture(autouse=True)
 def database(monkeypatch):
-    server = {"host": "127.0.0.1", "port": PORT, "user": "fraud", "password": "local-only"}
     name = f"test_{os.getpid()}"
-    with psycopg.connect(**server, dbname="fraud", autocommit=True) as admin:
+    with psycopg.connect(**SERVER, dbname="fraud", autocommit=True) as admin:
         admin.execute(f"CREATE DATABASE {name}")
         try:
-            with psycopg.connect(**server, dbname=name) as connection:
+            with psycopg.connect(**SERVER, dbname=name) as connection:
                 fill(connection)
-            for field, value in (*server.items(), ("db", name)):
+            for field, value in (*SERVER.items(), ("db", name)):
                 monkeypatch.setattr(settings(), f"postgres_{field}", value)
             yield
         finally:
@@ -101,10 +104,29 @@ def test_a_decision_outside_the_two_options_is_refused() -> None:
         cases.decide("p-2", "unsure", "ana", "")
 
 
-def test_alerts_per_hour_and_by_payment() -> None:
-    alerts = cases.alerts().to_pylist()
-    assert len(alerts) == 6
-    assert {"payment_id": "p-1", "detector": "card_testing"} in alerts
+def test_the_verdict_is_that_of_the_newest_scorecard() -> None:
+    assert cases.verdict() is None
+    with psycopg.connect(**SERVER, dbname=settings().postgres_db) as connection:
+        connection.execute(TABLES)
+        assert cases.verdict() is None
+        for version, set_at, day in (
+            ("1", "2026-01-01", "2026-03-09"),
+            ("2", "2026-02-01", "2026-03-02"),
+        ):
+            connection.execute(
+                "INSERT INTO monitoring.reference"
+                " VALUES (%s, '2026-01-01', '2026-01-14', '{}', %s)",
+                [version, set_at],
+            )
+            connection.execute(
+                "INSERT INTO monitoring.days VALUES (%s, %s, 1, 1, %s, '{}')",
+                [version, day, json.dumps([{"title": f"Of {version}"}])],
+            )
+    verdict = cases.verdict()
+    assert verdict == {"day": date(2026, 3, 2), "findings": [{"title": "Of 2"}]}
+
+
+def test_alerts_per_hour() -> None:
     since = cases.queue()[0]["event_time"].replace(hour=0)
     assert cases.alerts_per_hour(since) == [
         {"time": "2026-03-02T12:00:00", "detector": "card_testing", "alerts": 1},

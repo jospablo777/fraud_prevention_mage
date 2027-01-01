@@ -6,8 +6,9 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from functools import wraps
 from typing import Any
+from urllib.parse import urlsplit
 
-import httpx
+import httpx2
 import psycopg
 import pyarrow as pa
 import streamlit as st
@@ -16,7 +17,7 @@ from fraud_prevention_pipeline.explanations import sentence
 from fraud_prevention_pipeline.scorecard import current
 from risk_viewer import cases, charts
 from risk_viewer.lake import Lake, NoPayments
-from risk_viewer.services import ScoringService, Simulator
+from risk_viewer.services import ScoringService
 from risk_viewer.settings import settings
 
 # Steps drawn in a waterfall. The other features share the last one.
@@ -32,11 +33,6 @@ def lake() -> Lake:
 @st.cache_resource
 def scoring_service() -> ScoringService:
     return ScoringService(settings().scoring_url, settings().scoring_token)
-
-
-@st.cache_resource
-def simulator() -> Simulator:
-    return Simulator(settings().simulator_url)
 
 
 @st.cache_data(ttl="30s", show_spinner=False)
@@ -58,10 +54,16 @@ def guarded[**P](show: Callable[P, None]) -> Callable[P, None]:
             st.info(NO_PAYMENTS)
         except psycopg.OperationalError:
             st.error("PostgreSQL did not answer. New alerts wait in Kafka until it does.")
-        except httpx.HTTPError as error:
+        except httpx2.HTTPError as error:
             st.error(f"The {error.request.url.host} service did not answer: {error}")
 
     return shown
+
+
+def watch(page: str = "") -> str:
+    """The address of a page of Model watch, which runs on the same computer as this one."""
+    host = urlsplit(st.context.url or "").hostname or "127.0.0.1"
+    return f"http://{host}:{settings().watch_port}/{page}"
 
 
 def every() -> str:
@@ -95,7 +97,7 @@ def review_cost() -> float:
     """The limit in force: the value broadcast to the stream, or the scorecard's own."""
     try:
         live = scoring_service().review_cost()
-    except httpx.HTTPError:
+    except httpx2.HTTPError:
         live = None
     return current().review_cost if live is None else live
 

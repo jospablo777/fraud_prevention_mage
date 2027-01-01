@@ -12,8 +12,16 @@ PERIODS = {"Day": 1, "3 days": 3, "Week": 7, "2 weeks": 14}
 
 def render() -> None:
     shared.header("Overview", "Every number covers a period that ends with the newest payment.")
-    period = st.segmented_control(
+    choice, link = st.columns([5, 1], vertical_alignment="center")
+    period = choice.segmented_control(
         "Period", PERIODS, default="Day", required=True, label_visibility="collapsed"
+    )
+    link.link_button(
+        "Start an incident",
+        shared.watch("changes"),
+        icon=":material/bolt:",
+        width="stretch",
+        help="The bank is simulated. Model watch has the controls for it.",
     )
     live(PERIODS[period])
 

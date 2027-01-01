@@ -1,4 +1,4 @@
-"""Alerts, reports of fraud and the analysts' decisions, in PostgreSQL."""
+"""Alerts, reports of fraud, the analysts' decisions and the monitor's verdict, in PostgreSQL."""
 
 from __future__ import annotations
 
@@ -70,18 +70,23 @@ def alerts_per_hour(since: datetime) -> list[dict[str, Any]]:
     )
 
 
-def alerts() -> pa.Table:
-    """Which detector flagged which payment."""
-    rows = _rows("SELECT payment_id, detector FROM alerts")
-    return pa.Table.from_pylist(
-        rows, pa.schema({"payment_id": pa.string(), "detector": pa.string()})
-    )
-
-
 def reports() -> pa.Table:
     """The payments that cardholders reported as fraud."""
     rows = _rows("SELECT payment_id FROM fraud_reports")
     return pa.Table.from_pylist(rows, pa.schema({"payment_id": pa.string()}))
+
+
+def verdict() -> dict[str, Any] | None:
+    """What the monitoring found on the last day it judged. None before its first verdict."""
+    [table] = _rows("SELECT to_regclass('monitoring.days') IS NOT NULL AS exists")
+    rows = table["exists"] and _rows(
+        """
+        SELECT day, findings FROM monitoring.days
+        JOIN monitoring.reference USING (model_version)
+        ORDER BY set_at DESC, day DESC LIMIT 1
+        """
+    )
+    return rows[0] if rows else None
 
 
 def decide(payment_id: str, decision: str, analyst: str, note: str) -> None:

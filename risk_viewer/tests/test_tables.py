@@ -4,7 +4,6 @@ import itertools
 
 import pytest
 
-from fraud_prevention_pipeline.explanations import NAMES
 from fraud_prevention_pipeline.features import CATEGORIES, FEATURES
 from fraud_prevention_pipeline.scorecard import current
 from risk_viewer import tables
@@ -50,11 +49,3 @@ def test_a_table_of_two_features_has_one_name() -> None:
 def test_importance_names_every_table_once() -> None:
     names = [row["name"] for row in tables.importance()]
     assert len(names) == len(set(names)) == len(current().terms)
-
-
-def test_payments_of_one_kind_have_drifted(lake) -> None:
-    recent = lake.columns(FEATURES, lake.now().replace(hour=0))
-    rows = tables.drift(recent)
-    assert {row["name"] for row in rows} == set(NAMES.values())
-    assert rows[0]["index"] > 0.25
-    assert tables.drift(recent.slice(0, 0)) == []
