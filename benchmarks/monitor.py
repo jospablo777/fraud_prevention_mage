@@ -19,17 +19,12 @@ import argparse
 import gzip
 import json
 import os
-import pickle
 import shutil
 import statistics
-import subprocess
-import sys
 import time
-import warnings
 from collections import Counter
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import product
 from multiprocessing import get_context
@@ -39,30 +34,42 @@ from typing import Any
 
 import pandas as pd
 import psycopg
-from deltalake import write_deltalake
+from bank import (
+    CALM_WEEKS,
+    LIVE,
+    PROCESSES,
+    ROOT,
+    SCHEMA,
+    SHARDS,
+    connect,
+    create,
+    morning,
+    place,
+    postgres,
+    prepare,
+    quietly,
+    read_days,
+    read_profiles,
+    report,
+    rows,
+    scored,
+    settle,
+    shard_of_days,
+    write_lake,
+)
 from sklearn.metrics import average_precision_score
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-from data_synthesizer.changes import Change  # noqa: E402
-from data_synthesizer.payments import Payments  # noqa: E402
-from data_synthesizer.reports import Reports  # noqa: E402
-from data_synthesizer.rhythm import day_start  # noqa: E402
-from data_synthesizer.simulation import LIVE_DAY, Simulation  # noqa: E402
-from fraud_prevention_pipeline.blocks import run_pipeline  # noqa: E402
-from fraud_prevention_pipeline.features import FEATURES, observe  # noqa: E402
-from fraud_prevention_pipeline.scorecard import current  # noqa: E402
+from data_synthesizer.changes import Change
+from data_synthesizer.rhythm import day_start
+from data_synthesizer.simulation import LIVE_DAY, Simulation
+from fraud_prevention_pipeline.blocks import run_pipeline
 
 RESULTS = Path(__file__).with_name("results") / "monitoring.json"
 EXAMPLE = ROOT / "model_watch/tests/example.json.gz"
-SCHEMA = ROOT / "infra/postgres/schema.sql"
 
 BANKS = range(11, 17)
 CALM_BANKS = range(11, 23)
-CALM_WEEKS = range(LIVE_DAY - 42, LIVE_DAY)
 DAYS, CALM_DAYS = 14, 28
-MORNING = 7 * 3_600_000  # ms. After six hours without a report the bank expects none.
 VARIANTS = (("sudden", 1.0), ("sudden", 0.5), ("sudden", 0.25), ("gradual", 1.0))
 
 # The causes that the monitoring should name.
@@ -81,11 +88,7 @@ CAUSES = {
     "lost_reports": {"reports_missing"},
 }
 
-SHARDS = 16
-PROCESSES = min(10, os.cpu_count() or 1)
 FITTING = min(4, PROCESSES)  # Each one needs up to 1.3 GB for a moment.
-LIVE = pd.Timestamp(day_start(LIVE_DAY), unit="ms")
-SERVER = {"host": "127.0.0.1", "user": "fraud", "password": "local-only"}
 
 
 @dataclass(frozen=True)
@@ -142,7 +145,7 @@ def judged(cases: list[Case]) -> list[dict[str, Any]]:
         TemporaryDirectory(ignore_cleanup_errors=True) as folder,
         ProcessPoolExecutor(PROCESSES, get_context("spawn"), quietly, (port, folder)) as pool,
     ):
-        list(pool.map(calm_weeks, *zip(*product(banks, range(SHARDS)), strict=True)))
+        list(pool.map(shard_of_days, *zip(*product(banks, range(SHARDS)), strict=True)))
         with ProcessPoolExecutor(FITTING, get_context("spawn"), quietly, (port, folder)) as few:
             list(few.map(set_reference, banks))
         for run in pool.map(judge, cases):
@@ -154,71 +157,6 @@ def judged(cases: list[Case]) -> list[dict[str, Any]]:
     return runs
 
 
-# --- The bank ---
-
-
-def calm_weeks(bank: int, shard: int) -> None:
-    """The calm weeks of every sixteenth card, and what the stream remembers after them."""
-    profiles: dict[str, Any] = {}
-    parts = [
-        scored(payments[payments.card % SHARDS == shard], simulation, profiles)
-        for simulation in [Case(bank).simulation]
-        for payments in map(simulation.payments, CALM_WEEKS)
-    ]
-    folder = place(bank)
-    folder.mkdir(parents=True, exist_ok=True)
-    pd.concat(parts).to_parquet(folder / f"payments-{shard}.parquet")
-    (folder / f"profiles-{shard}.pickle").write_bytes(pickle.dumps(profiles))
-
-
-def scored(payments: Payments, simulation: Simulation, profiles: dict[str, Any]) -> pd.DataFrame:
-    """Payments as the stream writes them to the lake, and which of them are `stolen`."""
-    kept = ("payment_id", "event_time", "card_id", "merchant_id", "device_id")
-    rows = []
-    for payment in payments.messages(simulation.world):
-        card = payment["card_id"]
-        features, profiles[card] = observe(profiles.get(card), payment)
-        rows.append([*(payment[name] for name in kept), *features.values()])
-    paid = pd.DataFrame(rows, columns=[*kept, *FEATURES])
-    numbers = [name for name in FEATURES if name not in ("channel", "category")]
-    paid = paid.astype(dict.fromkeys(numbers, "float64"))
-    card = current()
-    probability = card.probability(card.points({name: paid[name].to_numpy() for name in FEATURES}))
-    return paid.assign(
-        event_date=paid.event_time.str[:10],
-        event_time=pd.to_datetime(payments.time_ms, unit="ms", utc=True).as_unit("us"),
-        fraud_probability=probability.round(6),
-        is_alert=probability * (paid.amount + card.fraud_fee) > card.review_cost,
-        review_cost=card.review_cost,
-        stolen=payments.is_fraud,
-    )
-
-
-def write_lake(folder: Path, paid: pd.DataFrame) -> None:
-    write_deltalake(
-        folder / "scored_payments",
-        paid.drop(columns="stolen").reset_index(drop=True),
-        partition_by=["event_date"],
-        mode="append",
-    )
-
-
-def report(connection: psycopg.Connection, simulation: Simulation, days: range) -> None:
-    """Stores the reports of some days, and those of the morning after."""
-    told = Reports.concat([simulation.reports(day) for day in range(days.start, days.stop + 1)])
-    told = told[told.time_ms < day_start(days.stop) + MORNING]
-    columns = "payment_id, card_id, amount, reported_at"
-    with connection.cursor().copy(f"COPY fraud_reports ({columns}) FROM STDIN") as copy:
-        for message in told.messages():
-            copy.write_row(tuple(message.values()))
-
-
-def morning(simulation: Simulation, day: int) -> Payments:
-    """The first hours of a day. The verdict on the day before waits for them."""
-    payments = simulation.payments(day)
-    return payments[payments.time_ms < day_start(day) + MORNING]
-
-
 # --- The monitoring ---
 
 
@@ -228,8 +166,7 @@ def set_reference(bank: int) -> None:
     The cases bring their own payments and reports of the morning after.
     """
     simulation, folder = Case(bank).simulation, place(bank)
-    paid = pd.concat(map(pd.read_parquet, sorted(folder.glob("payments-*.parquet"))))
-    write_lake(folder / "lake", paid.sort_values("event_time"))
+    write_lake(folder / "lake", read_days(bank))
     shutil.copytree(folder / "lake", folder / "first_lake", copy_function=os.link)
     write_lake(folder / "first_lake", scored(morning(simulation, LIVE_DAY), simulation, {}))
     create(f"bank_{bank}")
@@ -291,9 +228,7 @@ def judge(case: Case) -> dict[str, Any]:
 def continue_bank(case: Case) -> pd.DataFrame:
     """The days of a case, added to a copy of its bank. The blocks then find that copy."""
     folder, simulation = place(case.bank), case.simulation
-    profiles: dict[str, Any] = {}
-    for file in folder.glob("profiles-*.pickle"):
-        profiles |= pickle.loads(file.read_bytes())
+    profiles = read_profiles(case.bank)
     lake = folder / case.name / "lake"
     shutil.copytree(folder / "lake", lake, copy_function=os.link)
     paid = pd.concat(scored(simulation.payments(day), simulation, profiles) for day in case.days)
@@ -413,7 +348,7 @@ def write_example(days: int = 20, details: int = 2) -> None:
     with postgres() as port, TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         prepare(port, folder)
         with ProcessPoolExecutor(PROCESSES, get_context("spawn"), quietly, (port, folder)) as pool:
-            list(pool.map(calm_weeks, [case.bank] * SHARDS, range(SHARDS)))
+            list(pool.map(shard_of_days, [case.bank] * SHARDS, range(SHARDS)))
         set_reference(case.bank)
         continue_bank(Longer(case.bank, case.change, days))
         judge_all_days()
@@ -438,97 +373,13 @@ class Longer(Case):
 def tables(connection: psycopg.Connection, details: int) -> Iterator[tuple[str, list[dict]]]:
     recent = {f"{LIVE.date()}"}
     for name in ("reference", "days", "measures", "hours", "shifts", "notices"):
-        rows = connection.execute(
-            f"SELECT to_jsonb(one) FROM monitoring.{name} AS one ORDER BY 1"
-        ).fetchall()
-        content = [row for (row,) in rows]
+        content = rows(connection, f"SELECT * FROM monitoring.{name}")
         if name == "days":
             recent = {row["day"] for row in sorted(content, key=lambda row: row["day"])[-details:]}
         for row in content:
-            for key, value in row.items():
-                if isinstance(value, float):
-                    row[key] = float(f"{value:.6g}")
             if name == "measures" and row["day"] not in recent:
                 row["detail"] = None
         yield name, content
-
-
-# --- PostgreSQL, folders and settings ---
-
-_place: dict[str, Any] = {}
-
-
-def quietly(port: int, folder: str) -> None:
-    """Prepares a process of a pool. The blocks print what they did, and nobody reads it."""
-    sys.stdout = Path(os.devnull).open("w")  # noqa: SIM115
-    prepare(port, folder)
-
-
-def prepare(port: int, folder: str) -> None:
-    """Settings of a process. NannyML warns about the few chunks of a short period."""
-    warnings.simplefilter("ignore")
-    _place.update(port=port, folder=Path(folder))
-    os.environ.update(
-        POSTGRES_HOST=SERVER["host"],
-        POSTGRES_PORT=str(port),
-        POSTGRES_USER=SERVER["user"],
-        POSTGRES_PASSWORD=SERVER["password"],
-        NML_DISABLE_USAGE_LOGGING="1",
-        DO_NOT_TRACK="1",
-    )
-
-
-def place(bank: int) -> Path:
-    return _place["folder"] / f"bank-{bank}"
-
-
-def settle(database: str, lake: Path, monitoring: Path) -> None:
-    """Tells the blocks where this bank is."""
-    monitoring.mkdir(exist_ok=True)
-    os.environ.update(POSTGRES_DB=database, LAKE_ROOT=str(lake), MONITORING_ROOT=str(monitoring))
-
-
-@contextmanager
-def postgres() -> Iterator[int]:
-    """The port of a PostgreSQL: the one in TEST_POSTGRES_PORT, or one for this run."""
-    if port := os.environ.get("TEST_POSTGRES_PORT"):
-        yield int(port)
-        return
-    name = "fraud-monitor-postgres"
-    docker(
-        *("run", "--detach", "--rm", "--name", name, "--publish", "127.0.0.1::5432"),
-        *("--env", "POSTGRES_USER=fraud", "--env", "POSTGRES_PASSWORD=local-only"),
-        "postgres:19.0-alpine",
-    )
-    try:
-        port = int(docker("port", name, "5432").rsplit(":", 1)[1])
-        for _ in range(60):
-            try:
-                psycopg.connect(dbname="postgres", port=port, **SERVER).close()
-                break
-            except psycopg.OperationalError:
-                time.sleep(1)
-        yield port
-    finally:
-        docker("stop", name)
-
-
-def docker(*arguments: str) -> str:
-    done = subprocess.run(["docker", *arguments], check=True, capture_output=True, text=True)
-    return done.stdout.strip()
-
-
-def connect(database: str) -> psycopg.Connection:
-    return psycopg.connect(dbname=database, port=_place["port"], **SERVER)
-
-
-def create(database: str, template: str = "template1", *, remove: bool = False) -> None:
-    with psycopg.connect(
-        dbname="postgres", port=_place["port"], autocommit=True, **SERVER
-    ) as connection:
-        connection.execute(f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)')
-        if not remove:
-            connection.execute(f'CREATE DATABASE "{database}" TEMPLATE "{template}"')
 
 
 if __name__ == "__main__":
