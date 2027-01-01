@@ -74,7 +74,7 @@ This cardholder will never call the bank, like one victim in six. Without your d
 
 http://127.0.0.1:8503/?case=3da736b0a445e86e
 
-Here a card from Rotterdam bought electronics for €1,531 in San José. The score is 65%. The headline, the two strongest reasons and the pattern are those of the first case, and again 13 of the 20 similar cases were fraud.
+Here a card from Rotterdam bought electronics for €1,531 in San José. The score is 65%. The headline, the two strongest reasons and the pattern are those of the first case, and about as many of the 20 similar cases were fraud.
 
 The history is the lower chart. Two minutes after the swipe, the card paid €6.30 for transport in San José, and this time with its chip. A day later it bought groceries there. So the card itself is in San José, in the hands of its owner. Mark the payment as genuine, and leave a note for the next analyst.
 

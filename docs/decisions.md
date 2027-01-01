@@ -11,7 +11,8 @@ Numbers without a source were measured in this project. [Monitoring](monitoring.
 | The web app | [an app of its own](#model-watch-is-a-web-app-of-its-own), [the dashboard](#the-dashboard-has-what-a-bank-has), [own charts](#the-charts-are-part-of-the-project), [color](#gray-means-usual), [addresses](#the-address-of-a-page-holds-its-state), [the monitor watches itself](#the-monitor-shows-its-own-failures), [tests](#the-tests-open-every-page-with-real-results) |
 | The lab | [changes as functions](#a-change-is-a-function-of-the-day), [scenario files](#a-scenario-is-a-file-and-the-pages-write-the-same-file), [sliders](#sliders-change-a-copy-of-today), [no shortcut to the truth](#the-monitor-never-reads-the-lab) |
 | What an analyst sees | [colors of a traffic light](#the-risk-has-the-colors-of-a-traffic-light), [percentage points](#a-reason-is-worth-percentage-points), [bars](#the-reasons-are-bars-from-one-line), [counts](#a-probability-comes-with-100-payments-like-it) |
-| The streams | [decisions of version 2.0](#the-streams) |
+| The Case desk | [a third service](#the-answers-about-a-case-come-from-a-third-service), [an app for analysts](#analysts-get-a-web-app-of-their-own), [one model decides](#only-the-scorecard-decides), [the order of the cases](#red-cases-come-first), [unusual](#unusual-is-a-label-and-no-part-of-the-score), [what if](#a-what-if-moves-what-depends-on-it), [no range](#no-range-stands-beside-the-score), [practice](#practice-measures-whether-the-page-helps), [rules](#nobody-switches-on-a-rule-from-the-page) |
+| The streams | [the Delta table](#the-payments-are-a-delta-table-that-duckdb-reads), [decisions of version 2.0](#the-other-choices) |
 
 ## The monitoring service
 
@@ -160,7 +161,7 @@ River's detector still decides that something changed. A message follows only fr
 
 ### Model watch is a web app of its own
 
-The analysts' dashboard runs on Streamlit. A page for the monitoring could have become another tab.
+The dashboard runs on Streamlit. A page for the monitoring could have become another tab.
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -168,7 +169,7 @@ The analysts' dashboard runs on Streamlit. A page for the monitoring could have 
 | Shiny for Python | updates only what depends on an input | Linked charts, a grid of days and a view of a card's month would need custom JavaScript all the same |
 | Grafana | dashboards and alerts for time series | It draws numbers over time. A verdict in words, evidence below it and a simulated bank to play with do not fit in its panels |
 | The pages of Evidently | come with the library | They show the reports of Evidently, and neither reports of fraud nor causes |
-| A web app with a small API | free layout, instant response, 81 kB of scripts in total | The project has to write and test the pages itself |
+| A web app with a small API | free layout, instant response, 85 kB of scripts in total | The project has to write and test the pages itself |
 
 The server is a FastAPI program that reads tables. It needs no pandas and no library of the monitoring, and takes 253 MB as an image. The pages are JavaScript modules with [Preact](https://preactjs.com), which "fully supports building applications without" a build step [[8](#references)]. The browser loads the files as they are in the folder. Nobody needs Node.js to change them, and there is no bundle to keep in step with its source.
 
@@ -176,15 +177,15 @@ One app holds the monitor and the lab. Two would show the same timeline twice, a
 
 ### The dashboard has what a bank has
 
-In version 2.0 the analysts' dashboard had a page to control the simulator. A visitor of this project needs one, and an analyst at a bank has nothing like it.
+In version 2.0 the dashboard had a page to control the simulator. A visitor of this project needs one, and an analyst at a bank has nothing like it.
 
 Everything about the simulated bank is in Model watch now: its clock, its incidents and changes, its scenario files, and what became of every theft. The dashboard, the streams and the monitoring get only what a bank has. Whoever puts real payments in the place of the simulator can keep all three, and starts Model watch without the address of a simulator.
 
-The dashboard stays the place where analysts work on cases, and it stays on Streamlit. Its pages show tables and a few charts, and a script that runs again after a click is fast enough for them. Its page Model health begins with the verdict of the monitoring and links to it. The price is a second address for a visitor to know. A button on the first page of the dashboard leads there.
+The dashboard stays on Streamlit. It shows the bank live in tables and a few charts, and a script that runs again after a click is fast enough for them. For the work on a case there is [an app of its own](#analysts-get-a-web-app-of-their-own). Its page Model health begins with the verdict of the monitoring and links to it. The price is a second address for a visitor to know. A button on the first page of the dashboard leads there.
 
 ### The charts are part of the project
 
-[plot.js](../web_kit/kit/plot.js) draws axes, lines, bars, limits and events in 255 lines. Compressed it has 4 kB. ECharts 6.1 has 368 kB and Plotly 4.4 has 1,443 kB.
+[plot.js](../web_kit/kit/plot.js) draws axes, lines, bars, limits and events in 256 lines. Compressed it has 4 kB. ECharts 6.1 has 368 kB and Plotly 4.4 has 1,443 kB.
 
 Size is the smaller reason. A chart of the monitoring always shows the same things: a value, its usual level, its limits, the selected day, and the events of the lab. As one component it does that the same way on every page. Every chart has a table, a name for screen readers and a cursor for the arrow keys, because the component has them.
 
@@ -259,7 +260,7 @@ Stripe shows its customers the same combination, a score and three levels of ris
 Colors have two known weaknesses:
 
 - About one man in twelve has a color vision deficiency, and the most common type makes red and green hard to tell apart [[16](#references)]. So the green has some blue in it, and the red and the amber differ in lightness. In a simulation of such eyes [[17](#references)] the three colors stay at least 10.5 apart in the light theme and 8.7 in the dark one, as distances in the color space Oklab [[18](#references)] times 100. A pure green and the same red are 2.5 apart. The level is also a word, a lamp at its own height and a mark on a scale, because WCAG asks that color is "not used as the only visual means of conveying information" [[13](#references)].
-- People give too much weight to an edge between two colors. Two controlled studies on colored risk matrices found "preliminary evidence" for that, and the authors advise designers to consider matrices without color [[19](#references)]. So nothing is decided by a level. The queue is sorted by the expected loss, and the alerts follow it too: a payment of €2,000 raises one from a probability of 0.25%, which is green. Of all alerts 42% are green ones with a large amount.
+- People give too much weight to an edge between two colors. Two controlled studies on colored risk matrices found "preliminary evidence" for that, and the authors advise designers to consider matrices without color [[19](#references)]. So no level raises an alert. That depends on the expected loss: a payment of €2,000 gets one from a probability of 0.25%, which is green. Of all alerts 42% are green ones with a large amount. The level does sort the queue, where [red cases come first](#red-cases-come-first). That puts 51% before 49%, and the queue has other orders for whoever minds.
 
 ### A reason is worth percentage points
 
@@ -301,13 +302,121 @@ The count also tests the claim at every case. In one simulated bank, 10 of the 1
 
 The payments come from three weeks whose reports have had another week to arrive. A bank in its first days has no such weeks, and the line is missing.
 
+## The Case desk
+
+[From a score to a decision](interpretation.md) has the research behind the page and the study that tested its parts. The entries here are about how it is built.
+
+### The answers about a case come from a third service
+
+The Case desk shows more than a score: whether a payment is unusual, what other models say, and how similar cases ended. This needs two more models, four weeks of payments and the outcome of old alerts.
+
+| Option | For | Against |
+| --- | --- | --- |
+| The stream adds the answers to each alert | They arrive together | Every payment would wait for models that no decision needs |
+| The app computes them on request | nothing to store | Every visitor would wait. The app would carry scikit-learn and CatBoost, which makes 1.58 GB in place of 542 MB |
+| More pipelines in the monitoring | one container less | Its pipelines run one after the other, so an alert would wait until the verdicts on a day are finished |
+| A third MageML service | own image, own memory limit, own releases | up to 610 MB of memory. In a test, half of the answers came within 26 seconds of the alert, and the last of 78 after 93 |
+
+The service `case-analysis` is exported from the same project as the other two. It needs no queue of tasks. `explain_cases` starts every minute and asks PostgreSQL for alerts without a row in `analysis.cases`, so after a pause it finds what it missed. Without this service the Case desk still has every case with its score, its reasons and its what-ifs, and names the answers that are missing.
+
+### Analysts get a web app of their own
+
+Version 2.0 had one page for cases in the dashboard, with a table and one chart.
+
+| Option | For | Against |
+| --- | --- | --- |
+| More pages in the dashboard | one address less | Streamlit runs the script again after each input. "What if" has sliders that move a curve while you drag, and keys for the next case |
+| More pages in Model watch | the charts are there | It is for the owners of the model and controls the simulated bank. A bank would give the two groups different rights |
+| An app of its own | one page around one case | one more address |
+
+Both web apps use the folder [web_kit](../web_kit), with the design, the charts, the guards of the server and the checks for the tests. So the browser needed no new library for the second app, and a repair in a chart reaches both. The dashboard keeps its review queue for a quick look. It has the same order and writes to the same table, and each case there has a link to the Case desk.
+
+### Only the scorecard decides
+
+With three models at hand, each of them could raise alerts.
+
+| Option | For | Against |
+| --- | --- | --- |
+| Every model may raise an alert | One finds what another misses | In a trial of 35 days, the boosted trees would have added 24 alerts a day, and 5% of them were fraud. The label "unusual" would add 209 a day with 0.3% |
+| The mean of the models | one number | Nobody can read its table of points, because boosted trees have none |
+| The scorecard decides, and the others stand beside it | The reasons are the calculation itself. One policy is tested and monitored | A theft that only another model notices gets no alert |
+
+The price is known from the study: of 753 frauds without an alert, 29 had the label. So the list "No alert" shows the most unusual of these payments each day, for an analyst with time. The rule for bots still raises alerts on its own, because it sees what no single payment shows.
+
+### Red cases come first
+
+The queue of version 2.0 was sorted by the expected loss alone. A payment of €4,000 with a probability of 4% stood above one of €100 with 99%, and more than half of the first 20 cases of a day were genuine.
+
+The study compared four orders, here with time for 20 reviews a day:
+
+| Order | Frauds found a day | Money saved a day |
+| --- | ---: | ---: |
+| The highest risk first | 19.0 | €1,749 |
+| The level first, then the expected loss | 18.0 | €2,453 |
+| The largest expected loss first | 8.6 | €3,172 |
+| The newest first | 8.1 | €1,128 |
+
+The second one is the default in both apps. Nine of ten reviews then stop a theft, and the money is 77% of the most that an order reached. With 100 reviews a day the first three differ by less than 2%. The price is a case just below 50% with a large amount, which waits behind every red one. Sorting by loss is one click away, and the browser remembers it.
+
+### Unusual is a label, and no part of the score
+
+The scorecard knows the fraud of its training. Something new can only stand out by being rare.
+
+| Option | For | Against |
+| --- | --- | --- |
+| Add the rarity to the score | one number | The score would stop being a probability, and nine of ten rare payments are genuine |
+| A limit for each detail | easy to explain | It misses rare combinations. In a trial, 7% of the labels of such a method, ECOD [[31](#references)], were fraud, and 10% of those of the forest |
+| An isolation forest and a label of its own | It sees combinations, and learns what two weeks had in common in 8 seconds | It depends on random numbers |
+
+Random numbers were the difficulty. With the 100 trees that the authors of the method use [[32](#references)], two forests share 60% of their labels. With 1,000 trees they share 87%, and the file still has only 0.7 MB. The forest learns again after each day, because habits change. A case keeps the first label that it got, so it does not change while somebody works on it.
+
+### A what-if moves what depends on it
+
+The amount of a payment is also in two other details, the multiple of the usual amount and the sum of the day. Time, speed and the number of payments in the last hour hang together as well.
+
+| Option | For | Against |
+| --- | --- | --- |
+| Change the chosen detail only | simple | The scorecard would judge payments that cannot exist, such as €50 on a day with €20 in total |
+| Learn from payments which values go together | no rules to write | One more model with errors of its own |
+| Rules | Each can be read and tested | Somebody has to write all 19 |
+
+The rules follow from the way the features are computed. Of the two million payments in the study, one broke a rule. If two changes contradict each other, the page says which ones, and offers to repair it.
+
+### No range stands beside the score
+
+The scorecard is the mean of eight versions, so each payment has eight scores. "48 to 63%" would look like the error of the score.
+
+| Option | For | Against |
+| --- | --- | --- |
+| The range of the eight | People know the form | In a trial it contained the score of the second model in 29 of 100 alerts. A reader would expect far more |
+| A vote: how many of the eight say the same level | Closed alerts tell how often such a vote was right | For a medium score it says nothing |
+
+The page shows the vote, together with the number of closed alerts that had the same one and how many of them were fraud. Other opinions on the page come with such a count as well.
+
+### Practice measures whether the page helps
+
+Three published tests found no better decisions with reasons beside a score ([the table](interpretation.md#what-is-known-about-explanations)). A page that looks helpful proves nothing.
+
+So the page Practice shows closed cases in three forms: the facts, the facts with the score, or both with the reasons. Each answer is stored with its form, its time and the truth. The price is patience. To see whether wrong decisions fall from 10% to 7% takes about 1,350 cases for each form.
+
+### Nobody switches on a rule from the page
+
+An analyst can design a rule and test it on all stored payments within a second. The obvious next button would send it to the stream.
+
+| Option | For | Against |
+| --- | --- | --- |
+| A rule works at once | no waiting | Of 40 rules that the search suggested, 3 were worth their additional reviews, 31 would have cost more than they saved, and 6 found nothing new |
+| A rule is a proposal | Somebody else reads it, and it becomes code with a test, like every other change | hours or days in place of a click |
+
+"Propose this rule" stores it with its test and its author, and the team sees it in a list.
+
 ## The streams
 
 ### The payments are a Delta table that DuckDB reads
 
 Delta Lake stores the scored payments as Parquet files, with a log that says which of them count. DuckDB queries these files. A database file of DuckDB could do both jobs, and it is faster: a sum over 1.39 million payments takes 1 ms from such a file and 10 ms from the Delta table.
 
-The choice depends on who uses the payments at the same time. `archive_scores` adds new ones every five seconds, and the other services read from containers of their own. For its database file, DuckDB describes two modes. In one, "one process can both read and write to the database". In the other, several processes can read and none can write [[28](#references)]. In a test with version 2.0.1, a second process could not even read while the first one had the file open for writing.
+The choice depends on who uses the payments at the same time. `archive_scores` adds new ones every five seconds, and the other services read from containers of their own. For its database file, DuckDB describes two modes. In one, "one process can both read and write to the database". In the other, several processes can read and none can write [[30](#references)]. In a test with version 2.0.1, a second process could not even read while the first one had the file open for writing.
 
 The same page names two ways around this, a server mode and the format DuckLake with its catalog in PostgreSQL. Both would work here. With a Delta table a reader only opens files, and the stream commits its position in Kafka together with them, so no payment is stored twice after a crash. Old days go by deleting their folder, and other tools can read the files as well.
 
@@ -355,4 +464,6 @@ These decisions of version 2.0 are explained in [Architecture](architecture.md).
 27. U. Hoffrage, S. Lindsey, R. Hertwig, G. Gigerenzer, ["Communicating Statistical Information"](https://doi.org/10.1126/science.290.5500.2261), Science 290, 2000.
 28. E. A. Akl and others, ["Using alternative statistical formats for presenting risks and risk reductions"](https://doi.org/10.1002/14651858.CD006776.pub2), Cochrane Database of Systematic Reviews, 2011.
 29. P. Massart, ["The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality"](https://doi.org/10.1214/aop/1176990746), The Annals of Probability 18(3), 1990.
-28. DuckDB, ["Concurrency"](https://duckdb.org/docs/2.0/connect/concurrency.html), documentation of version 2.0.
+30. DuckDB, ["Concurrency"](https://duckdb.org/docs/2.0/connect/concurrency.html), documentation of version 2.0.
+31. Z. Li, Y. Zhao, X. Hu, N. Botta, C. Ionescu, G. H. Chen, ["ECOD: Unsupervised Outlier Detection Using Empirical Cumulative Distribution Functions"](https://arxiv.org/abs/2201.00382), IEEE Transactions on Knowledge and Data Engineering 35(12), 2023.
+32. F. T. Liu, K. M. Ting, Z.-H. Zhou, ["Isolation-Based Anomaly Detection"](https://doi.org/10.1145/2133360.2133363), ACM Transactions on Knowledge Discovery from Data 6(1), 2012.
