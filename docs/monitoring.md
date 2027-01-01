@@ -118,7 +118,7 @@ A finding has a title, an explanation with its numbers, a piece of advice, and i
 
 ## From hour to hour
 
-The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[11](#references)], so the watch compares that. Then two methods share the work [[9](#references), [10](#references)]:
+The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[9](#references)], so the watch compares that. Then two methods share the work [[10](#references), [11](#references)]:
 
 1. ADWIN from the library River keeps a window of the latest hours. It drops the older part as soon as its mean differs from that of the newer part.
 2. ruptures looks back over the window and finds the hour at which the mean changed.
@@ -235,6 +235,6 @@ curl -X POST -H "Authorization: Bearer local-only" \
 6. S. Rabanser, S. Günnemann, Z. C. Lipton, ["Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift"](https://arxiv.org/abs/1810.11953), NeurIPS, 2019.
 7. J. Białek, J. Kivimäki, W. Kuberski, N. Perrakis, ["Estimating Model Performance Under Covariate Shift Without Labels"](https://arxiv.org/abs/2401.08348), 2024.
 8. NannyML, ["Estimation of Performance of the Monitored Model"](https://nannyml.readthedocs.io/en/stable/how_it_works/performance_estimation.html).
-9. A. Bifet, R. Gavaldà, ["Learning from Time-Changing Data with Adaptive Windowing"](https://doi.org/10.1137/1.9781611972771.42), SIAM International Conference on Data Mining, 2007. The implementation is from J. Montiel and others, ["River: machine learning for streaming data in Python"](https://arxiv.org/abs/2012.04740), 2020.
-10. C. Truong, L. Oudre, N. Vayatis, ["Selective review of offline change point detection methods"](https://arxiv.org/abs/1801.00718), Signal Processing 167, 2020.
-11. F. J. Anscombe, ["The Transformation of Poisson, Binomial and Negative-Binomial Data"](https://doi.org/10.1093/biomet/35.3-4.246), Biometrika 35, 1948.
+9. F. J. Anscombe, ["The Transformation of Poisson, Binomial and Negative-Binomial Data"](https://doi.org/10.1093/biomet/35.3-4.246), Biometrika 35, 1948.
+10. A. Bifet, R. Gavaldà, ["Learning from Time-Changing Data with Adaptive Windowing"](https://doi.org/10.1137/1.9781611972771.42), SIAM International Conference on Data Mining, 2007. The implementation is from J. Montiel and others, ["River: machine learning for streaming data in Python"](https://arxiv.org/abs/2012.04740), 2020.
+11. C. Truong, L. Oudre, N. Vayatis, ["Selective review of offline change point detection methods"](https://arxiv.org/abs/1801.00718), Signal Processing 167, 2020.

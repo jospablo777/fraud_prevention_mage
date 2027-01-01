@@ -103,7 +103,7 @@ NannyML's guide suggests: "We suggest Jensen-Shannon distance or Wasserstein dis
 - On 84 calm days of four banks no feature moved by more than 0.030. At full strength, each of the seven changes of purchases and messages moves at least one feature by 0.07 to 0.33. New kinds of fraud, a wave of fraud and trouble with the reports move none by more than 0.02.
 - A value of 0.12 has a meaning for people: at least 12% of the payments moved to other values.
 
-A feature counts as moved above the largest of three limits: NannyML's own, 0.04, and what chance does to a small bank (2 / √payments). Chance alone passes the last one on one day in 1,500 or fewer [[29](#references)].
+A feature counts as moved above the largest of three limits: NannyML's own, 0.04, and what chance does to a small bank (2 / √payments). Chance alone passes the last one on one day in 1,500 or fewer [[5](#references)].
 
 The statistic is blind in the tail. If the largest 1% of the amounts explode, it moves by 0.01. That is why another check counts the amounts above the 99.9% quantile.
 
@@ -131,7 +131,7 @@ A card counts once a day, however many payments a thief makes with it, because o
 
 A finding is an alarm if somebody has to act, and a watch if it only says what changed. Broken data, missing reports, missed fraud and twice as many alerts are alarms. A feature that moved is a watch.
 
-Google's book on site reliability gives the principle: "it's better to spend much more effort on catching symptoms than causes" [[5](#references)]. Shankar and others describe what happened at a company that alerted on the data: "this method produced too many false positive alerts, and ML engineers thus silenced them." [[6](#references)] The simulated bank shows the same. When all prices rise by 40%, several features move on the first day, and the scorecard finds as much fraud as before.
+Google's book on site reliability gives the principle: "it's better to spend much more effort on catching symptoms than causes" [[6](#references)]. Shankar and others describe what happened at a company that alerted on the data: "this method produced too many false positive alerts, and ML engineers thus silenced them." [[7](#references)] The simulated bank shows the same. When all prices rise by 40%, several features move on the first day, and the scorecard finds as much fraud as before.
 
 Whoever wants to hear about drift finds it on the page Inputs. The messages leave it out.
 
@@ -170,13 +170,13 @@ The dashboard runs on Streamlit. A page for the monitoring could have become ano
 
 | Option | For | Against |
 | --- | --- | --- |
-| Streamlit | is there already, pages in Python only | "when something on the screen needs to update, Streamlit reruns your Python script from top to bottom" [[7](#references)]. The lab has sliders that move a chart while you drag, and one selected day links all charts |
+| Streamlit | is there already, pages in Python only | "when something on the screen needs to update, Streamlit reruns your Python script from top to bottom" [[8](#references)]. The lab has sliders that move a chart while you drag, and one selected day links all charts |
 | Shiny for Python | updates only what depends on an input | Linked charts, a grid of days and a view of a card's month would need custom JavaScript all the same |
 | Grafana | dashboards and alerts for time series | It draws numbers over time. A verdict in words, evidence below it and a simulated bank to play with do not fit in its panels |
 | The pages of Evidently | come with the library | They show the reports of Evidently, and neither reports of fraud nor causes |
 | A web app with a small API | free layout, instant response, 85 kB of compressed scripts in total | The project has to write and test the pages itself |
 
-The server is a FastAPI program that reads tables. It needs no pandas and no library of the monitoring, and its image has 198 MB. The pages are JavaScript modules with [Preact](https://preactjs.com), which "fully supports building applications without" a build step [[8](#references)]. The browser loads the files as they are in the folder. Nobody needs Node.js to change them, and there is no bundle to keep in step with its source.
+The server is a FastAPI program that reads tables. It needs no pandas and no library of the monitoring, and its image has 198 MB. The pages are JavaScript modules with [Preact](https://preactjs.com), which "fully supports building applications without" a build step [[9](#references)]. The browser loads the files as they are in the folder. Nobody needs Node.js to change them, and there is no bundle to keep in step with its source.
 
 One app holds the monitor and the lab. Two would show the same timeline twice, and a lesson is about looking from one to the other. In the code they are apart: without the address of a simulator the pages of the lab do not exist.
 
@@ -198,25 +198,25 @@ The price is that a new kind of chart has to be written first.
 
 ### Gray means usual
 
-On most days nothing is wrong, and the page should look like it. Usual values are gray. Two colors mean "changed" and "needs attention". They appear with an icon and a word. The line of a measurement takes one of them only while its own value has changed or needs attention. Research for the displays of control rooms recommends the same: neutral backgrounds, and color for what is abnormal [[9](#references)].
+On most days nothing is wrong, and the page should look like it. Usual values are gray. Two colors mean "changed" and "needs attention". They appear with an icon and a word. The line of a measurement takes one of them only while its own value has changed or needs attention. Research for the displays of control rooms recommends the same: neutral backgrounds, and color for what is abnormal [[10](#references)].
 
-The order of a page follows Shneiderman's rule, "overview first, zoom and filter, then details on demand" [[10](#references)]: a sentence, four questions, a grid with all days, then the page of a question.
+The order of a page follows Shneiderman's rule, "overview first, zoom and filter, then details on demand" [[11](#references)]: a sentence, four questions, a grid with all days, then the page of a question.
 
 ### The address of a page holds its state
 
 Page, selected day and selected feature are part of the address. A link in a message or a chat opens exactly what its author saw, and the back button works.
 
-The pages ask for news every few seconds. The server answers with a hash of the content as `ETag`, and with an empty `304` if nothing changed [[11](#references)]. A connection that stays open (WebSocket or server-sent events) would save these requests and add a state that can break. All data of the monitor has 18 kB compressed.
+The pages ask for news every few seconds. The server answers with a hash of the content as `ETag`, and with an empty `304` if nothing changed [[12](#references)]. A connection that stays open (WebSocket or server-sent events) would save these requests and add a state that can break. All data of the monitor has 18 kB compressed.
 
 ### The monitor shows its own failures
 
 A monitor that has stopped looks like a healthy model. So the page asks the service for its last runs. A pipeline that failed, a service that does not answer and a verdict that is late get a notice above everything else.
 
-The addresses of the app are guarded as well, although it only listens on this computer. Another web site open in the same browser could send requests to it. The server refuses changes that come from another site, going by the header `Sec-Fetch-Site` [[12](#references)]. The report of Evidently is a large page of foreign scripts, so it runs in a sandbox without access to the app.
+The addresses of the app are guarded as well, although it only listens on this computer. Another web site open in the same browser could send requests to it. The server refuses changes that come from another site, going by the header `Sec-Fetch-Site` [[13](#references)]. The report of Evidently is a large page of foreign scripts, so it runs in a sandbox without access to the app.
 
 ### The tests open every page with real results
 
-The tests of Model watch use no invented numbers. They fill a PostgreSQL with results that the real pipelines computed on a bank whose fraudsters learn, start the real API of the simulator, and open each page in Chromium: light, dark and on a phone. [axe-core](https://github.com/dequelabs/axe-core) looks for breaches of WCAG 2.2 on each of them [[13](#references)]. Another test opens the table behind every chart.
+The tests of Model watch use no invented numbers. They fill a PostgreSQL with results that the real pipelines computed on a bank whose fraudsters learn, start the real API of the simulator, and open each page in Chromium: light, dark and on a phone. [axe-core](https://github.com/dequelabs/axe-core) looks for breaches of WCAG 2.2 on each of them [[14](#references)]. Another test opens the table behind every chart.
 
 They need a browser and a database. `make test-postgres` brings the second one.
 
@@ -234,7 +234,7 @@ Because a day can be computed alone, the lab shows what a change will do before 
 
 The user can describe the bank and its changes in a YAML file, or with the mouse. Both end in the same model, checked by the same code. The page can export its state as a file, so an exercise that somebody clicked together can go to a colleague or into Git.
 
-JSON would need no extra library. It has no comments and no long lines, and a teacher writes text. The [JSON Schema](../contracts/scenario.schema.json) comes from the code that reads the files. An editor with a YAML server uses it to complete names and mark errors, because the first line of each file names the schema [[14](#references)].
+JSON would need no extra library. It has no comments and no long lines, and a teacher writes text. The [JSON Schema](../contracts/scenario.schema.json) comes from the code that reads the files. An editor with a YAML server uses it to complete names and mark errors, because the first line of each file names the schema [[15](#references)].
 
 ### Sliders change a copy of today
 
@@ -260,12 +260,12 @@ A queue can hold hundreds of cases, and an analyst wants to see the likely theft
 | A color that changes with every percent | no edges | Nobody has a name for the color of 30% |
 | Three levels in green, amber and red | Everybody knows them from the street | 49% and 51% look further apart than 10% and 49% |
 
-Stripe shows its customers the same combination, a score and three levels of risk [[15](#references)]. The edges come from what a probability means here. From 50% on, fraud is more likely than not. Below 5% are 998 of 1,000 payments. On the test days 95% of the red payments were fraud, 22% of the amber ones and 1 in 3,155 of the green ones ([model card](model-card.md#by-level-of-risk)).
+Stripe shows its customers the same combination, a score and three levels of risk [[16](#references)]. The edges come from what a probability means here. From 50% on, fraud is more likely than not. Below 5% are 998 of 1,000 payments. On the test days 95% of the red payments were fraud, 22% of the amber ones and 1 in 3,155 of the green ones ([model card](model-card.md#by-level-of-risk)).
 
 Colors have two known weaknesses:
 
-- About one man in twelve has a color vision deficiency, and the most common type makes red and green hard to tell apart [[16](#references)]. So the green has some blue in it, and the red and the amber differ in lightness. In a simulation of such eyes [[17](#references)] the three colors stay at least 10.5 apart in the light theme and 8.7 in the dark one, as distances in the color space Oklab [[18](#references)] times 100. A pure green and the same red are 2.5 apart. The level is also a word, a lamp at its own height and a mark on a scale, because WCAG asks that color is "not used as the only visual means of conveying information" [[13](#references)].
-- People give too much weight to an edge between two colors. Two controlled studies on colored risk matrices found "preliminary evidence" for that, and the authors advise designers to consider matrices without color [[19](#references)]. So no level raises an alert. That depends on the expected loss: a payment of €2,000 gets one from a probability of 0.25%, which is green. Of all alerts 42% are green ones with a large amount. The level does sort the queue, where [red cases come first](#red-cases-come-first). That puts 51% before 49%, and the queue has other orders for whoever minds.
+- About one man in twelve has a color vision deficiency, and the most common type makes red and green hard to tell apart [[17](#references)]. So the green has some blue in it, and the red and the amber differ in lightness. In a simulation of such eyes [[18](#references)] the three colors stay at least 10.5 apart in the light theme and 8.7 in the dark one, as distances in the color space Oklab [[19](#references)] times 100. A pure green and the same red are 2.5 apart. The level is also a word, a lamp at its own height and a mark on a scale, because WCAG asks that color is "not used as the only visual means of conveying information" [[14](#references)].
+- People give too much weight to an edge between two colors. Two controlled studies on colored risk matrices found "preliminary evidence" for that, and the authors advise designers to consider matrices without color [[20](#references)]. So no level raises an alert. That depends on the expected loss: a payment of €2,000 gets one from a probability of 0.25%, which is green. Of all alerts 42% are green ones with a large amount. The level does sort the queue, where [red cases come first](#red-cases-come-first). That puts 51% before 49%, and the queue has other orders for whoever minds.
 
 ### A reason is worth percentage points
 
@@ -279,19 +279,19 @@ The scorecard adds points of log-odds, and one point multiplies the odds of frau
 | One feature after the other, each with its step in probability | The steps add up | Another order gives other steps |
 | Shapley values of the probability | They add up and need no order | Every set of features has to be computed |
 
-A Shapley value is the mean over all orders, "the average marginal contribution of a feature value across all possible coalitions" [[20](#references)]. Shapley defined it for games in 1952 [[21](#references)], and Lundberg and Lee brought it to models [[22](#references)]. Their library SHAP offers the same choice of unit: with `model_output="probability"` "the SHAP values now sum to the probability output of the model" [[23](#references)].
+A Shapley value is the mean over all orders, "the average marginal contribution of a feature value across all possible coalitions" [[21](#references)]. Shapley defined it for games in 1952 [[22](#references)], and Lundberg and Lee brought it to models [[23](#references)]. Their library SHAP offers the same choice of unit: with `model_output="probability"` "the SHAP values now sum to the probability output of the model" [[24](#references)].
 
 For most models the values are estimates. Here the probability of any set of features follows from the sum of their points, so [risk.py](../fraud_prevention_pipeline/risk.py) computes all 131,072 sets of 17 features in 3 ms.
 
-The price is that percentage points of two payments cannot be compared. At 99.9% ten strong reasons share 100 points, and each of them looks weaker than the only strong reason of a payment at 40%. The curves on the page How it decides keep the points of the scorecard, which mean the same for every payment. A percentage point also says what the model made of a value. It does not promise that the probability falls by as much with another value, although 91% of the people in an experiment read such bars that way [[26](#references)]. A line below the bars says so, and the page How it decides computes what another value would do.
+The price is that percentage points of two payments cannot be compared. At 99.9% ten strong reasons share 100 points, and each of them looks weaker than the only strong reason of a payment at 40%. The curves on the page How it decides keep the points of the scorecard, which mean the same for every payment. A percentage point also says what the model made of a value. It does not promise that the probability falls by as much with another value, although 91% of the people in an experiment read such bars that way [[25](#references)]. A line below the bars says so, and the page How it decides computes what another value would do.
 
 ### The reasons are bars from one line
 
 Version 2.0 drew a waterfall, in which each bar begins where the one before ends. Three sources speak about that choice:
 
-- A review of the research on charts explains that bars on a common axis can be compared by the position of their ends. With any other bar only the length is left, "a lower-precision channel" [[24](#references)].
-- A team at a bank in Singapore writes that waterfalls "slow down alert triage, particularly when analysts must process hundreds of alerts per day" [[25](#references)].
-- An experiment with 546 people found that "bar and waterfall plots perform equally well". Its authors tentatively suggest bars, because they are simpler [[26](#references)].
+- A review of the research on charts explains that bars on a common axis can be compared by the position of their ends. With any other bar only the length is left, "a lower-precision channel" [[26](#references)].
+- A team at a bank in Singapore writes that waterfalls "slow down alert triage, particularly when analysts must process hundreds of alerts per day" [[27](#references)].
+- An experiment with 546 people found that "bar and waterfall plots perform equally well". Its authors tentatively suggest bars, because they are simpler [[25](#references)].
 
 So the change costs no understanding, and it makes the lengths comparable. Red bars to the right raise the probability, and green bars to the left lower it. The sign of the number says the same.
 
@@ -301,7 +301,7 @@ In the dashboard ten features get a bar of their own, and in the Case desk seven
 
 "98.0%" is a claim of the model. Next to it the page counts what happened: "Of the 100 payments with the closest probability, 75 were reported as fraud".
 
-People understand counts better than probabilities. In a study about a cancer test, 1 of 24 physicians found the right answer when the facts came as probabilities, and 16 of 24 others when they came as counts [[27](#references)]. A Cochrane review of 35 studies is more careful: "Natural frequencies are probably better understood than probabilities" [[28](#references)].
+People understand counts better than probabilities. In a study about a cancer test, 1 of 24 physicians found the right answer when the facts came as probabilities, and 16 of 24 others when they came as counts [[28](#references)]. A Cochrane review of 35 studies is more careful: "Natural frequencies are probably better understood than probabilities" [[29](#references)].
 
 The count also tests the claim at every case. In one simulated bank, 10 of the 100 payments closest to 10% were reported as fraud, 31 at 30%, 57 at 50% and 75 at 98%. The last number stays below 98 because some victims never report a theft.
 
@@ -370,10 +370,10 @@ The scorecard knows the fraud of its training. Something new can only stand out 
 | Option | For | Against |
 | --- | --- | --- |
 | Add the rarity to the score | one number | The score would stop being a probability, and nine of ten rare payments are genuine |
-| A limit for each detail | easy to explain | It misses rare combinations. In a trial, 7% of the labels of such a method, ECOD [[31](#references)], were fraud, and 10% of those of the forest |
+| A limit for each detail | easy to explain | It misses rare combinations. In a trial, 7% of the labels of such a method, ECOD [[30](#references)], were fraud, and 10% of those of the forest |
 | An isolation forest and a label of its own | It sees combinations, and learns what two weeks had in common in 8 seconds | It depends on random numbers |
 
-Random numbers were the difficulty. With the 100 trees that the authors of the method use [[32](#references)], two forests share 60% of their labels. With 1,000 trees they share 88%, and the file still has only 0.7 MB. The forest learns again after each day, because habits change. A case keeps the first label that it got, so it does not change while somebody works on it.
+Random numbers were the difficulty. With the 100 trees that the authors of the method use [[31](#references)], two forests share 60% of their labels. With 1,000 trees they share 88%, and the file still has only 0.7 MB. The forest learns again after each day, because habits change. A case keeps the first label that it got, so it does not change while somebody works on it.
 
 The first label therefore has to be right, and a new system made that difficult. Its history of six weeks arrives within two minutes, and the first forest learns from the beginning of it, when every card is new. At six simulated banks a forest of the first two weeks gave the label to 7.7% of the payments six weeks later, and it found 42% of those that the newest forest labels. So a forest judges the payments of its own 14 days and of the two days after them. Alerts from later days wait for the next forest, which takes a minute or two.
 
@@ -423,7 +423,7 @@ An analyst can design a rule and test it on all stored payments within a second.
 
 Delta Lake stores the scored payments as Parquet files, with a log that says which of them count. DuckDB queries these files. A database file of DuckDB could do both jobs, and it is faster: a sum over 1.39 million payments takes 1 ms from such a file and 10 ms from the Delta table.
 
-The choice depends on who uses the payments at the same time. `archive_scores` adds new ones every five seconds, and the other services read from containers of their own. For its database file, DuckDB describes two modes. In one, "one process can both read and write to the database". In the other, several processes can read and none can write [[30](#references)]. In a test with version 2.0.1, a second process could not even read while the first one had the file open for writing.
+The choice depends on who uses the payments at the same time. `archive_scores` adds new ones every five seconds, and the other services read from containers of their own. For its database file, DuckDB describes two modes. In one, "one process can both read and write to the database". In the other, several processes can read and none can write [[32](#references)]. In a test with version 2.0.1, a second process could not even read while the first one had the file open for writing.
 
 The same page names two ways around this, a server mode and the format DuckLake with its catalog in PostgreSQL. Both would work here. With a Delta table a reader only opens files, and the stream commits its position in Kafka together with them, so no payment is stored twice after a crash. Old days go by deleting their folder, and other tools can read the files as well.
 
@@ -446,31 +446,31 @@ These decisions of version 2.0 are explained in [Architecture](architecture.md).
 2. R. Müller, M. Abdelaal, D. Stjelja, ["Open-Source Drift Detection Tools in Action: Insights from Two Use Cases"](https://arxiv.org/abs/2404.18673), 2024.
 3. Seldon Technologies, [license of Alibi Detect](https://github.com/SeldonIO/alibi-detect/blob/master/LICENSE), Business Source License 1.1.
 4. NannyML, ["Choosing Univariate Drift Detection Methods"](https://nannyml.readthedocs.io/en/stable/how_it_works/univariate_drift_comparison.html).
-5. R. Ewaschuk, ["Monitoring Distributed Systems"](https://sre.google/sre-book/monitoring-distributed-systems/), in *Site Reliability Engineering*, edited by B. Beyer, C. Jones, J. Petoff and N. R. Murphy, O'Reilly, 2016.
-6. S. Shankar, L. Fawaz, K. Gyllstrom, A. G. Parameswaran, ["Moving Fast With Broken Data"](https://arxiv.org/abs/2303.06094), 2023.
-7. Streamlit, ["Basic concepts"](https://docs.streamlit.io/get-started/fundamentals/main-concepts).
-8. Preact, ["No-Build Workflows"](https://preactjs.com/guide/v10/no-build-workflows/).
-9. P. Bullemer, D. V. Reising, J. Laberge, "Why Gray Backgrounds for DCS Operating Displays?", ASM Consortium.
-10. B. Shneiderman, "The Eyes Have It: A Task by Data Type Taxonomy for Information Visualizations", IEEE Symposium on Visual Languages, 1996.
-11. R. Fielding, M. Nottingham, J. Reschke, ["HTTP Semantics"](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match), RFC 9110, section 13.1.2, 2022.
-12. L. Weichselbaum, ["Protect your resources from web attacks with Fetch Metadata"](https://web.dev/articles/fetch-metadata), web.dev.
-13. W3C, ["Web Content Accessibility Guidelines (WCAG) 2.2"](https://www.w3.org/TR/WCAG22/), Recommendation of 12 December 2024.
-14. Red Hat, [YAML Language Server](https://github.com/redhat-developer/yaml-language-server).
-15. Stripe, ["Risk evaluation"](https://docs.stripe.com/radar/risk-evaluation), documentation of Radar.
-16. National Eye Institute, ["Color Blindness"](https://www.nei.nih.gov/learn-about-eye-health/eye-conditions-and-diseases/color-blindness), 2025.
-17. G. M. Machado, M. M. Oliveira, L. A. F. Fernandes, ["A Physiologically-based Model for Simulation of Color Vision Deficiency"](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html), IEEE Transactions on Visualization and Computer Graphics 15(6), 2009.
-18. B. Ottosson, ["A perceptual color space for image processing"](https://bottosson.github.io/posts/oklab/), 2020.
-19. R. Proto, G. Recchia, S. Dryhurst, A. L. J. Freeman, ["Do colored cells in risk matrices affect decision-making and risk perception? Insights from randomized controlled studies"](https://doi.org/10.1111/risa.14091), Risk Analysis 43(10), 2023.
-20. C. Molnar, ["Shapley Values"](https://christophm.github.io/interpretable-ml-book/shapley.html), in *Interpretable Machine Learning*.
-21. L. S. Shapley, ["A Value for N-Person Games"](https://doi.org/10.7249/P0295), RAND, 1952.
-22. S. M. Lundberg, S.-I. Lee, ["A Unified Approach to Interpreting Model Predictions"](https://arxiv.org/abs/1705.07874), 2017.
-23. SHAP, [`TreeExplainer`](https://shap.readthedocs.io/en/latest/generated/shap.TreeExplainer.html).
-24. S. L. Franconeri, L. M. Padilla, P. Shah, J. M. Zacks, J. Hullman, ["The Science of Visual Data Communication: What Works"](https://doi.org/10.1177/15291006211051956), Psychological Science in the Public Interest 22(3), 2021.
-25. Y. Zhang and others, ["Detection, Attribution, Narration: An End-to-End Pipeline for Explainable Money Mule Identification"](https://arxiv.org/abs/2607.17586), 2026, section 2.2.
-26. D. Collaris, Y. Liang, M. C. Willemsen, A. Chatzimparmpas, J. J. van Wijk, ["Evaluating the utility of feature importance visualizations in SHAP"](https://doi.org/10.1177/14738716261434842), Information Visualization, 2026.
-27. U. Hoffrage, S. Lindsey, R. Hertwig, G. Gigerenzer, ["Communicating Statistical Information"](https://doi.org/10.1126/science.290.5500.2261), Science 290, 2000.
-28. E. A. Akl and others, ["Using alternative statistical formats for presenting risks and risk reductions"](https://doi.org/10.1002/14651858.CD006776.pub2), Cochrane Database of Systematic Reviews, 2011.
-29. P. Massart, ["The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality"](https://doi.org/10.1214/aop/1176990746), The Annals of Probability 18(3), 1990.
-30. DuckDB, ["Concurrency"](https://duckdb.org/docs/2.0/connect/concurrency.html), documentation of version 2.0.
-31. Z. Li, Y. Zhao, X. Hu, N. Botta, C. Ionescu, G. H. Chen, ["ECOD: Unsupervised Outlier Detection Using Empirical Cumulative Distribution Functions"](https://arxiv.org/abs/2201.00382), IEEE Transactions on Knowledge and Data Engineering 35(12), 2023.
-32. F. T. Liu, K. M. Ting, Z.-H. Zhou, ["Isolation-Based Anomaly Detection"](https://doi.org/10.1145/2133360.2133363), ACM Transactions on Knowledge Discovery from Data 6(1), 2012.
+5. P. Massart, ["The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality"](https://doi.org/10.1214/aop/1176990746), The Annals of Probability 18(3), 1990.
+6. R. Ewaschuk, ["Monitoring Distributed Systems"](https://sre.google/sre-book/monitoring-distributed-systems/), in *Site Reliability Engineering*, edited by B. Beyer, C. Jones, J. Petoff and N. R. Murphy, O'Reilly, 2016.
+7. S. Shankar, L. Fawaz, K. Gyllstrom, A. G. Parameswaran, ["Moving Fast With Broken Data"](https://arxiv.org/abs/2303.06094), 2023.
+8. Streamlit, ["Basic concepts"](https://docs.streamlit.io/get-started/fundamentals/main-concepts).
+9. Preact, ["No-Build Workflows"](https://preactjs.com/guide/v10/no-build-workflows/).
+10. P. Bullemer, D. V. Reising, J. Laberge, "Why Gray Backgrounds for DCS Operating Displays?", ASM Consortium.
+11. B. Shneiderman, "The Eyes Have It: A Task by Data Type Taxonomy for Information Visualizations", IEEE Symposium on Visual Languages, 1996.
+12. R. Fielding, M. Nottingham, J. Reschke, ["HTTP Semantics"](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match), RFC 9110, section 13.1.2, 2022.
+13. L. Weichselbaum, ["Protect your resources from web attacks with Fetch Metadata"](https://web.dev/articles/fetch-metadata), web.dev.
+14. W3C, ["Web Content Accessibility Guidelines (WCAG) 2.2"](https://www.w3.org/TR/WCAG22/), Recommendation of 12 December 2024.
+15. Red Hat, [YAML Language Server](https://github.com/redhat-developer/yaml-language-server).
+16. Stripe, ["Risk evaluation"](https://docs.stripe.com/radar/risk-evaluation), documentation of Radar.
+17. National Eye Institute, ["Color Blindness"](https://www.nei.nih.gov/learn-about-eye-health/eye-conditions-and-diseases/color-blindness), 2025.
+18. G. M. Machado, M. M. Oliveira, L. A. F. Fernandes, ["A Physiologically-based Model for Simulation of Color Vision Deficiency"](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html), IEEE Transactions on Visualization and Computer Graphics 15(6), 2009.
+19. B. Ottosson, ["A perceptual color space for image processing"](https://bottosson.github.io/posts/oklab/), 2020.
+20. R. Proto, G. Recchia, S. Dryhurst, A. L. J. Freeman, ["Do colored cells in risk matrices affect decision-making and risk perception? Insights from randomized controlled studies"](https://doi.org/10.1111/risa.14091), Risk Analysis 43(10), 2023.
+21. C. Molnar, ["Shapley Values"](https://christophm.github.io/interpretable-ml-book/shapley.html), in *Interpretable Machine Learning*.
+22. L. S. Shapley, ["A Value for N-Person Games"](https://doi.org/10.7249/P0295), RAND, 1952.
+23. S. M. Lundberg, S.-I. Lee, ["A Unified Approach to Interpreting Model Predictions"](https://arxiv.org/abs/1705.07874), 2017.
+24. SHAP, [`TreeExplainer`](https://shap.readthedocs.io/en/latest/generated/shap.TreeExplainer.html).
+25. D. Collaris, Y. Liang, M. C. Willemsen, A. Chatzimparmpas, J. J. van Wijk, ["Evaluating the utility of feature importance visualizations in SHAP"](https://doi.org/10.1177/14738716261434842), Information Visualization, 2026.
+26. S. L. Franconeri, L. M. Padilla, P. Shah, J. M. Zacks, J. Hullman, ["The Science of Visual Data Communication: What Works"](https://doi.org/10.1177/15291006211051956), Psychological Science in the Public Interest 22(3), 2021.
+27. Y. Zhang and others, ["Detection, Attribution, Narration: An End-to-End Pipeline for Explainable Money Mule Identification"](https://arxiv.org/abs/2607.17586), 2026, section 2.2.
+28. U. Hoffrage, S. Lindsey, R. Hertwig, G. Gigerenzer, ["Communicating Statistical Information"](https://doi.org/10.1126/science.290.5500.2261), Science 290, 2000.
+29. E. A. Akl and others, ["Using alternative statistical formats for presenting risks and risk reductions"](https://doi.org/10.1002/14651858.CD006776.pub2), Cochrane Database of Systematic Reviews, 2011.
+30. Z. Li, Y. Zhao, X. Hu, N. Botta, C. Ionescu, G. H. Chen, ["ECOD: Unsupervised Outlier Detection Using Empirical Cumulative Distribution Functions"](https://arxiv.org/abs/2201.00382), IEEE Transactions on Knowledge and Data Engineering 35(12), 2023.
+31. F. T. Liu, K. M. Ting, Z.-H. Zhou, ["Isolation-Based Anomaly Detection"](https://doi.org/10.1145/2133360.2133363), ACM Transactions on Knowledge Discovery from Data 6(1), 2012.
+32. DuckDB, ["Concurrency"](https://duckdb.org/docs/2.0/connect/concurrency.html), documentation of version 2.0.
