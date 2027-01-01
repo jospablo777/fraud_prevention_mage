@@ -11,16 +11,17 @@ import { html, useLayoutEffect, useRef, useState } from "./dom.js";
 import { labels } from "./format.js";
 import { nearest, thinned } from "./scales.js";
 
-/** The width of an element, also after the window changed. */
+/** The width of an element, also after the window changed or another element took its place. */
 export function useWidth() {
-  const ref = useRef(null);
+  const [element, ref] = useState(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
+    if (!element) return undefined;
     const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    observer.observe(ref.current);
-    setWidth(Math.floor(ref.current.clientWidth));
+    observer.observe(element);
+    setWidth(Math.floor(element.clientWidth));
     return () => observer.disconnect();
-  }, []);
+  }, [element]);
   return [ref, width];
 }
 
@@ -143,7 +144,7 @@ export function Limit({ y, width, name, below = false, end = "right" }) {
 }
 
 /** A vertical line with a small label at its top, for something that happened. */
-export const Event = ({ x, height, tone = "alarm", name, anchor = "start" }) => html`
+export const Moment = ({ x, height, tone = "alarm", name, anchor = "start" }) => html`
   <g class=${`event ${tone}`} transform=${`translate(${x} 0)`}>
     <line y2=${height} />
     ${name && html`<text x=${anchor === "start" ? 5 : -5} y="9" text-anchor=${anchor}>${name}</text>`}

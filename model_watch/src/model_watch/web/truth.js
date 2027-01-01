@@ -2,7 +2,7 @@
 import { html } from "./kit/dom.js";
 import { capital, count, dayLong, dayShort, euros, listed, many, share } from "./kit/format.js";
 import { useData } from "./kit/live.js";
-import { Bar, Cursor, Event, Line, Plot, Tip, withTip } from "./kit/plot.js";
+import { Bar, Cursor, Line, Moment, Plot, Tip, withTip } from "./kit/plot.js";
 import { band, linear } from "./kit/scales.js";
 import { Card, Figure, Waiting } from "./kit/ui.js";
 import { bankDay, kindOf, LAB } from "./lab.js";
@@ -59,7 +59,7 @@ function OverTime({ truth, monitor, status, kinds }) {
         x=${(range) => band(days, range, 3)} y=${(range) => linear([0, 1], range)}
         yTicks=${{ format: (value) => share(value, 0) }} xTicks=${{ format: dayShort, space: 58 }}>
         ${(x, y, width, height) => html`
-          ${days.map((day, one) => starts[one].length > 0 && html`<${Event} key=${day} tone="ink" x=${x.middle(day) - x.step / 2} height=${height} />`)}
+          ${days.map((day, one) => starts[one].length > 0 && html`<${Moment} key=${day} tone="ink" x=${x.middle(day) - x.step / 2} height=${height} />`)}
           ${lines.toReversed().map(({ tone, values }) => html`
             <${Line} key=${tone} tone=${tone} points=${values.map((value, one) => (Number.isFinite(value) ? [x.middle(days[one]), y(value)] : null))} />`)}
           <${Cursor} at=${days.map(x.middle)} width=${width} height=${height} column=${x.step} label="Thefts with an alert by day"

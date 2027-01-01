@@ -4,83 +4,44 @@
 cardholders on 2 March 2026: 14 days of the test and 20 days after them.
 """
 
-import ast
 import gzip
 import json
-import os
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
 
 import httpx2
-import psycopg
 import pytest
-import uvicorn
 from fastapi.testclient import TestClient
-from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from data_synthesizer.api import create_app as create_simulator
 from data_synthesizer.settings import Settings as SimulatorSettings
 from model_watch.app import create_app
 from model_watch.settings import Settings
+from web_kit.testing import REPOSITORY, SERVER, Server, connect, definitions, fill, new_database
 
-REPOSITORY = Path(__file__).resolve().parents[2]
 DAYS = range(42, 76)  # of the simulation, from 16 February to 21 March 2026
 FOUND_BY = {"stolen_number": "model", "card_testing": "card_testing"}
-SERVER = {
-    "host": "127.0.0.1",
-    "port": int(os.environ.get("TEST_POSTGRES_PORT", 0)),
-    "user": "fraud",
-    "password": "local-only",
-}
-
-
-def tables() -> str:
-    """The definitions of the tables. The pipelines own them, and import more than a test needs."""
-    module = ast.parse((REPOSITORY / "fraud_prevention_pipeline" / "monitoring.py").read_text())
-    [found] = [
-        node.value
-        for node in module.body
-        if isinstance(node, ast.Assign) and node.targets[0].id == "TABLES"
-    ]
-    return ast.literal_eval(found)
-
-
-@contextmanager
-def new_database(purpose: str) -> Iterator[str]:
-    """Named after the process, so that two runs do not meet."""
-    if not SERVER["port"]:
-        pytest.skip("TEST_POSTGRES_PORT names no server")
-    name = f"model_watch_{purpose}_{os.getpid()}"
-    with psycopg.connect(dbname="postgres", autocommit=True, **SERVER) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-        yield name
-        admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 @pytest.fixture(scope="session")
 def example() -> Iterator[str]:
     """The name of a database with the example."""
     content = json.loads(gzip.decompress(Path(__file__).with_name("example.json.gz").read_bytes()))
-    with new_database("example") as name:
-        with psycopg.connect(dbname=name, **SERVER) as connection:
-            connection.execute((REPOSITORY / "infra" / "postgres" / "schema.sql").read_text())
-            connection.execute(tables())
-            for table, rows in content.items():
-                place = sql.Identifier("monitoring", table)
-                insert = "INSERT INTO {} SELECT * FROM jsonb_populate_recordset(NULL::{}, %s)"
-                connection.execute(sql.SQL(insert).format(place, place), [Jsonb(rows)])
+    with new_database("watch_example") as name:
+        with connect(name) as connection:
+            connection.execute(definitions("monitoring"))
+            fill(connection, {f"monitoring.{table}": rows for table, rows in content.items()})
         yield name
 
 
 @pytest.fixture
 def empty() -> Iterator[str]:
     """The name of a database in which the monitoring never ran."""
-    with new_database("empty") as name:
+    with new_database("watch_empty") as name:
         yield name
 
 
@@ -117,24 +78,6 @@ def service() -> Iterator[type[Service]]:
     server.shutdown()
 
 
-class Server(uvicorn.Server):
-    """A web server in a thread, on a free port."""
-
-    def __init__(self, app) -> None:
-        super().__init__(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
-        self.thread = threading.Thread(target=self.run, daemon=True)
-
-    def __enter__(self) -> str:
-        self.thread.start()
-        while not self.started:
-            assert self.thread.is_alive(), "The server did not start"
-        return f"http://127.0.0.1:{self.servers[0].sockets[0].getsockname()[1]}"
-
-    def __exit__(self, *_) -> None:
-        self.should_exit = True
-        self.thread.join()
-
-
 @pytest.fixture(scope="session")
 def bank() -> Iterator[str]:
     """The address of a simulated bank whose time stands still. It needs no Kafka for that."""
@@ -169,7 +112,7 @@ def watched(example: str, thefts: list[dict[str, object]]) -> str:
         for payment in thefts
         if payment["scheme"] in FOUND_BY
     ]
-    with psycopg.connect(dbname=example, **SERVER) as connection:
+    with connect(example) as connection:
         connection.execute(
             "INSERT INTO alerts SELECT * FROM jsonb_populate_recordset(NULL::alerts, %s)",
             [Jsonb(alerts)],

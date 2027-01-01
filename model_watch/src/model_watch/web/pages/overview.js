@@ -4,7 +4,7 @@
 import { html } from "../kit/dom.js";
 import { ago, count, day as dayName, dayShort, decimal, euros, many, moment, share, short } from "../kit/format.js";
 import { address, useData } from "../kit/live.js";
-import { Area, Cursor, Event, Line, Plot, Spark, Tip } from "../kit/plot.js";
+import { Area, Cursor, Line, Moment, Plot, Spark, Tip } from "../kit/plot.js";
 import { around, linear } from "../kit/scales.js";
 import { Card, Fact, Figure, Icon, Legend, Note, Prose, State, To } from "../kit/ui.js";
 import {
@@ -162,7 +162,7 @@ function HourChart({ name, title, write, tick = write, floor, tone = "blue", dat
         ${(x, y, width, height) => html`
           <${Area} kind="usual" points=${times.map((time, place) => [x(time), y(Math.max(domain[0], signal.low[place])), y(signal.high[place])])} />
           <${Line} tone=${tone} kind="thin" points=${times.map((time, place) => (signal.value[place] === null ? null : [x(time), y(signal.value[place])]))} />
-          ${events.filter((one) => Date.parse(one.started_at) >= times[0]).map((one) => html`<${Event} key=${one.found_at} tone=${one.is_back ? "gray" : "alarm"} x=${x(Date.parse(one.started_at))} height=${height} />`)}
+          ${events.filter((one) => Date.parse(one.started_at) >= times[0]).map((one) => html`<${Moment} key=${one.found_at} tone=${one.is_back ? "gray" : "alarm"} x=${x(Date.parse(one.started_at))} height=${height} />`)}
           <${Cursor} at=${times.map(x)} width=${width} height=${height} label=${title}
             tip=${(place) => html`<${Tip} title=${moment(hours[place])} rows=${[{ tone, value: write(signal.value[place]), name: "now" }, { tone: "gray", value: write(signal.usual[place]), name: "usual at this hour" }]} />`} />`}
       <//>

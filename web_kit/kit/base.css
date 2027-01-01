@@ -123,6 +123,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* --- The frame --- */
 
 .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+/* For screen readers only. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .jump { position: absolute; left: -999px; }
 .jump:focus { left: 8px; top: 8px; z-index: 9; background: var(--surface); padding: 8px 12px; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); }

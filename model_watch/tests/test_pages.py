@@ -1,82 +1,33 @@
-"""Every page in a browser: without an error, on all screens, in both sets of colors.
+"""Every page in a browser: without an error, on all screens, in both sets of colors."""
 
-The browser is Chromium. `uv run playwright install --only-shell chromium` fetches one, and
-TEST_BROWSER can name another.
-"""
-
-import os
 import re
 
 import httpx2
 import pytest
-from axe_playwright_python.sync_playwright import Axe
-from playwright.sync_api import Browser, Error, Page, expect, sync_playwright
+from playwright.sync_api import Browser, expect
 
 from model_watch.app import PAGES
+from web_kit.testing import SCREENS, charts_without_numbers, chromium, problems, visitor
 
 pytestmark = pytest.mark.postgres
-
-SCREENS = {
-    "light": {"viewport": {"width": 1440, "height": 900}, "color_scheme": "light"},
-    "dark": {"viewport": {"width": 1440, "height": 900}, "color_scheme": "dark"},
-    "phone": {"viewport": {"width": 390, "height": 844}, "color_scheme": "light"},
-}
 
 
 @pytest.fixture(scope="module")
 def browser():
-    with sync_playwright() as playwright:
-        try:
-            opened = playwright.chromium.launch(executable_path=os.environ.get("TEST_BROWSER"))
-        except Error:
-            if "CI" in os.environ:
-                raise
-            pytest.skip("There is no browser: uv run playwright install --only-shell chromium")
+    with chromium() as opened:
         yield opened
-        opened.close()
 
 
 @pytest.fixture
 def open_page(browser: Browser, site: str):
-    """Opens a page. At the end of the test it must have reported no error."""
-    contexts, errors = [], []
-
-    def go(path: str, screen: str = "light") -> Page:
-        context = browser.new_context(**SCREENS[screen], base_url=site)
-        contexts.append(context)
-        page = context.new_page()
-        page.on("pageerror", lambda error: errors.append(f"{path}: {error}"))
-        page.on(
-            "console",
-            lambda message: message.type == "error" and errors.append(f"{path}: {message.text}"),
-        )
-        page.goto(path)
-        expect(page.locator("h1")).to_be_visible()
-        expect(page.locator(".waiting")).to_have_count(0)
-        return page
-
-    yield go
-    for context in contexts:
-        context.close()
-    # The tests run without a monitoring service, and one of them loads a wrong file.
-    assert [one for one in errors if "status of 422" not in one] == []
+    with visitor(browser, site, refused=[422]) as go:  # one test loads a wrong file
+        yield go
 
 
 @pytest.mark.parametrize("screen", SCREENS)
 @pytest.mark.parametrize("path", PAGES)
 def test_a_page_fits_and_can_be_read(open_page, path: str, screen: str) -> None:
-    page = open_page(f"/{path}", screen)
-    page.wait_for_load_state("networkidle")
-    wider = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
-    assert page.evaluate(wider) <= 0, "The page is wider than the screen"
-    # WCAG 2.2 AA: names for all controls, contrast of all texts, a sound structure.
-    found = Axe().run(page, options={"runOnly": ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]})
-    problems = [
-        f"{one['id']}: {node['target']} {node['failureSummary']}"
-        for one in found.response["violations"]
-        for node in one["nodes"][:3]
-    ]
-    assert not problems, "\n".join(problems)
+    assert problems(open_page(f"/{path}", screen)) == []
 
 
 def test_a_finding_leads_to_its_evidence(open_page) -> None:
@@ -120,17 +71,7 @@ STEPS = ("cardholders", "purchases", "attacks", "messages", "reports")
 
 @pytest.mark.parametrize("path", [*PAGES, *(f"bank?step={step}" for step in STEPS)])
 def test_every_chart_has_its_numbers(open_page, path: str) -> None:
-    page = open_page(f"/{path}")
-    page.wait_for_load_state("networkidle")
-    figures = page.locator(".figure")
-    for place in range(figures.count()):
-        figure = figures.nth(place)
-        if not figure.locator(".plot, .map, .pairs").count():
-            continue
-        figure.get_by_role("button", name="Show the numbers").click()
-        rows = figure.locator("tbody tr")
-        assert rows.count() > 1, figure.locator("h3").inner_text()
-        assert not re.search("NaN|undefined|null", figure.inner_text())
+    assert charts_without_numbers(open_page(f"/{path}")) == []
 
 
 def test_a_slider_changes_the_copy_and_a_button_the_bank(open_page, bank: str) -> None:

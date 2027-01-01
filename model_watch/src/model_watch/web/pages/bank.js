@@ -175,7 +175,7 @@ const PICTURES = {
   cardholders: ({ now, then, world, names }) => html`
     <${Figure} title="Where they pay" sub=${then ? "Payments by city. A ring shows a calm day." : "Payments of today by city"} legend=${then && [{ tone: "blue", name: names.now, shape: "dot" }, { tone: "gray", name: names.then, shape: "ring" }]}
       table=${numbers("City", names, then, world.cities.map((city, place) => [city.name, now.cities[place], then?.cities[place]]).toSorted((a, b) => b[1] - a[1]))}>
-      <${Map} world=${world} now=${now.cities} then=${then?.cities} names=${names} />
+      <${WorldMap} world=${world} now=${now.cities} then=${then?.cities} names=${names} />
     <//>
     <${Compared} title="Who they are" what="Cards" then=${then} names=${names} width=${190} rows=${compare(now, then, [
       ["Cards in use", (day) => day.cards],
@@ -217,7 +217,7 @@ const PICTURES = {
 const EUROPE = { west: -12, east: 32, south: 34, north: 58 };
 
 /** The cities of Europe on a map. The coasts are Natural Earth's. */
-function Map({ world, now, then, names }) {
+function WorldMap({ world, now, then, names }) {
   const { data: land } = useData("/europe.json");
   const [width, height] = [640, 470];
   const x = linear([EUROPE.west, EUROPE.east], [0, width]);
