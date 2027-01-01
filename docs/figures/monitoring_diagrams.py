@@ -299,4 +299,89 @@ def lab(theme: Theme) -> Drawing:
     return d
 
 
-DIAGRAMS = (monitoring, clocks, lab)
+def causes(theme: Theme) -> Drawing:
+    """The order is that of `diagnose.py`."""
+    d = Drawing(1240, 744, theme, "Six questions that lead from a symptom to its cause")
+    act, watch, calm = theme.orange, theme.amber, theme.gray
+    rows = (
+        (
+            ("tray", "Did a check of the data fail?", "page Data"),
+            ("link-break", act, "Broken data", "Repair the source first, whatever else moved"),
+            "broken data",
+        ),
+        (
+            (
+                "phone-call",
+                "Fewer reports, and as many alerts as before?",
+                "pages Fraud found, Score",
+            ),
+            (
+                "hourglass",
+                act,
+                "The reports are late or lost",
+                "Repair their way, and train on none of these days",
+            ),
+            "trouble with labels",
+        ),
+        (
+            ("detective", "Did fewer of the reported cards have an alert?", "page Fraud found"),
+            ("mask-happy", act, "The fraud has changed", "A rule today, a new training soon"),
+            "concept drift",
+        ),
+        (
+            ("chart-bar", "More reports, with the usual share of alerts?", "page Fraud found"),
+            ("waves", act, "A wave of fraud", "More analysts. The scorecard is as good as before"),
+            "label shift",
+        ),
+        (
+            ("bell-ringing", "Many more alerts, and no more fraud?", "page Score"),
+            (
+                "game-controller",
+                act,
+                "Honest people do something new",
+                "A higher cost of a review until the next training",
+            ),
+            "concept drift",
+        ),
+        (
+            ("sliders-horizontal", "Did only the inputs move?", "page Inputs"),
+            (
+                "shopping-cart-simple",
+                watch,
+                "Payments look different",
+                "Nothing to do, as long as the scorecard finds its share",
+            ),
+            "data drift",
+        ),
+    )
+    for number, (question, answer, family) in enumerate(rows):
+        y = 20 + number * 104
+        symbol, asked, place = question
+        d.card(20, y, 500, 78)
+        d.symbol(symbol, 34, y + 15, 48, theme.blue)
+        d.text(96, y + 34, asked, size=17, bold=True)
+        d.text(96, y + 59, place, size=16, soft=True)
+        d.arrow((520, y + 39), (600, y + 39), color=calm, flow=False)
+        d.text(560, y + 28, "yes", size=16, soft=True, anchor="middle")
+        d.arrow((58, y + 78), (58, y + 98), color=calm, flow=False)
+        d.text(78, y + 97, "no", size=16, soft=True)
+        symbol, color, cause, advice = answer
+        d.card(612, y, 608, 78)
+        d.bar(612, y + 12, 5, 54, color)
+        d.symbol(symbol, 630, y + 15, 48, color)
+        d.text(692, y + 34, cause, size=17, bold=True)
+        d.text(1202, y + 34, family, size=16, soft=True, anchor="end")
+        d.text(692, y + 59, advice, size=16, soft=True)
+    d.card(20, 644, 500, 78, dashed=True)
+    d.symbol("heartbeat", 34, 659, 48, calm)
+    d.text(96, 689, "Everything is as usual", size=17, bold=True)
+    for y, color, text in (
+        (672, act, "somebody has to act"),
+        (702, watch, "something changed, without harm so far"),
+    ):
+        d.bar(612, y - 14, 5, 20, color)
+        d.text(630, y + 2, text, size=16, soft=True)
+    return d
+
+
+DIAGRAMS = (monitoring, clocks, lab, causes)

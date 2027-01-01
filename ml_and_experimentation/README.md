@@ -2,6 +2,11 @@
 
 This project measures the real payments for the simulator, trains the scorecard on simulated days, and tests how far the results carry. Its commands run through `make` in the root folder.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/diagrams/training-dark.svg">
+  <img alt="make train computes the features of 56 days, reviews the labels, trains three candidates, tests them on 14 days and exports a table of points. The scorecard goes to the stream, the two services, the web apps for analysts and the tests." src="../docs/images/diagrams/training-light.svg">
+</picture>
+
 | Command | What it does | Result |
 | --- | --- | --- |
 | `make calibrate` | downloads the [ULB data set](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud), measures it, and compares simulated payments with it | the simulator's `calibration.json`, three reports |

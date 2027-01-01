@@ -14,7 +14,12 @@ Each file describes what changes at the simulated bank, and on which day. Togeth
 | [08-silence.yaml](08-silence.yaml) | Silence | 10 |
 | [09-two-at-once.yaml](09-two-at-once.yaml) | Two at once | 14 |
 
-The files also contain the answers. To find the cause yourself, start a lesson on the page, or from here:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/charts/lessons-dark.svg">
+  <img alt="The nine lessons as rows over sixteen days, with the days on which each change acts and its strength. Eight of them change the bank from the third day on." src="../docs/images/charts/lessons-light.svg">
+</picture>
+
+Each bar shows when a change acts and how strong it is. The files also contain the answers. To find the cause yourself, start a lesson on the page, or from here:
 
 ```bash
 make scenario FILE=scenarios/02-prices-rise.yaml

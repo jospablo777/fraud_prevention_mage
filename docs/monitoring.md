@@ -114,7 +114,7 @@ The first one treats thefts as rare independent events, whose number varies by i
 
 ### One sentence
 
-[diagnose.py](../fraud_prevention_pipeline/transformers/diagnose.py) turns some 80 measurements into findings. It asks for broken data first, then for missing reports, then for missed or additional fraud, then for alerts, and last for inputs. Broken data ends the search, because everything after it follows from it.
+[diagnose.py](../fraud_prevention_pipeline/transformers/diagnose.py) turns some 80 measurements into findings. It asks for broken data first, then for missing reports, then for missed or additional fraud, then for alerts, and last for inputs. Broken data ends the search, because everything after it follows from it. [The lab](monitoring-lab.md#tell-the-causes-apart) has this order as a picture.
 
 A finding has a title, an explanation with its numbers, a piece of advice, and its first day. `tell_people` writes one notice for each new alarm. With `ALERT_WEBHOOK_URL` in `.env` it also goes to a chat, as `{"text": "..."}`. A problem that lasts for weeks is told once.
 
@@ -127,6 +127,15 @@ The verdict on a day comes too late for a field that broke at noon. `watch_hours
 3. Page's test finds the end of the change. It adds up, hour by hour, how much better the usual level explains the signal than the changed one.
 
 A message follows if the change is large enough to matter to a person, such as 3 more payments in 100 without a device. It says what changed and since when. A second one tells that the signal is back at its usual level, as a rule three hours after the end.
+
+In this example from the study, 40% of the payments stay away for a day:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/charts/hourly-watch-dark.svg">
+  <img alt="Payments per hour over three days, in blue, on the usual number for each hour, in gray. From Monday 10:00 to Tuesday 10:00 they are 40% below it. The first message comes at 14:00, the second one at 13:00 on the next day. A second chart shows the evidence for the usual level: zero during the fault, then 21, 31 and 57 in the three hours after it, where 25 is enough." src="images/charts/hourly-watch-light.svg">
+</picture>
+
+At night the payments fall every day, and the gray line falls with them, so a night raises no message. The evidence for the usual level adds up as soon as the payments are back. It is enough in the second hour, and the message waits for a third one.
 
 Each run counts the payments in every hour of the Delta table, and measures an hour again if it has more of them than before. After a pause some payments reach the table later than others. They were 18 hours apart in a test with a pause of 30 days, and an hour with half of its payments looks like a change. A message goes out only when a second run has found the same change with the same numbers.
 

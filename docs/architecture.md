@@ -94,6 +94,11 @@ MageML does this with one line per source, `delivery: exactly_once`. The simulat
 
 `store_alerts` and `store_reports` move their position after PostgreSQL has the rows. A crash in between sends the rows again, and the table skips a key that it already has. While PostgreSQL is away, both streams try again until it answers.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/commits-dark.svg">
+  <img alt="A transaction of score_payments holds scores, alerts, refusals, new profiles and the position. After a crash before the commit, batch 2 is read again. After a crash behind it, the stream goes on with batch 3. If store_alerts ends after its rows and before its position, the batch comes again and the table skips each known key. Each row is there once in all three cases." src="images/diagrams/commits-light.svg">
+</picture>
+
 `make check` tests the promise from end to end. The payments depend on a seed, so the tool computes them again, runs the blocks without Kafka, and compares each row in the lake and in PostgreSQL with what must be there.
 
 ## Memory of the past
@@ -152,7 +157,7 @@ An error in the code of a block takes the same way. The service then starts agai
 | Volume of `monitoring` | 20,000 payments of the test days, the usual values of each shop and of the reports, fitted monitors | `set_reference` | monitoring | until the next scorecard |
 | Volume of `analysis` | the history of its runs | the engine | the engine | two days |
 
-The Delta table is written in batches and read in large pieces: charts, distributions, the history of a card. PostgreSQL has few rows that change one at a time.
+The Delta table is written in batches and read in large pieces: charts, distributions, the history of a card. PostgreSQL has few rows that change one at a time. [Components](components.md#postgresql) has a picture of its tables.
 
 `archive_scores` commits every five seconds, which adds up to 17,000 small files a day. The pipeline `maintain_lake` runs every ten minutes. It drops the days beyond the retention, merges the files of each day into one and deletes the old ones after an hour. The log of the table grows as well. Delta keeps its entries for 30 days, and each checkpoint names all deleted files, which would add 20 GB a month here. The same pipeline deletes the entries that no reader needs any more, in the order that the protocol of Delta describes.
 

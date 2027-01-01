@@ -16,6 +16,11 @@ You need Docker with 4 GB of memory and Compose 2.17 or newer. `make` is a conve
 
 The first start publishes six weeks of payments at once, so that the stream knows its cards. That takes about 90 seconds on a laptop with six processors for Docker. The monitoring then learns what is usual and judges the first two weeks, which it finishes four to five minutes after the start. The case analysis begins with the open alerts and has its answers about all others at about the same time. A simulated day passes in 24 minutes.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/first-start-dark.svg">
+  <img alt="The first seven minutes. For a minute and a half the simulated bank sends six weeks at once and the scoring gives two million scores. Both are live after that. The monitoring learns what is usual and judges two weeks, and the case analysis takes first the open alerts and then all others. They finish after four to five minutes." src="images/diagrams/first-start-light.svg">
+</picture>
+
 All containers together used 3.2 GB of memory at most, measured with 4 GB for Docker during a first start, with every page of the apps opened, and during a skip of two weeks. `make check` takes another 0.5 GB.
 
 ## Settings

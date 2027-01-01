@@ -197,6 +197,11 @@ One Python process runs all pipelines, and MageML replaces it after 60 blocks. W
 
 One database with four schemas. [schema.sql](../infra/postgres/schema.sql) creates `public` with the volume. The monitoring, the case analysis and the Case desk each create their own schema when they first need it, so an existing installation gets them without a migration.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/tables-dark.svg">
+  <img alt="The tables by schema. The key payment_id joins alerts, fraud_reports and reviews in public, cases in analysis, steps and practice in desk, and the payments in the Delta table. The view review_queue reads the three tables of public. The key model_version joins reference, days, measures, hours and shifts in the schema monitoring. Forests, facts, rules, notices and reports stand alone." src="images/diagrams/tables-light.svg">
+</picture>
+
 | Table | Written by | Read by |
 | --- | --- | --- |
 | `alerts` | `store_alerts` | Case desk, dashboard, case analysis, lab |

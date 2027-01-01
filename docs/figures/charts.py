@@ -1,12 +1,12 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["matplotlib>=3.11", "numpy>=2.4"]
+# dependencies = ["matplotlib>=3.11", "numpy>=2.4", "pyyaml>=6.0.3"]
 # ///
 """Draws the charts of the documentation from the reports: `uv run docs/figures/charts.py`.
 
 `fraud-ml` writes the reports to `ml_and_experimentation/reports` and the scorecard to the
-MageML project, and `benchmarks/run.py` writes its results. Names of charts as arguments draw
-only those.
+MageML project, and the scripts in `benchmarks` write their results. Names of charts as arguments
+draw only those.
 """
 
 from __future__ import annotations
@@ -15,11 +15,13 @@ import json
 import logging
 import sys
 from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import matplotlib as mpl
 import numpy as np
+import yaml
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.patches import PathPatch
@@ -664,6 +666,179 @@ def estimate(theme: Theme) -> Figure:
         labelcolor=theme.ink,
     )
     figure.subplots_adjust(left=0.215)
+    return figure
+
+
+@chart
+def hourly_watch(theme: Theme) -> Figure:
+    """A day with fewer payments: what the hourly watch sees, and when it writes."""
+    fault = monitoring_study()["fault"]
+    first = datetime.fromisoformat(fault["first_hour"])
+
+    def place(time: str) -> float:
+        return (datetime.fromisoformat(time) - first) / timedelta(hours=1)
+
+    edges = np.arange(len(fault["payments"]) + 1)
+    figure, (top, bottom) = panels(2, 1, height=5.5, sharex=True, height_ratios=(2.3, 1))
+    figure.subplots_adjust(hspace=0.3)
+    begins, ends = place(fault["begins"]), place(fault["ends"])
+    for axes in (top, bottom):
+        axes.axvspan(begins, ends, color=theme.orange, alpha=0.1, lw=0)
+        axes.grid(visible=False, axis="x")
+    top.stairs(fault["usual"], edges, baseline=None, color=theme.gray, lw=5, alpha=0.4)
+    top.stairs(fault["payments"], edges, baseline=None, color=theme.blue, lw=THIN)
+    highest = 4200
+    top.set(title="Payments per hour", xlim=(0, edges[-1]), ylim=(0, highest))
+    top.yaxis.set_major_formatter(thousands)
+    top.set_yticks([0, 1000, 2000, 3000])
+    titles = {False: "fewer payments since", True: "back at the usual level since"}
+    for message in fault["messages"]:
+        since, after = place(message["since"]), place(message["after"])
+        color = theme.green if message["is_back"] else theme.orange
+        y = highest * 0.91
+        top.plot([since, after], [y, y], color=color, lw=THIN, solid_capstyle="butt")
+        for axes in (top, bottom):
+            axes.axvline(after, color=color, lw=1.4, ls=(0, (3, 3)))
+        top.plot(after, y, "o", ms=8, color=color, mec=theme.surface, mew=1.5)
+        note(theme, top, after + 0.9, y + 130, f"Message at {message['after'][11:16]}", ha="left")
+        text = f"{titles[message['is_back']]} {message['since'][11:16]}"
+        note(theme, top, after + 0.9, y - 190, text, ha="left", soft=False)
+    known = [(hour, sum_) for hour, sum_ in enumerate(fault["evidence"]) if sum_ is not None]
+    bottom.stairs(
+        [sum_ for _, sum_ in known],
+        [hour for hour, _ in known] + [known[-1][0] + 1],
+        fill=True,
+        color=theme.green,
+        alpha=0.55,
+        lw=0,
+    )
+    bottom.axhline(25, color=theme.ink, lw=1.2, ls=(0, (3, 3)))
+    note(theme, bottom, 0.5, 31.5, "enough from here on", ha="left")
+    text = "zero while the fault explains\neach hour better"
+    note(theme, bottom, begins + 4.9, 12, text, ha="left")
+    bottom.set(title="Evidence that the usual level is back", ylim=(0, 62), yticks=[0, 25, 50])
+    hours = [hour for hour in edges if (first + timedelta(hours=int(hour))).hour % 12 == 0]
+    times = [first + timedelta(hours=int(hour)) for hour in hours]
+    bottom.set_xticks(hours, [f"{time:%a} {time.hour}:00" for time in times])
+    entries = (("usual for the hour", theme.gray), ("this bank", theme.blue))
+    legend(theme, figure, (*entries, ("the fault", theme.orange)))
+    return figure
+
+
+@chart
+def one_point(theme: Theme) -> Figure:
+    """What one more point does to a low, a medium and a high probability."""
+    figure, axes = panels(1, 1, height=4.3, head=0.12)
+    low, high = -7.4, 5.4
+    points = np.linspace(low, high, 500)
+    levels = (
+        (0, 0.05, theme.green, "low risk, below 5%"),
+        (0.05, 0.5, theme.amber, "medium risk"),
+        (0.5, 1, theme.red, "high risk, from 50% on"),
+    )
+    for bottom, top, color, name in levels:
+        axes.axhspan(bottom, top, color=color, alpha=0.13, lw=0)
+        note(theme, axes, high - 0.15, (bottom + top) / 2, name, ha="right")
+    axes.plot(points, 1 / (1 + np.exp(-points)), color=theme.ink, lw=2.2)
+    for before in (0.01, 0.2, 0.5, 0.95):
+        x = np.log(before / (1 - before))
+        after = 1 / (1 + np.exp(-x - 1))
+        axes.plot([x, x + 1], [before, before], color=theme.gray, lw=THIN)
+        axes.plot([x + 1, x + 1], [before, after], color=theme.blue, lw=4, solid_capstyle="butt")
+        axes.plot(x, before, "o", ms=7, color=theme.ink, mec=theme.surface)
+        gain = 100 * (after - before)
+        text = f"+{gain:.1f}" if gain < 10 else f"+{gain:.0f}"
+        text, middle = f"{text} percentage points", (before + after) / 2
+        if before < 0.05:  # There is no room beside a step so close to the edge.
+            note(theme, axes, x + 0.5, 0.085, text, soft=False)
+        elif before < 0.9:
+            note(theme, axes, x + 1.1, middle, text, ha="left", soft=False)
+            note(theme, axes, x + 0.5, before - 0.035, "one point")
+        else:
+            note(theme, axes, x + 0.85, before - 0.045, text, soft=False)
+    ticks = range(-6, 5, 2)
+    axes.set(xlim=(low, high), ylim=(0, 1))
+    shares = [1 / (1 + np.exp(-tick)) for tick in ticks]
+    axes.set_xticks(
+        ticks,
+        [
+            (f"+{tick}" if tick > 0 else f"{tick}".replace("-", "\N{MINUS SIGN}"))
+            + (f"\n{share:.1%}" if share < 0.02 else f"\n{share:.0%}")
+            for tick, share in zip(ticks, shares, strict=True)
+        ],
+    )
+    axes.set_yticks([0, 0.05, 0.25, 0.5, 0.75, 1])
+    axes.yaxis.set_major_formatter(percent)
+    axes.grid(visible=False)
+    axes.set_xlabel("Sum of the points, and the probability that it stands for")
+    axes.set_ylabel("Probability of fraud")
+    figure.subplots_adjust(bottom=0.19)
+    return figure
+
+
+@chart
+def lessons(theme: Theme) -> Figure:
+    """What changes at the bank on each day of a lesson, from the files in `scenarios`."""
+    sys.path.insert(0, str(ROOT / "data_synthesizer/src"))
+    from data_synthesizer.changes import KINDS, Change
+
+    colors = {
+        "purchases": theme.blue,
+        "attacks": theme.orange,
+        "messages": theme.green,
+        "reports": theme.gray,
+    }
+    touched = {
+        "data drift": "purchases",
+        "concept drift": "attacks",
+        "label shift": "attacks",
+        "broken data": "messages",
+        "label trouble": "reports",
+    }
+    parts = {kind.name: touched[kind.family] for kind in KINDS} | {"game_credits": "purchases"}
+    names = {kind.name: kind.title for kind in KINDS}
+    files = [yaml.safe_load(one.read_text()) for one in sorted((ROOT / "scenarios").glob("*.yaml"))]
+    files = [one for one in files if one.get("skip_days")]
+    longest = max(one["skip_days"] for one in files)
+    figure, axes = panels(1, 1, height=5.3, head=0.45)
+    for row, lesson in enumerate(files):
+        base, tall = row + 0.36, 0.72
+        days = np.arange(1, lesson["skip_days"] + 1)
+        axes.plot([0.5, days[-1] + 0.5], [base, base], color=theme.axis, lw=1.4, zorder=3)
+        note(theme, axes, days[-1] + 0.68, row, f"{days[-1]} days", ha="left")
+        changes = lesson.get("changes", [])
+        for number, one in enumerate(changes):
+            change = Change(
+                one["kind"],
+                one.get("first_day", 1),
+                one.get("strength", 1.0),
+                one.get("shape", "sudden"),
+                one.get("days", 14),
+                one["last_day"] + 1 if "last_day" in one else None,
+            )
+            share = tall / len(changes)
+            foot = base - number * share
+            heights = [foot - share * change.level(int(day)) for day in days]
+            axes.stairs(
+                heights,
+                [*(days - 0.5), days[-1] + 0.5],
+                baseline=foot,
+                fill=True,
+                color=colors[parts[change.kind]],
+                alpha=0.5,
+                lw=0,
+            )
+            if len(changes) > 1:
+                text = names[change.kind]
+                note(theme, axes, days[-1] + 0.35, foot - share / 2, text, ha="right", soft=False)
+    axes.set(xlim=(0.5, longest + 1.8), ylim=(len(files) - 0.45, -0.55))
+    axes.set_yticks(range(len(files)), [one["title"] for one in files])
+    axes.tick_params(axis="y", labelcolor=theme.ink)
+    axes.set_xticks(range(1, longest + 1))
+    axes.set_xlabel("Day of the lesson")
+    axes.grid(visible=False, axis="y")
+    legend(theme, figure, [(f"changes the {name}", color) for name, color in colors.items()])
+    figure.subplots_adjust(left=0.2)
     return figure
 
 

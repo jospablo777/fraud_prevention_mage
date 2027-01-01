@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 504" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" role="img" aria-labelledby="title">
+<title id="title">The first seven minutes after `make up`, service by service</title>
+<style>
+.flow { stroke-dasharray: 2 10; }
+.moving { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow { animation: flow 0.8s linear infinite; }
+  .moving { display: inline; }
+  .still { display: none; }
+}
+@keyframes flow { to { stroke-dashoffset: -12; } }
+</style>
+<defs></defs>
+<path d="M318 20 L318 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="318" y="482" font-size="15" fill="#5f6670" text-anchor="middle">start</text>
+<path d="M444 20 L444 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="444" y="482" font-size="15" fill="#5f6670" text-anchor="middle">1 min</text>
+<path d="M570 20 L570 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="570" y="482" font-size="15" fill="#5f6670" text-anchor="middle">2 min</text>
+<path d="M696 20 L696 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="696" y="482" font-size="15" fill="#5f6670" text-anchor="middle">3 min</text>
+<path d="M822 20 L822 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="822" y="482" font-size="15" fill="#5f6670" text-anchor="middle">4 min</text>
+<path d="M948 20 L948 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="948" y="482" font-size="15" fill="#5f6670" text-anchor="middle">5 min</text>
+<path d="M1074 20 L1074 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="1074" y="482" font-size="15" fill="#5f6670" text-anchor="middle">6 min</text>
+<path d="M1200 20 L1200 456" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="1200" y="482" font-size="15" fill="#5f6670" text-anchor="end">7 min</text>
+<svg x="24" y="26" width="50" height="50" viewBox="0 0 256 256"><path d="M232,96H24L128,32Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M24,104H48v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16H208V104h24a8,8,0,0,0,4.19-14.81l-104-64a8,8,0,0,0-8.38,0l-104,64A8,8,0,0,0,24,104Zm40,0H96v64H64Zm80,0v64H112V104Zm48,64H160V104h32ZM128,41.39,203.74,88H52.26ZM248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208Z"/></svg>
+<text x="86" y="48" font-size="18" fill="#191919" text-anchor="start" font-weight="700">The simulated bank</text>
+<text x="86" y="71" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">simulator</text>
+<rect x="318" y="26" width="189" height="56" rx="0" fill="#ffffff"/>
+<rect x="318" y="26" width="189" height="56" fill="#257de0" fill-opacity="0.3"/><rect x="318" y="26" width="189" height="4" fill="#257de0"/>
+<text x="332" y="61" font-size="16" fill="#191919" text-anchor="start">six weeks at once</text>
+<rect x="507" y="26" width="693" height="56" rx="0" fill="#ffffff"/>
+<rect x="507" y="26" width="693" height="56" fill="#257de0" fill-opacity="0.1"/><rect x="507" y="26" width="693" height="4" fill="#257de0"/>
+<text x="521.0" y="61" font-size="16" fill="#5f6670" text-anchor="start">live: a day of the bank takes 24 minutes</text>
+<svg x="24" y="114" width="50" height="50" viewBox="0 0 256 256"><path d="M56,88l32,80c0,17.67-20,24-32,24s-32-6.33-32-24ZM200,56l-32,80c0,17.67,20,24,32,24s32-6.33,32-24Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M239.43,133l-32-80h0a8,8,0,0,0-9.16-4.84L136,62V40a8,8,0,0,0-16,0V65.58L54.26,80.19A8,8,0,0,0,48.57,85h0v.06L16.57,165a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32a7.92,7.92,0,0,0-.57-3L66.92,93.77,120,82V208H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16H136V78.42L187,67.1,160.57,133a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32A7.92,7.92,0,0,0,239.43,133ZM56,184c-7.53,0-22.76-3.61-23.93-14.64L56,109.54l23.93,59.82C78.76,180.39,63.53,184,56,184Zm144-32c-7.53,0-22.76-3.61-23.93-14.64L200,77.54l23.93,59.82C222.76,148.39,207.53,152,200,152Z"/></svg>
+<text x="86" y="136" font-size="18" fill="#191919" text-anchor="start" font-weight="700">The scores</text>
+<text x="86" y="159" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">scoring</text>
+<rect x="318" y="114" width="189" height="56" rx="0" fill="#ffffff"/>
+<rect x="318" y="114" width="189" height="56" fill="#257de0" fill-opacity="0.3"/><rect x="318" y="114" width="189" height="4" fill="#257de0"/>
+<text x="332" y="149" font-size="16" fill="#191919" text-anchor="start">two million scores</text>
+<rect x="507" y="114" width="693" height="56" rx="0" fill="#ffffff"/>
+<rect x="507" y="114" width="693" height="56" fill="#257de0" fill-opacity="0.1"/><rect x="507" y="114" width="693" height="4" fill="#257de0"/>
+<text x="521.0" y="149" font-size="16" fill="#5f6670" text-anchor="start">live: a score follows 44 ms after its payment</text>
+<svg x="24" y="202" width="50" height="50" viewBox="0 0 256 256"><path d="M232,102c0,66-104,122-104,122S24,168,24,102A54,54,0,0,1,78,48c22.59,0,41.94,12.31,50,32,8.06-19.69,27.41-32,50-32A54,54,0,0,1,232,102Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M72,144H32a8,8,0,0,1,0-16H67.72l13.62-20.44a8,8,0,0,1,13.32,0l25.34,38,9.34-14A8,8,0,0,1,136,128h24a8,8,0,0,1,0,16H140.28l-13.62,20.44a8,8,0,0,1-13.32,0L88,126.42l-9.34,14A8,8,0,0,1,72,144ZM178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,.75,0,1.5,0,2.25a8,8,0,1,0,16-.5c0-.58,0-1.17,0-1.75A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46c0,53.61-77.76,102.15-96,112.8-10.83-6.31-42.63-26-66.68-52.21a8,8,0,1,0-11.8,10.82c31.17,34,72.93,56.68,74.69,57.63a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40Z"/></svg>
+<text x="86" y="224" font-size="18" fill="#191919" text-anchor="start" font-weight="700">The monitoring</text>
+<text x="86" y="247" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">monitoring</text>
+<rect x="507" y="202" width="315" height="56" rx="0" fill="#ffffff"/>
+<rect x="507" y="202" width="315" height="56" fill="#257de0" fill-opacity="0.3"/><rect x="507" y="202" width="315" height="4" fill="#257de0"/>
+<text x="521.0" y="237" font-size="16" fill="#191919" text-anchor="start">learns what is usual, judges two weeks</text>
+<rect x="822" y="202" width="126" height="56" rx="0" fill="#ffffff"/>
+<rect x="822" y="202" width="126" height="56" fill="#257de0" fill-opacity="0.2"/><rect x="822" y="202" width="126" height="4" fill="#257de0"/>
+<text x="836" y="237" font-size="16" fill="#191919" text-anchor="start"></text>
+<rect x="948" y="202" width="252" height="56" rx="0" fill="#ffffff"/>
+<rect x="948" y="202" width="252" height="56" fill="#257de0" fill-opacity="0.1"/><rect x="948" y="202" width="252" height="4" fill="#257de0"/>
+<text x="962" y="237" font-size="16" fill="#5f6670" text-anchor="start">each hour and each day</text>
+<svg x="24" y="290" width="50" height="50" viewBox="0 0 256 256"><path d="M232,80v88.89a7.11,7.11,0,0,1-7.11,7.11H200V112a8,8,0,0,0-8-8H120L90.13,81.6a8,8,0,0,0-4.8-1.6H64V56a8,8,0,0,1,8-8h45.33a8,8,0,0,1,4.8,1.6L152,72h72A8,8,0,0,1,232,80Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M224,64H154.67L126.93,43.2a16.12,16.12,0,0,0-9.6-3.2H72A16,16,0,0,0,56,56V72H40A16,16,0,0,0,24,88V200a16,16,0,0,0,16,16H192.89A15.13,15.13,0,0,0,208,200.89V184h16.89A15.13,15.13,0,0,0,240,168.89V80A16,16,0,0,0,224,64ZM192,200H40V88H85.33l29.87,22.4A8,8,0,0,0,120,112h72Zm32-32H208V112a16,16,0,0,0-16-16H122.67L94.93,75.2a16.12,16.12,0,0,0-9.6-3.2H72V56h45.33L147.2,78.4A8,8,0,0,0,152,80h72Z"/></svg>
+<text x="86" y="312" font-size="18" fill="#191919" text-anchor="start" font-weight="700">The case analysis</text>
+<text x="86" y="335" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">analysis</text>
+<rect x="507" y="290" width="315" height="56" rx="0" fill="#ffffff"/>
+<rect x="507" y="290" width="315" height="56" fill="#f47230" fill-opacity="0.3"/><rect x="507" y="290" width="315" height="4" fill="#f47230"/>
+<text x="521.0" y="325" font-size="16" fill="#191919" text-anchor="start">first the open alerts, then all others</text>
+<rect x="822" y="290" width="126" height="56" rx="0" fill="#ffffff"/>
+<rect x="822" y="290" width="126" height="56" fill="#f47230" fill-opacity="0.2"/><rect x="822" y="290" width="126" height="4" fill="#f47230"/>
+<text x="836" y="325" font-size="16" fill="#191919" text-anchor="start"></text>
+<rect x="948" y="290" width="252" height="56" rx="0" fill="#ffffff"/>
+<rect x="948" y="290" width="252" height="56" fill="#f47230" fill-opacity="0.1"/><rect x="948" y="290" width="252" height="4" fill="#f47230"/>
+<text x="962" y="325" font-size="16" fill="#5f6670" text-anchor="start">each new alert</text>
+<svg x="24" y="378" width="50" height="50" viewBox="0 0 256 256"><path d="M224,56V96H32V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z" fill="#00a884" opacity="0.38"/><path fill="#191919" d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V88H40V56Zm0,144H40V104H216v96Z"/></svg>
+<text x="86" y="400" font-size="18" fill="#191919" text-anchor="start" font-weight="700">What you can look at</text>
+<text x="86" y="423" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">127.0.0.1</text>
+<rect x="318" y="378" width="504" height="56" rx="0" fill="#ffffff"/>
+<rect x="318" y="378" width="504" height="56" fill="#00a884" fill-opacity="0.1"/><rect x="318" y="378" width="504" height="4" fill="#00a884"/>
+<text x="332" y="413" font-size="16" fill="#5f6670" text-anchor="start">the dashboard at 8501, cases at 8503</text>
+<rect x="822" y="378" width="126" height="56" rx="0" fill="#ffffff"/>
+<rect x="822" y="378" width="126" height="56" fill="#00a884" fill-opacity="0.2"/><rect x="822" y="378" width="126" height="4" fill="#00a884"/>
+<text x="836" y="413" font-size="16" fill="#191919" text-anchor="start"></text>
+<rect x="948" y="378" width="252" height="56" rx="0" fill="#ffffff"/>
+<rect x="948" y="378" width="252" height="56" fill="#00a884" fill-opacity="0.3"/><rect x="948" y="378" width="252" height="4" fill="#00a884"/>
+<text x="962" y="413" font-size="16" fill="#191919" text-anchor="start">all verdicts, all answers</text>
+</svg>

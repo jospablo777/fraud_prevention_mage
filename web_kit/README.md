@@ -21,6 +21,11 @@ An image takes the folder as a second build context, which [compose.yaml](../com
 
 ## Rules of the charts
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/diagrams/colors-dark.svg">
+  <img alt="Seven colors with their meaning. Gray: usual, and what was there before. Blue: measured now, or selected. Orange: fraud and alerts. Green: low risk, or lowers it. Amber: medium risk, or a change. Red: high risk, or needs attention. Violet: unusual, which is no level of risk." src="../docs/images/diagrams/colors-light.svg">
+</picture>
+
 - A chart has one vertical axis. Two measures with different units get two charts.
 - Gray means usual. The states "changed" and "needs attention" have a color, an icon and a word. A line takes one of these colors only while its own value has changed or needs attention.
 - Green, amber and red are the levels of risk, and red and green bars raise or lower it. Violet belongs to "unusual", always with a diamond and the word. Blue is for payments and for what is selected, orange for alerts and fraud.

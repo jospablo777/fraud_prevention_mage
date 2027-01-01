@@ -239,6 +239,7 @@ def judge(case: Case) -> dict[str, Any]:
         "causes": causes,
         "hours": [[name, round(float(hours), 1)] for name, hours, is_back in shifts if not is_back],
         "faults": [] if case.change else list(ends_of_faults(hours, case.bank)),
+        "fault": None if case.change else one_fault(hours),
         "seen": middle([seen(one) for _, one in measures.groupby("day")]),
         "model": quality(paid, len(case.days)),
     }
@@ -264,6 +265,48 @@ def ends_of_faults(hours: pd.DataFrame, bank: int) -> Iterator[dict[str, Any]]:
                 "is_called_over": bool((back < ends).any()),
                 "over_after": None if after.empty else (after.iloc[0] - ends) / HOUR + 1,
             }
+
+
+def one_fault(hours: pd.DataFrame) -> dict[str, Any]:
+    """A day with 40% fewer payments hour by hour, with what the hourly watch makes of it.
+
+    `evidence` has the sums of Page's test for the usual level. It starts when the fault is known.
+    """
+    begins, ends = LIVE + 6 * HOUR, LIVE + 30 * HOUR
+    during = hours.hour.between(begins, ends, inclusive="left")
+    broken = hours.assign(
+        payments=hours.payments.where(~during, hours.payments * FAULTS["payments"][1])
+    )
+    find_shifts = block("find_shifts")
+    signal = find_shifts.__globals__["_Signal"]("payments", broken)
+    shifts = find_shifts(broken)
+    shifts = shifts[shifts.signal == "payments"]
+    place = {hour: number for number, hour in enumerate(broken.hour)}
+    first, found = (place[shifts[name].iloc[0]] for name in ("started_at", "found_at"))
+    test = find_shifts.__globals__["_WayBack"](signal, first, found + 1)
+    evidence = {found: test.sum}
+    for hour in range(found + 1, place[shifts.found_at.iloc[1]] + 1):
+        test.update(hour)
+        evidence[hour] = test.sum
+    shown = range(place[begins] - 24, place[ends] + 25)
+    return {
+        "begins": f"{begins}",
+        "ends": f"{ends}",
+        "messages": [
+            {
+                "after": f"{one.found_at + HOUR}",
+                "since": f"{one.started_at}",
+                "is_back": one.is_back,
+            }
+            for one in shifts.itertuples()
+        ],
+        "first_hour": f"{broken.hour[shown.start]}",
+        "payments": [round(broken.payments[hour]) for hour in shown],
+        "usual": [round(signal.usual[hour]) for hour in shown],
+        "evidence": [
+            round(float(evidence[hour]), 1) if hour in evidence else None for hour in shown
+        ],
+    }
 
 
 def faulty(signal: str, calm: pd.Series, size: float, chance: np.random.Generator) -> pd.Series:
@@ -350,6 +393,7 @@ def summary(runs: list[dict[str, Any]]) -> dict[str, Any]:
             ends_noticed(lasts, [one for run in calm for one in run["faults"]])
             for lasts in FAULT_HOURS
         ],
+        "fault": calm[0]["fault"],
         "days_per_case": DAYS,
         "changes": [
             {"kind": kind, "shape": shape, "strength": strength, **outcome(kind, group)}

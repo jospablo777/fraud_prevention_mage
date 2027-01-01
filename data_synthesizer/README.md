@@ -40,6 +40,11 @@ The same seed and day give the same payments every time, on ARM and on Intel pro
 
 ## Files
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/diagrams/bank-service-dark.svg">
+  <img alt="The simulator is one process. The runner moves the clock, the simulation makes a day from purchases, attacks, faults and reports, the outbox sorts its messages by time, and the publisher sends them to Kafka together with the clock." src="../docs/images/diagrams/bank-service-light.svg">
+</picture>
+
 | File | What it holds |
 | --- | --- |
 | `world.py` | cities, shops and cardholders |
