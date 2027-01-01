@@ -145,6 +145,16 @@ At full strength seven of the twelve changes are found on their first day at all
 
 The hourly watch is faster where the payments themselves change. At full strength it sent its message 4 or 5 hours after the data broke, after 4 to 7 hours for moved shopping, higher prices, new customers and the new habit, and after 28 to 43 hours for a wave of fraud, at five of six banks. It cannot see that fraudsters learn, because nothing in the payments of an hour shows it.
 
+Faults end as well. In the calm weeks of the twelve banks, the study adds faults of three lengths to each of the six signals: small ones, such as 15% fewer payments, and large ones, such as 40% fewer.
+
+| A fault of | Noticed | Called over too early | Its end noticed |
+| --- | ---: | ---: | --- |
+| 4 hours | 408 of 1,152 | 0 | all 408, half of them within 3 hours, the last one after 11 |
+| a day | 1,078 of 1,152 | 0 | all 1,078, half of them within 3 hours, the last one after 31 |
+| ten days | 1,144 of 1,152 | 2 | 1,143, half of them within 3 hours, the last one after 46 |
+
+Of 576 small faults, the watch noticed 20 that lasted four hours and 502 that lasted a day.
+
 ### What each cause looks like
 
 The table has the medians of six banks and 14 days, for changes at full strength. The usual number of alerts and of cards with reported fraud is 1. Bold values are beyond a limit.

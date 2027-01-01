@@ -6,7 +6,8 @@ Every bank lives through six calm weeks. Its next two weeks are then simulated m
 time with another change of `data_synthesizer.changes`. The blocks of the monitoring judge
 them as the service does, but without MageML, Kafka and the scoring service. The result says
 how soon each change was found, which wrong causes were named, and what was found although
-nothing had changed.
+nothing had changed. The hours of the calm weeks also get faults that end again, which shows how
+soon the hourly watch notices an end.
 
 The limits of the monitoring were chosen with the banks 1 to 4, so none of them is used here.
 
@@ -32,6 +33,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import psycopg
 from bank import (
@@ -61,10 +63,11 @@ from sklearn.metrics import average_precision_score
 
 from data_synthesizer.changes import Change
 from data_synthesizer.simulation import LIVE_DAY, Simulation
-from fraud_prevention_pipeline.blocks import run_pipeline
+from fraud_prevention_pipeline.blocks import block, run_pipeline
 
 RESULTS = Path(__file__).with_name("results") / "monitoring.json"
 EXAMPLE = ROOT / "model_watch/tests/example.json.gz"
+HOUR = pd.Timedelta(hours=1)
 
 BANKS = range(11, 17)
 CALM_BANKS = range(11, 23)
@@ -86,6 +89,19 @@ CAUSES = {
     "slow_reports": {"reports_missing"},
     "lost_reports": {"reports_missing"},
 }
+
+# What a fault does to the signals of the hourly watch: a small one, hardly worth a message, and
+# a large one. Payments, amounts and alerts get a factor, the others an addition.
+FAULTS = {
+    "payments": (0.85, 0.6),
+    "amount": (1.15, 0.7),
+    "alerts": (1.8, 4),
+    "online": (0.045, -0.12),
+    "without_device": (0.045, 0.5),
+    "score": (0.3, 0.8),
+}
+FAULT_HOURS = (4, 24, 240)
+FAULT_BEGINS = range(12, 276, 33)  # Hours after the reference, each at another hour of the day.
 
 FITTING = min(4, PROCESSES)  # Each one needs up to 1.3 GB for a moment.
 
@@ -187,7 +203,7 @@ def judge(case: Case) -> dict[str, Any]:
     """
     paid = continue_bank(case)
     judge_all_days()
-    run_pipeline("watch_hours")
+    hours = run_pipeline("watch_hours")["hours_so_far"]
     with connect(case.name) as connection:
         found = connection.execute(
             "SELECT day - %(live)s::date, findings FROM monitoring.days"
@@ -195,7 +211,7 @@ def judge(case: Case) -> dict[str, Any]:
             {"live": LIVE.date()},
         ).fetchall()
         shifts = connection.execute(
-            "SELECT signal, extract(epoch FROM found_at - %s) / 3600 + 1"
+            "SELECT signal, extract(epoch FROM found_at - %s) / 3600 + 1, is_back"
             " FROM monitoring.shifts ORDER BY found_at",
             [f"{LIVE}Z"],
         ).fetchall()
@@ -221,10 +237,39 @@ def judge(case: Case) -> dict[str, Any]:
         "strength": case.change and case.change.strength,
         "days": len(found),
         "causes": causes,
-        "hours": [[signal, round(float(hours), 1)] for signal, hours in shifts],
+        "hours": [[name, round(float(hours), 1)] for name, hours, is_back in shifts if not is_back],
+        "faults": [] if case.change else list(ends_of_faults(hours, case.bank)),
         "seen": middle([seen(one) for _, one in measures.groupby("day")]),
         "model": quality(paid, len(case.days)),
     }
+
+
+def ends_of_faults(hours: pd.DataFrame, bank: int) -> Iterator[dict[str, Any]]:
+    """What the hourly watch says about faults that end again, in the hours of a calm bank."""
+    find_shifts, chance = block("find_shifts"), np.random.default_rng(bank)
+    for lasts, size, begin in product(FAULT_HOURS, (0, 1), FAULT_BEGINS):
+        begins, ends = LIVE + begin * HOUR, LIVE + (begin + lasts) * HOUR
+        during = hours.hour.between(begins, ends, inclusive="left")
+        broken = hours.copy()
+        for signal, sizes in FAULTS.items():
+            broken.loc[during, signal] = faulty(signal, hours[signal][during], sizes[size], chance)
+        shifts = find_shifts(broken)
+        for signal in FAULTS:
+            seen = shifts[shifts.signal == signal]
+            back = seen.found_at[seen.is_back]
+            after = back[back >= ends]
+            yield {
+                "lasts": lasts,
+                "is_noticed": not seen.empty,
+                "is_called_over": bool((back < ends).any()),
+                "over_after": None if after.empty else (after.iloc[0] - ends) / HOUR + 1,
+            }
+
+
+def faulty(signal: str, calm: pd.Series, size: float, chance: np.random.Generator) -> pd.Series:
+    if signal == "alerts":  # They come one by one, so their number varies by its square root.
+        return calm + chance.poisson((size - 1) * calm.mean(), len(calm))
+    return calm * size if signal in ("payments", "amount") else calm + size
 
 
 def continue_bank(case: Case) -> pd.DataFrame:
@@ -301,11 +346,31 @@ def summary(runs: list[dict[str, Any]]) -> dict[str, Any]:
             "seen": middle([run["seen"] for run in calm]),
             "model": middle([run["model"] for run in calm]),
         },
+        "faults": [
+            ends_noticed(lasts, [one for run in calm for one in run["faults"]])
+            for lasts in FAULT_HOURS
+        ],
         "days_per_case": DAYS,
         "changes": [
             {"kind": kind, "shape": shape, "strength": strength, **outcome(kind, group)}
             for (kind, shape, strength), group in groups.items()
         ],
+    }
+
+
+def ends_noticed(lasts: int, faults: list[dict[str, Any]]) -> dict[str, Any]:
+    """`hours_until_over` is the median of the hours between an end and its message."""
+    faults = [one for one in faults if one["lasts"] == lasts]
+    noticed = [one for one in faults if one["is_noticed"]]
+    after = [one["over_after"] for one in noticed if one["over_after"] is not None]
+    return {
+        "hours": lasts,
+        "faults": len(faults),
+        "noticed": len(noticed),
+        "called_over_too_early": sum(one["is_called_over"] for one in noticed),
+        "ends_noticed": len(after),
+        "hours_until_over": statistics.median(after) if after else None,
+        "longest": max(after, default=None),
     }
 
 
