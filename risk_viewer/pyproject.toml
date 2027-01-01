@@ -1,7 +1,7 @@
 [project]
 name = "risk-viewer"
 version = "2.1.0"
-description = "Dashboard of the fraud system: review queue, scorecard, model health, simulator"
+description = "Dashboard of the fraud system: review queue, scorecard and model health"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.15"

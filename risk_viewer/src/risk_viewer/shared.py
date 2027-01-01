@@ -31,6 +31,8 @@ SETTLED, MEASURED, ENOUGH = 7, 21, 30
 CLOSEST = 100
 # Alerts keep three decimals of each point. A larger difference comes from another scorecard.
 ROUNDING = 0.02
+# A probability that is stored as 0 or 1 is a rounded one, and both have no logarithm of odds.
+SMALLEST = 1e-9
 NO_PAYMENTS = "No scored payments yet. The first ones arrive a few seconds after the start."
 
 
@@ -181,7 +183,8 @@ def reasons(
     https://doi.org/10.1177/14738716261434842).
     """
     base = evidence["base"]
-    gap = log(probability / (1 - probability)) - base - sum(evidence["points"].values())
+    inside = min(max(probability, SMALLEST), 1 - SMALLEST)
+    gap = log(inside / (1 - inside)) - base - sum(evidence["points"].values())
     if abs(gap) < ROUNDING:
         base += gap
     points = risk.percentage_points(base, evidence["points"])

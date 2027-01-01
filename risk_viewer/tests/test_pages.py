@@ -74,7 +74,7 @@ def world(monkeypatch, lake, reports, scoring_server) -> dict[str, Any]:
     monkeypatch.setattr(shared, "scoring_service", lambda: scoring)
     for cached in (shared.review_cost, shared.fraud_by_level, shared.closest):
         cached.clear()
-    return {"scoring": scoring_server, "decisions": decisions}
+    return {"scoring": scoring_server, "decisions": decisions, "found": found}
 
 
 def show(name: str) -> None:
@@ -176,6 +176,15 @@ def test_the_points_of_an_alert_sum_to_its_probability(monkeypatch) -> None:
     assert shown[0].split("= <b>")[1] == shown[1].split("= <b>")[1]
 
 
+@pytest.mark.parametrize("probability", [0.0, 1.0])
+def test_a_rounded_probability_has_reasons_too(monkeypatch, probability) -> None:
+    shown: list[str] = []
+    monkeypatch.setattr(shared.st, "html", shown.append)
+    monkeypatch.setattr(shared.st, "caption", lambda _: None)
+    shared.reasons(shared.explain(scored_payment(0)), probability, 5.0, "")
+    assert shown
+
+
 @pytest.mark.usefixtures("world")
 @pytest.mark.parametrize(
     ("page", "hint"),
@@ -210,6 +219,70 @@ def test_a_decision_needs_a_name(world) -> None:
     button(app, "Fraud").click().run()
     assert not app.exception
     assert world["decisions"] == [("p-0", "fraud", "ana", "called them")]
+
+
+def shown_case(app: AppTest) -> str:
+    """The payment under the table, by the address of its button."""
+    [link] = [one.proto for one in app.get("link_button")]
+    return link.url.split("case=")[1]
+
+
+def test_a_new_alert_leaves_the_case_on_the_screen(world) -> None:
+    """It may come first in the list while somebody writes a note about another one."""
+    app = open_page("review")
+    app.text_input("analyst").set_value("ana").run()
+    next(box for box in app.text_input if box.label == "Note").set_value("called them").run()
+    world["found"].insert(0, flagged(180, 900.0, "model"))
+    button(app, "Genuine").click().run()
+    assert not app.exception
+    assert world["decisions"] == [("p-0", "genuine", "ana", "called them")]
+    assert app.dataframe[0].value["expected_loss"].tolist() == [900.0, 62.5, 2.1]
+    assert shown_case(app) == "p-0"
+    assert app.session_state["queue"]["selection"]["rows"] == [1]
+
+
+def test_a_decided_case_makes_room_for_the_first(world) -> None:
+    app = open_page("review")
+    world["found"][2]["is_open"] = False
+    app.run()
+    assert shown_case(app) == "p-7"
+
+
+def test_another_list_begins_with_its_first_case(world) -> None:
+    app = open_page("review")
+    app.selectbox[0].set_value("Newest").run()
+    assert shown_case(app) == "p-7"
+    world["found"].append(flagged(180, 900.0, "model"))
+    app.run()
+    assert shown_case(app) == "p-7"
+
+
+def test_a_row_stands_for_the_payment_that_was_in_it(monkeypatch) -> None:
+    from risk_viewer.views import review
+
+    class Session(dict):
+        __getattr__ = dict.__getitem__
+
+    session = Session(queue={"selection": {"rows": [1]}})
+    monkeypatch.setattr(review.st, "session_state", session)
+    review.choose(["p-5", "p-6", "p-7"])
+    assert session["case"] == "p-6"
+    session["queue"] = {"selection": {"rows": []}}
+    review.choose(["p-5", "p-6", "p-7"])
+    assert session["case"] is None
+
+
+def test_a_decision_without_the_database_says_so(world, monkeypatch) -> None:
+    def refuse(*_: Any) -> None:
+        raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(cases, "decide", refuse)
+    app = open_page("review")
+    app.text_input("analyst").set_value("ana").run()
+    button(app, "Fraud").click().run()
+    assert not app.exception
+    assert "PostgreSQL did not answer" in app.error[0].value
+    assert world["decisions"] == []
 
 
 @pytest.mark.usefixtures("world")

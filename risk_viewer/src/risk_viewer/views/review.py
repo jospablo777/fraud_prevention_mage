@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
 import pandas as pd
@@ -20,6 +22,7 @@ ORDERS = {
     "Newest": "newest",
 }
 HISTORY = 40
+CHOSEN = "case"  # in the session: the id of the payment that the page shows
 # PostgreSQL can have an alert before the Delta table has its payment, and keeps it for longer.
 NOT_STORED = (
     "The table does not hold these payments. New ones arrive within seconds, and old ones are "
@@ -70,9 +73,13 @@ def render() -> None:
     analyst = filters[0].text_input(
         "Your name", key="analyst", placeholder="Recorded with each decision"
     )
-    status = filters[1].segmented_control("Status", ["Open", "All"], default="Open", required=True)
-    detector = filters[2].segmented_control("Found by", DETECTORS, default="Any", required=True)
-    order = filters[3].selectbox("Sort by", ORDERS)
+    status = filters[1].segmented_control(
+        "Status", ["Open", "All"], default="Open", required=True, on_change=choose
+    )
+    detector = filters[2].segmented_control(
+        "Found by", DETECTORS, default="Any", required=True, on_change=choose
+    )
+    order = filters[3].selectbox("Sort by", ORDERS, on_change=choose)
 
     queue = cases.queue(
         only_open=status == "Open", detector=DETECTORS[detector], order=ORDERS[order]
@@ -80,20 +87,35 @@ def render() -> None:
     if not queue:
         st.info("No cases match.")
         return
+    # New alerts move the rows while somebody works on a case. So the page remembers the payment
+    # and marks its row each time. A case that has left the list makes room for the first.
+    listed = [row["payment_id"] for row in queue]
+    remembered = st.session_state.get(CHOSEN)
+    place = listed.index(remembered) if remembered in listed else 0
+    st.session_state[CHOSEN] = listed[place]
+    st.session_state.queue = {"selection": {"rows": [place], "columns": [], "cells": []}}
     columns = table_columns() | ({} if status == "Open" else {"state": "State"})
     st.html(panels.levels(shared.fraud_by_level(), charts.colors()))
-    picked = case_table(
+    case_table(
         [row | {"state": state(row)} for row in queue],
         columns,
         height=320,
-        on_select="rerun",
+        on_select=partial(choose, listed),
         selection_mode="single-row",
         key="queue",
     )
     if len(queue) == cases.LONGEST_QUEUE:
         st.caption(f"The first {len(queue)} cases. Others move up as these are decided.")
-    rows = picked.selection.rows
-    case(queue[rows[0] if rows and rows[0] < len(queue) else 0], analyst.strip())
+    case(queue[place], analyst.strip())
+
+
+def choose(listed: Sequence[str] = ()) -> None:
+    """Remember the payment of the marked row, or none after a change of the list.
+
+    Streamlit calls it before it draws the page again, so `listed` is what the analyst saw.
+    """
+    rows = st.session_state.queue["selection"]["rows"] if listed else []
+    st.session_state[CHOSEN] = listed[rows[0]] if rows else None
 
 
 def state(payment: dict[str, Any]) -> str:
@@ -144,20 +166,35 @@ def decide(payment: dict[str, Any], analyst: str) -> None:
         st.success(f"Marked {payment['decision']} by {payment['analyst']}")
     elif payment["reported_at"]:
         st.info(f"The cardholder reported it on {shared.moment(payment['reported_at'])}")
-    note = st.text_input("Note", key=f"note-{payment['payment_id']}")
-    fraud, genuine = st.columns(2)
-    missing = not analyst
-    decision = None
-    if fraud.button("Fraud", type="primary", icon=":material/block:", disabled=missing):
-        decision = "fraud"
-    if genuine.button("Genuine", icon=":material/check:", disabled=missing):
-        decision = "genuine"
-    if missing:
+    payment_id = payment["payment_id"]
+    st.text_input("Note", key=f"note-{payment_id}")
+    for column, decision, look in zip(
+        st.columns(2),
+        ("fraud", "genuine"),
+        ({"type": "primary", "icon": ":material/block:"}, {"icon": ":material/check:"}),
+        strict=True,
+    ):
+        column.button(
+            decision.capitalize(),
+            disabled=not analyst,
+            on_click=save,
+            args=(payment_id, decision),
+            **look,
+        )
+    if not analyst:
         st.caption("Enter your name above to decide.")
-    if decision:
-        cases.decide(payment["payment_id"], decision, analyst, note)
+
+
+@shared.guarded
+def save(payment_id: str, decision: str) -> None:
+    """Store a decision about the payment that was on the screen at the click.
+
+    The page may show another one after that, because new alerts come in all the time.
+    """
+    analyst = st.session_state.analyst.strip()
+    if analyst:
+        cases.decide(payment_id, decision, analyst, st.session_state[f"note-{payment_id}"])
         st.toast(f"Saved as {decision}")
-        st.rerun()
 
 
 def reasons(payment: dict[str, Any]) -> None:
