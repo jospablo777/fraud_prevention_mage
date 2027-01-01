@@ -33,7 +33,7 @@ SPREAD = {
     "alerts": lambda number: 2 * np.sqrt(number + 0.375),
 }
 FURTHEST = 6.0  # Standard deviations. One wild hour must not count like a change of level.
-SHORTEST = 3  # hours
+SHORTEST, DAY = 3, 24  # hours
 ENOUGH = 25.0  # Evidence for the end of a change or for another one, as a natural logarithm.
 
 # With 2,000 payments an hour a detector sees changes that nobody needs to hear of. A change
@@ -76,12 +76,14 @@ def find_shifts(hours: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
 class _Signal:
     """One signal next to what is usual at the same hour of the day.
 
-    `distances` has the standard deviations between each hour and its usual value.
+    `distances` has the standard deviations between each hour and its usual value, and `calm`
+    those of the reference.
     """
 
     def __init__(self, name: str, hours: pd.DataFrame) -> None:
         self.name, clock = name, hours.hour.dt.hour
         tested = hours[name][hours.is_reference]
+        payments = hours.payments[hours.is_reference]
         spread = SPREAD[name](tested).groupby(clock)
         # Two weeks give 14 values per hour, too few for a variance. Its neighbors share theirs.
         variance = spread.var()
@@ -89,7 +91,9 @@ class _Signal:
         self.now = hours[name]
         self.usual = clock.map(tested.groupby(clock).mean())
         self.mean, self.deviation = clock.map(spread.mean()), clock.map(np.sqrt(around / 3))
+        self.payments = clock.map(payments.groupby(clock).mean())
         self.distances = self._distances(self.now)
+        self.calm = self.distances[hours.is_reference]
 
     def _distances(self, values: pd.Series) -> np.ndarray:
         distances = (SPREAD[self.name](values) - self.mean) / self.deviation
@@ -107,16 +111,24 @@ class _Signal:
         return np.log(_times(value, usual)) / np.log(1 + PART[self.name])
 
     def if_lasting(self, first: int, last: int) -> np.ndarray:
-        """The distances that all hours would have at the level of some of them."""
+        """The distances that all hours would have at the level of some of them.
+
+        More alerts come with more payments, and at night there are few of both. So a quiet
+        night does not say that they are over.
+        """
         value, usual = self.level(first, last)
         if self.name in DISTANCE:
             return self._distances(self.usual + value - usual)
+        if self.name == "alerts" and value > usual:
+            part = self.payments / self.payments.iloc[first:last].mean()
+            return self._distances(self.usual + (value - usual) * part)
         return self._distances(self.usual * _times(value, usual))
 
-    def evidence(self, first: int, last: int) -> float:
-        """How much better some hours are explained by their own level than by the usual one."""
-        hours = slice(first, last)
-        return _evidence(self.if_lasting(first, last)[hours], self.distances[hours]).sum()
+    def evidence(self, first: int, last: int, before: int = 0) -> float:
+        """How much better some hours are explained by a level than by the usual one: by their
+        own, or by that of the same number of hours some time before."""
+        level = self.if_lasting(first - before, last - before)[first:last]
+        return _evidence(level, self.distances[first:last]).sum()
 
 
 def _times(value: float, usual: float) -> float:
@@ -140,7 +152,7 @@ def _changes_of_level(signal: _Signal) -> list[tuple[int, int, float, float]]:
     change ADWIN has too few of its hours to see the end. The usual level is known, so
     `_WayBack` needs three hours as a rule.
     """
-    changes, begin, window, way_back = [], 0, _window(), None
+    changes, begin, since, window, way_back = [], 0, 0, _window(), None
     for place, distance in enumerate(signal.distances):
         window.update(distance)
         if way_back:
@@ -155,19 +167,35 @@ def _changes_of_level(signal: _Signal) -> list[tuple[int, int, float, float]]:
             continue
         before, after = signal.size(begin, split), signal.size(split, place + 1)
         is_back = abs(after) < 1
-        if way_back and not is_back and not signal.evidence(split, place + 1) > ENOUGH:
-            continue  # By chance a few hours can lie far from the usual level.
+        if way_back and not _is_clear(signal, since, split, place + 1, is_back):
+            continue
         is_news = way_back is not None if is_back else abs(after - before) >= 1
         if is_news:
+            if not way_back and split - begin >= DAY:
+                since = split  # Otherwise a change goes on after a pause, such as a night.
             begin = split
             changes.append((place, begin, before, after))
+            # After an end ADWIN gets the calm days again. The few hours since then are not
+            # enough for it to see a change that follows soon.
+            known = [signal.calm] if is_back else []
             window = _window()
-            for known in range(begin, place + 1):
-                window.update(signal.distances[known])
+            for distance in np.concatenate([*known, signal.distances[begin : place + 1]]):
+                window.update(distance)
         elif not way_back:
             continue
         way_back = None if is_back else _WayBack(signal, split, place + 1)
     return changes
+
+
+def _is_clear(signal: _Signal, since: int, first: int, last: int, is_back: bool) -> bool:
+    """Whether some hours are enough to call a change over, or to give it another level."""
+    if not is_back:
+        # By chance a few hours can lie far from the usual level.
+        return signal.evidence(first, last) > ENOUGH
+    if first - DAY < since or last - first >= DAY:
+        return True
+    # A change can pause at night. It is over if these hours are not as quiet as a day before.
+    return -signal.evidence(first, last, before=DAY) > ENOUGH
 
 
 class _WayBack:

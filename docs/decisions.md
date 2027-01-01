@@ -172,12 +172,16 @@ For a comparison, 15 changes were added to the hours of a bank that ran for five
 | | End noticed after a change of 4 hours | After a change of a day | Changes of ten days called over too early |
 | --- | --- | --- | --- |
 | ADWIN alone | 1 of 134 | 450 of 466, in 23 hours | none of 563 |
-| Page's test, every hour alike | 134 of 134, in 3 hours | 457 of 466, in 4 hours | 43 of 563 |
-| Page's test, hours weighted | 134 of 134, in 3 hours | 466 of 466, in 4 hours | 1 of 563 |
+| Page's test, every hour alike | 134 of 134, in 3 hours | 459 of 466, in 4 hours | 12 of 563 |
+| Page's test, hours weighted | 134 of 134, in 3 hours | 466 of 466, in 4 hours | 2 of 563 |
 
 The times are medians. At night there are few payments and each share varies more, so a night could look like the end of a change. The third row gives such hours less weight.
 
-ADWIN still runs beside the test and finds a change that grows or shrinks. What follows a change is not always the usual level, and the first hours can lie far from it by chance. So another level needs as much evidence as an end. Until then no message goes out.
+A change can also pause. The players of a new game buy their credits by day, and a quiet night looked like the end. So the test expects more alerts only where there are more payments, and from the second day on it compares with the same hours of the day before. If they were as quiet, the change goes on.
+
+ADWIN still runs beside the test and finds a change that grows or shrinks. What follows a change is not always the usual level, and the first hours can lie far from it by chance. So another level needs as much evidence as an end.
+
+[The study of the monitoring](monitoring.md#how-well-it-works) measures the third row on twelve other banks.
 
 ## The web app
 

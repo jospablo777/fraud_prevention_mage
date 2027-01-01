@@ -337,6 +337,28 @@ def test_a_change_that_lasts_is_not_called_over(seed) -> None:
     assert abs(shift.started_at - pd.Timestamp("2026-03-04T12:00")) <= pd.Timedelta(hours=3)
 
 
+@pytest.mark.parametrize("seed", range(6))
+def test_a_quiet_night_is_not_the_end(seed) -> None:
+    """Players of a new game buy credits by day, and the scorecard takes them for bots.
+
+    All but a few of them sleep. So the first night may look like the end, and no later one.
+    """
+    chance = np.random.default_rng(seed)
+    hours = watched(np.zeros(24 * 12), chance)
+    played = np.where(hours.hour >= "2026-03-04T12:00", 50 * (hours.payments / 1650) ** 2, 0)
+    hours["alerts"] = chance.poisson(7 + played).astype(float)
+    shifts = block("find_shifts", "transformer")(hours)
+    assert shifts.is_back.tolist() in ([False], [False, True, False])
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_change_that_returns_is_found_again(seed) -> None:
+    hour = np.arange(24 * 8)
+    moved = np.where((hour >= 30) & (hour < 42) | (hour >= 47), 0.1, 0)
+    shifts = block("find_shifts", "transformer")(watched(moved, np.random.default_rng(seed)))
+    assert shifts.is_back.tolist() == [False, True, False]
+
+
 @pytest.mark.parametrize("seed", range(40))
 def test_each_change_ends_once(seed) -> None:
     """Three changes that fade, turn around or follow each other, and hours without payments."""
