@@ -49,7 +49,7 @@ The last lesson is a mystery. The bank starts a change that nobody names. You sk
   <img alt="The page Changes. Fraudsters learn from 4 March on, and the monitor calls from 8 March on. Below, the share of all thefts with an alert falls from about 75% to 30%. The share among the reported thefts falls with it, and the share that the scores promise stays at 60%." src="images/screenshots/watch-changes-light.png">
 </picture>
 
-In this example the thieves needed a week to change their ways, and the monitoring noticed on the fifth day. The black line is the truth. The reports followed it down, and the estimate from the scores stayed near 60%. The second chart says who gets through. Before the change the scorecard found 72% of the account takeovers and 66% of the cloned cards. Now it finds 5% and 2%, because these thieves pay from a known device or in the victim's own city. Payments with a lost card were never found, neither before nor after.
+In this example the thieves needed a week to change their ways, and the monitoring noticed on the fifth day. The black line is the truth. The reports followed it down, and the estimate from the scores stayed near 60%. The second chart says who got through in the last seven days. Before the change the scorecard found 72% of the account takeovers and 66% of the cloned cards. In the 20 days at full strength it found 5% and 2%, because these thieves pay from a known device or in the victim's own city. Payments with a lost card were never found, neither before nor after.
 
 "A cardholder" shows four weeks of one card with the thefts among its payments. No bank has this page.
 
