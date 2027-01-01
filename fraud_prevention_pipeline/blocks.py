@@ -59,17 +59,17 @@ def run_pipeline(name: str, **variables: Any) -> dict[str, Any]:
             continue
         inputs = [outputs[upstream] for upstream in one["upstream_blocks"]]
         conditions = [
-            _loaded(condition["uuid"], "conditional")[0]
+            loaded(condition["uuid"], "conditional")[0]
             for condition in description.get("conditionals", [])
             if one["uuid"] in condition["upstream_blocks"]
         ]
         if not all(condition(*inputs, **variables) for condition in conditions):
             continue
-        function, tests = _loaded(one["uuid"], one["type"])
+        function, tests = loaded(one["uuid"], one["type"])
         outputs[one["uuid"]] = function(*inputs, **variables)
         for test in tests:
             test(outputs[one["uuid"]])
     return outputs
 
 
-_loaded = cache(load)
+loaded = cache(load)

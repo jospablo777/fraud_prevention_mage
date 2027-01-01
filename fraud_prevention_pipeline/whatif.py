@@ -426,8 +426,9 @@ def _plain(name: str, value: Any) -> Any:
 class Curve:
     """The probability for every value of one detail, with the others moving along.
 
-    Between two `starts` nothing changes. A name has one value per name. The payment itself can
-    lie beside its curve: with any other amount, it is no longer the fourth with the same one.
+    Between two `starts` nothing changes, and the first one is the lowest value that can be. A
+    name has one value per name. The payment itself can lie beside its curve: with any other
+    amount, it is no longer the fourth with the same one.
     """
 
     feature: str
@@ -492,7 +493,8 @@ class WhatIf:
         if feature in NAMES:
             names = np.array(NAMES[feature], dtype=object)
             return Curve(feature, names, self.probability(follow(payment, {feature: names})), None)
-        low, high = RANGES[feature]
+        low = max(RANGES[feature][0], _lowest(payment, feature))
+        high = max(RANGES[feature][1], low)
         if feature in COUNTS:
             starts = inside = np.arange(low, high + 1)
         else:
@@ -520,7 +522,7 @@ class WhatIf:
             edges += [
                 self.cuts["times_usual_amount"] * usual - 1,
                 self.cuts["spent_24h"] - payment["spent_24h"] + before,
-                np.array([np.nextafter(SMALL_AMOUNT, 3)]),
+                np.array([SMALL_AMOUNT + 0.005]),  # between two cents, where no amount lies
             ]
         elif feature == "minutes_since_last":
             edges.append(np.array([HOUR, DAY], dtype=np.float64))
@@ -641,6 +643,16 @@ def different(options: Sequence[Option], wanted: int = 3) -> list[Option]:
         ]
         chosen.append(left.pop(int(np.argmin(sizes))))
     return chosen
+
+
+def _lowest(payment: Mapping[str, Any], name: str) -> float:
+    """What a payment contributes itself: its amount to the sum of the day, and a small payment
+    to the number of small ones."""
+    if name == "spent_24h":
+        return payment["same_amount_1h"] * payment["amount"]
+    if name == "small_payments_1h" and payment["amount"] <= SMALL_AMOUNT:
+        return payment["same_amount_1h"]
+    return 0.0
 
 
 def _ladder(payment: Mapping[str, Any], name: str, lowers: bool) -> list[Any]:
