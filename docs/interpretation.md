@@ -38,7 +38,7 @@ Other experiments say what helps and what does harm. The Case desk follows them:
 | What was found | What the Case desk does |
 | --- | --- |
 | With a score, decisions took a third less time at a similar loss [[2](#references)] | The level and the score are at the top of each case |
-| Reasons raised the confidence of people, and the share of right decisions stayed the same [[3](#references)] | What a model says comes with the number of closed alerts behind it, such as "226 of 320 alerts with such a vote were reported as fraud" |
+| Reasons raised the confidence of people, and the share of right decisions stayed the same [[3](#references)] | What a model says comes with the number of closed alerts behind it, such as "187 of 271 alerts with such a vote were reported as fraud" |
 | Five experts for insurance fraud trusted reasons that contradicted each other, and took them for causes [[5](#references)] | There is one list of reasons, from the model that decides. Its texts say "raises the score" |
 | 91% of the people in an experiment read a bar as a forecast of how the score would rise or fall, and it is none [[6](#references)] | A line below the bars says what they mean. "What if" computes the score of a changed payment |
 | A sentence about what was unusual helped people to notice the large mistakes of a model [[7](#references)] | "Unusual" is a label of its own, with the rare values in words |
