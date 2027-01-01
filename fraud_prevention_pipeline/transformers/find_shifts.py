@@ -1,4 +1,13 @@
-"""Did something go to another level, and at which hour? River finds it, ruptures dates it."""
+"""Finds changes of level with River, and the hour at which they began with ruptures.
+
+Sources:
+  Bifet and Gavaldà (2007), Learning from Time-Changing Data with Adaptive Windowing (ADWIN),
+      https://doi.org/10.1137/1.9781611972771.42
+  Montiel et al. (2020), River: machine learning for streaming data in Python,
+      https://arxiv.org/abs/2012.04740
+  Truong et al. (2020), Selective review of offline change point detection methods, by the
+      authors of ruptures, https://arxiv.org/abs/1801.00718
+"""
 
 from collections.abc import Callable
 
@@ -13,7 +22,9 @@ if "test" not in globals():
     from mage_ai.data_preparation.decorators import test
 
 # A count of events varies by its square root, and a volume by a share of itself. These
-# functions give each signal the same spread at every level.
+# functions give each signal the same spread at every level. The one for a count is from Anscombe
+# (1948), The Transformation of Poisson, Binomial and Negative-Binomial Data,
+# https://doi.org/10.1093/biomet/35.3-4.246
 SPREAD = {
     "payments": np.log,
     "online": lambda share: share,

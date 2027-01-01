@@ -3,6 +3,12 @@
 `observe` compares a payment with the card's profile, returns the features and brings the
 profile up to date. The stream calls it with MageML's keyed state. The training code calls
 it payment by payment on simulated days, so both sides see the same numbers.
+
+Sources:
+  Whitrow et al. (2009), Transaction aggregation as a strategy for credit card fraud detection,
+      https://doi.org/10.1007/s10618-008-0116-z
+  Bahnsen et al. (2016), Feature engineering strategies for credit card fraud detection, also
+      on the hours at which a card usually pays, https://doi.org/10.1016/j.eswa.2015.12.030
 """
 
 from __future__ import annotations
@@ -235,7 +241,7 @@ def timestamp(time_ms: float) -> str:
 
 
 def distance_km(one: list[float], other: list[float]) -> float:
-    """Great-circle distance between two places given as latitude and longitude."""
+    """Great-circle distance between two places given as latitude and longitude (haversine)."""
     if one == other:
         return 0.0
     lat1, lon1, lat2, lon2 = map(radians, (*one, *other))

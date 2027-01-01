@@ -1,4 +1,11 @@
-"""What a decision costs, and the alert rule that follows from it."""
+"""What a decision costs, and the alert rule that follows from it.
+
+Sources:
+  Elkan (2001), The Foundations of Cost-Sensitive Learning,
+      https://cseweb.ucsd.edu/~elkan/rescale.pdf
+  Bahnsen et al. (2013), Cost Sensitive Credit Card Fraud Detection Using Bayes Minimum Risk, where
+      a missed fraud costs its amount, https://doi.org/10.1109/ICMLA.2013.68
+"""
 
 from __future__ import annotations
 

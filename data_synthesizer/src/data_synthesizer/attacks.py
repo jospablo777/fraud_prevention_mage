@@ -6,6 +6,16 @@ scheme, which is an assumption of this module (`SCHEMES`).
 
 `imitation` is the chance that a fraudster copies one habit of the cardholder: the place,
 the device, the shop or the hour. The higher it is, the harder the fraud is to see.
+
+Sources of the schemes:
+  UK Finance, Annual Fraud Report 2026, pages 23 to 26, on purchases with a stolen number, lost
+      and stolen cards, copies of the magnetic stripe and account takeovers. Page 44 is on
+      remote access,
+      https://www.ukfinance.org.uk/system/files/2026-06/UK%20Finance%20Fraud%20Report%202026.pdf
+  Stripe, on tiny payments that test a card,
+      https://docs.stripe.com/disputes/prevention/card-testing
+  Phua et al. (2010), A Comprehensive Survey of Data Mining-based Fraud Detection Research, on
+      fraudsters who imitate, https://arxiv.org/abs/1009.6119
 """
 
 from __future__ import annotations

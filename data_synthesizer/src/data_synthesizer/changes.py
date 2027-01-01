@@ -2,11 +2,19 @@
 
 A model learns how payments and fraud go together. Then people buy elsewhere, fraudsters
 learn, or a shop sends broken messages. `KINDS` lists the changes that somebody can start,
-in the terms of the literature. docs/monitoring-lab.md names the sources.
+in the terms of the literature.
 
 `Levels` says how much of each kind is in force on a day. The modules that make purchases,
 attacks, messages and reports read it. At level 0 they give the payments of the calm bank,
 bit by bit, and at any level two runs give the same ones.
+
+Sources of the families and the shapes:
+  Gama et al. (2014), A survey on concept drift adaptation, https://doi.org/10.1145/2523813
+  Lu et al. (2018), Learning under Concept Drift: A Review, https://arxiv.org/abs/2004.05785
+  Lipton et al. (2018), Detecting and Correcting for Label Shift with Black Box Predictors,
+      https://arxiv.org/abs/1802.03916
+A comment above a kind says where such a change was seen. None of them gives its size, which is
+a choice for teaching. docs/monitoring-lab.md quotes them.
 """
 
 from __future__ import annotations
@@ -39,13 +47,19 @@ class Kind:
 
 
 KINDS = (
+    # 7% of the day-to-day payments were online in 2019 and 21% in 2024: European Central Bank,
+    # https://www.ecb.europa.eu/stats/ecb_surveys/space/html/ecb.space2024~19d46f0f17.en.html
     Kind(
         "online_shopping",
         DATA_DRIFT,
         "Shopping moves online",
         "Cardholders buy on the internet what they used to buy in shops",
     ),
+    # Prices rose by 11.5% in the European Union in the year up to October 2022: Eurostat,
+    # https://ec.europa.eu/eurostat/en/web/products-euro-indicators/-/2-17112022-ap
     Kind("price_rise", DATA_DRIFT, "Prices rise", "Every purchase costs more"),
+    # Cardholders purchase "differently from the rest of the year" during holidays: Dal Pozzolo
+    # et al. (2018), https://doi.org/10.1109/TNNLS.2017.2736643
     Kind(
         "travel_season",
         DATA_DRIFT,
@@ -58,42 +72,55 @@ KINDS = (
         "New customers arrive",
         "The bank takes over the cards of another bank and knows nothing of their past",
     ),
+    # Professional fraudsters "approximate legal forms": Phua et al. (2010),
+    # https://arxiv.org/abs/1009.6119
     Kind(
         "careful_fraudsters",
         CONCEPT_DRIFT,
         "Fraudsters learn",
         "Fraudsters copy the habits of the cardholder far more often",
     ),
+    # "Sometimes the criminal requests remote access": UK Finance, Annual Fraud Report 2026, p. 44,
+    # https://www.ukfinance.org.uk/system/files/2026-06/UK%20Finance%20Fraud%20Report%202026.pdf
     Kind(
         "remote_access",
         CONCEPT_DRIFT,
         "A new kind of fraud",
         "Fraudsters pay through the cardholder's own phone, which no model has seen",
     ),
+    # Models found in 2020 "that normal has changed": Heaven (2020), MIT Technology Review,
+    # https://www.technologyreview.com/2020/05/11/1001563/covid-pandemic-broken-ai-machine-learning-amazon-retail-fraud-humans-in-the-loop/
     Kind(
         "game_credits",
         CONCEPT_DRIFT,
         "A new habit",
         "Players of a new game buy credits in small, quick payments, as only bots used to do",
     ),
+    # 11% more cases of card fraud in the United Kingdom in 2025: p. 14 of the same report
     Kind(
         "fraud_wave",
         LABEL_SHIFT,
         "A wave of fraud",
         "Fraudsters attack three times as many cards in the usual ways",
     ),
+    # A change of the code "pins the value of a specific int feature to -1": Breck et al. (2019),
+    # https://mlsys.org/Conferences/2019/doc/2019/167.pdf
     Kind(
         "missing_devices",
         BROKEN_DATA,
         "Devices go missing",
         "A new version of the payment page forgets to send the device",
     ),
+    # The type stays right and the meaning changes, which only checks of the values find:
+    # Schelter et al. (2018), https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf
     Kind(
         "amounts_in_cents",
         BROKEN_DATA,
         "Cents for euros",
         "Some shops send their amounts in cents",
     ),
+    # Labels with "a substantial delay, a problem known as verification latency": Dal Pozzolo
+    # et al. (2018), https://doi.org/10.1109/TNNLS.2017.2736643
     Kind(
         "slow_reports",
         LABEL_TROUBLE,

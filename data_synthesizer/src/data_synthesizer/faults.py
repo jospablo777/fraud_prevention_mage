@@ -1,4 +1,11 @@
-"""What goes wrong between a shop and the bank: the payment is right and its message is not."""
+"""What goes wrong between a shop and the bank: the payment is right and its message is not.
+
+Sources:
+  Breck et al. (2019), Data Validation for Machine Learning, on a change of the code that loses
+      a feature, https://mlsys.org/Conferences/2019/doc/2019/167.pdf
+  Schelter et al. (2018), Automating Large-Scale Data Quality Verification, on the checks that
+      find such faults, https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf
+"""
 
 from __future__ import annotations
 

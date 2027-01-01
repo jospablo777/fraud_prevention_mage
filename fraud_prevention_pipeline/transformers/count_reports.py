@@ -1,4 +1,9 @@
-"""Does the scorecard still find the fraud? The reports of the cardholders say so, but late."""
+"""Compares the fraud that cardholders have reported with what is usual so soon after it.
+
+Labels that come late are one of the problems that make the detection of fraud hard: Dal Pozzolo
+et al. (2018), Credit Card Fraud Detection: A Realistic Modeling and a Novel Learning Strategy,
+https://doi.org/10.1109/TNNLS.2017.2736643. docs/decisions.md derives the two statistics.
+"""
 
 import numpy as np
 import pandas as pd

@@ -86,7 +86,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def guard(request: Request, answer) -> Response:
-        """Another web site that is open in the same browser cannot change anything here."""
+        """Another web site that is open in the same browser cannot change anything here.
+
+        Weichselbaum, Protect your resources from web attacks with Fetch Metadata,
+        https://web.dev/articles/fetch-metadata
+        """
         origin = request.headers.get("Sec-Fetch-Site", "none")
         if request.method not in ("GET", "HEAD") and origin not in ("same-origin", "none"):
             return JSONResponse({"detail": "Only this app may do that"}, status.HTTP_403_FORBIDDEN)
@@ -210,7 +214,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 def _if_changed(request: Request, content: dict[str, Any]) -> Response:
-    """The pages ask every few seconds. Without news, the answer is a line."""
+    """The pages ask every few seconds. Without news, the answer is a line.
+
+    RFC 9110, section 13.1.2, https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match
+    """
     body = json.dumps(jsonable_encoder(content), separators=(",", ":"), allow_nan=False).encode()
     tag = f'"{hashlib.blake2b(body, digest_size=12).hexdigest()}"'
     headers = {"ETag": tag, "Cache-Control": "no-cache"}

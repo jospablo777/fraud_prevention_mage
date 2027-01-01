@@ -1,4 +1,12 @@
-"""Fits the monitors of NannyML on the reference and keeps them for the days to come."""
+"""Fits the monitors of NannyML on the reference and keeps them for the days to come.
+
+Sources:
+  NannyML, Univariate Drift Detection,
+      https://nannyml.readthedocs.io/en/stable/how_it_works/univariate_drift_detection.html
+  Białek et al. (2024), Estimating Model Performance Under Covariate Shift Without Labels,
+      https://arxiv.org/abs/2401.08348
+docs/decisions.md says why these distances were chosen.
+"""
 
 import nannyml as nml
 import numpy as np
@@ -13,8 +21,10 @@ if "transformer" not in globals():
 if "test" not in globals():
     from mage_ai.data_preparation.decorators import test
 
-# NannyML counts a feature in 10,000 bins of equal width. The logarithm spreads those with a
-# few very large values over them. It changes no rank, so the statistic stays the same.
+# NannyML counts a feature in 10,000 bins of equal width (its manual says quantiles, its code is at
+# https://github.com/NannyML/nannyml/blob/v0.13.1/nannyml/drift/univariate/methods.py).
+# The logarithm spreads features with a few very large values over the bins. It changes no rank,
+# so the statistic stays the same.
 SKEWED = ("amount", "times_usual_amount", "spent_24h", "minutes_since_last", "travel_kmh")
 
 

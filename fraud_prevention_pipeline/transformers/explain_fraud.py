@@ -1,4 +1,4 @@
-"""How does the fraud of the last week differ from before? Its points say so."""
+"""Compares the fraud of the last week with that of the reference, by the points it got."""
 
 import numpy as np
 import pandas as pd

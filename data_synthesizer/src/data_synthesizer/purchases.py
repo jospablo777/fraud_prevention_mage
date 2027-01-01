@@ -25,6 +25,8 @@ PAUSE_MINUTES = 9.0
 
 USUAL_TIME_SPREAD = 0.1  # of a day's payments
 DAY_TRIPS = 0.03  # share of days in another city of the country
+# Banks may accept a contactless payment without a PIN up to 50 euros: Commission Delegated
+# Regulation (EU) 2018/389, article 11, https://eur-lex.europa.eu/eli/reg_del/2018/389/oj
 CONTACTLESS_LIMIT_CENTS = 5_000
 CONTACTLESS_SHARE = 0.85
 SWIPE_SHARE_HOME, SWIPE_SHARE_ABROAD = 0.01, 0.1

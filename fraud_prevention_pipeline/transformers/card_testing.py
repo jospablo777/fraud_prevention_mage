@@ -1,4 +1,5 @@
 """Finds devices that pay with many cards in a short time, as bots do that test stolen cards.
+Stripe describes such tests, https://docs.stripe.com/disputes/prevention/card-testing
 
 The model looks at one card at a time and sees a single small payment. On the device the
 payments of all those cards come together. If any window of an hour holds payments with

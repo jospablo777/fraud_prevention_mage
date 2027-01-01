@@ -2,7 +2,15 @@
 
    A calm page is gray. Color means something: blue is what was measured now, orange is fraud,
    green is what the cardholder's bank knows to be good, and red and amber are kept for states.
-   Each set of colors was checked against its background for contrast and color blindness. */
+   Each set of colors was checked against its background for contrast and color blindness.
+
+   Sources:
+     Bullemer et al., Why Gray Backgrounds for DCS Operating Displays?, ASM Consortium
+     W3C, Web Content Accessibility Guidelines 2.2, https://www.w3.org/TR/WCAG22/
+     Machado et al. (2009), A Physiologically-based Model for Simulation of Color Vision
+       Deficiency, https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html
+     Ottosson (2020), A perceptual color space for image processing (distances between colors),
+       https://bottosson.github.io/posts/oklab/ */
 
 @font-face {
   font-family: Inter;

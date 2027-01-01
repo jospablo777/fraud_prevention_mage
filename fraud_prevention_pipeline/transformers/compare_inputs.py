@@ -1,4 +1,4 @@
-"""Do payments look as before? NannyML compares each feature with the reference."""
+"""Compares each feature of a day with the reference, by the distances of NannyML."""
 
 import numpy as np
 import pandas as pd
@@ -21,7 +21,9 @@ SKEWED = ("amount", "times_usual_amount", "spent_24h", "minutes_since_last", "tr
 # no feature moved by more than 0.03.
 SMALLEST_SHIFT = 0.04
 
-# Chance alone moves a feature by more than 2 / sqrt(number of values) on one day in 1,500.
+# Chance alone moves a feature by more than 2 / sqrt(number of values) on one day in 1,500 or
+# fewer: Massart (1990), The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality,
+# https://doi.org/10.1214/aop/1176990746
 # With 47,000 payments a day that is 0.01. It matters for a small bank.
 CHANCE = 2.0
 
@@ -33,6 +35,9 @@ def compare_inputs(payments: pd.DataFrame, facts: dict, *args, **kwargs) -> pd.D
     For a number it is the Kolmogorov-Smirnov statistic, for a name the L-infinity distance.
     Both say the same: at least this share of the payments moved to other values. NannyML
     leaves missing values out, so a change of their share counts here as well.
+
+    https://nannyml.readthedocs.io/en/stable/how_it_works/univariate_drift_detection.html
+    defines both.
     """
     calculator = FilesystemStore(root_path=facts["folder"]).load(
         filename="inputs.pkl", as_type=UnivariateDriftCalculator

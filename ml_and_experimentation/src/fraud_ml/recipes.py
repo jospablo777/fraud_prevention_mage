@@ -1,4 +1,13 @@
-"""The candidate models. Each recipe returns a function from payments to probabilities."""
+"""The candidate models. Each recipe returns a function from payments to probabilities.
+
+Sources of the scorecard and of the boosted trees:
+  Lou et al. (2013), Accurate Intelligible Models with Pairwise Interactions,
+      https://doi.org/10.1145/2487575.2487579
+  Nori et al. (2019), InterpretML: A Unified Framework for Machine Learning Interpretability,
+      https://arxiv.org/abs/1909.09223
+  Prokhorenkova et al. (2018), CatBoost: unbiased boosting with categorical features,
+      https://arxiv.org/abs/1706.09516
+"""
 
 from __future__ import annotations
 
@@ -25,7 +34,8 @@ NAMES = ("channel", "category")
 NUMBERS = tuple(name for name in FEATURES if name not in NAMES)
 
 # Fraud is one payment in 600. Two fifths of the genuine ones, with a higher weight, give the
-# same probabilities in less than half of the time.
+# same probabilities in less than half of the time. Without the weight the probabilities would be
+# too high: Dal Pozzolo et al. (2015), https://doi.org/10.1109/SSCI.2015.33
 GENUINE_KEPT = 0.4
 
 SEED = 42

@@ -16,7 +16,10 @@ if "test" not in globals():
 @transformer
 def evidently_report(payments: pd.DataFrame, *args, day: str, **kwargs) -> dict:
     """Evidently compares each feature with a distance of its own choice, here Jensen-Shannon
-    for all of them, so that one threshold fits numbers and names."""
+    for all of them, so that one threshold fits numbers and names.
+
+    0.1 is Evidently's default for it, https://docs.evidentlyai.com/metrics/customize_data_drift
+    """
     then = pd.read_parquet(folder() / current().version / "sample.parquet")
     columns = [*NUMBERS, SCORE, *TEXTS]
     definition = DataDefinition(

@@ -3,6 +3,12 @@
 The score of a payment is a sum: points for the value of each feature, and points for a few
 pairs of features that say more together. `fraud_ml` fits the tables. This module reads them,
 so the parts of the sum are the explanation of the score.
+
+Sources of this kind of model:
+  Lou et al. (2013), Accurate Intelligible Models with Pairwise Interactions,
+      https://doi.org/10.1145/2487575.2487579
+  Nori et al. (2019), InterpretML: A Unified Framework for Machine Learning Interpretability,
+      https://arxiv.org/abs/1909.09223
 """
 
 from __future__ import annotations

@@ -1,4 +1,9 @@
-"""Metrics on payments the model has not seen, with bootstrap intervals."""
+"""Metrics on payments the model has not seen, with bootstrap intervals.
+
+Fraud is rare, so the curve of precision and recall says more than the one behind the ROC AUC: Saito
+and Rehmsmeier (2015), The Precision-Recall Plot Is More Informative than the ROC Plot When
+Evaluating Binary Classifiers on Imbalanced Datasets, https://doi.org/10.1371/journal.pone.0118432
+"""
 
 from __future__ import annotations
 
@@ -42,8 +47,9 @@ def evaluate(
 ) -> dict[str, Any]:
     """Ranking, calibration and the outcome of the alerts, with 95% intervals.
 
-    The payments of an attack resemble each other, so the bootstrap draws whole cards. The
-    real payments do not say which card made them. There it draws single payments.
+    The payments of an attack resemble each other, so the bootstrap draws whole cards (Field and
+    Welsh 2007, Bootstrapping clustered data, https://doi.org/10.1111/j.1467-9868.2007.00593.x).
+    The real payments do not say which card made them. There it draws single payments.
     """
     losses = policy.losses(is_fraud, amount, alerts)
     rng = np.random.default_rng(0)

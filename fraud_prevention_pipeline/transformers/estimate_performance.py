@@ -1,4 +1,11 @@
-"""How much fraud does the scorecard find? Its own scores give an estimate before any report."""
+"""Estimates from the scores alone how much fraud the scorecard finds, before any report.
+
+Sources:
+  Białek et al. (2024), Estimating Model Performance Under Covariate Shift Without Labels,
+      https://arxiv.org/abs/2401.08348
+  NannyML, Estimation of Performance of the Monitored Model,
+      https://nannyml.readthedocs.io/en/stable/how_it_works/performance_estimation.html
+"""
 
 import pandas as pd
 from nannyml import CBPE

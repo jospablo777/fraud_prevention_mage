@@ -1,4 +1,12 @@
-"""Is the data whole? Evidently tests the payments of each day, and SQL looks at each shop."""
+"""Tests whether the data is whole: all payments of a day with Evidently, each shop with SQL.
+
+Sources:
+  Breck et al. (2019), Data Validation for Machine Learning,
+      https://mlsys.org/Conferences/2019/doc/2019/167.pdf
+  Schelter et al. (2018), Automating Large-Scale Data Quality Verification,
+      https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf
+  Evidently, documentation, https://docs.evidentlyai.com
+"""
 
 import json
 

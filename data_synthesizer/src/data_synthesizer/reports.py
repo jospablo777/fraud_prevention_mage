@@ -1,6 +1,7 @@
 """When somebody tells the bank that a payment was fraud.
 
-A label arrives hours or days after the payment, and some never arrive. The shares and
+A label arrives hours or days after the payment, and some never arrive. Dal Pozzolo et al. (2018)
+call this verification latency, https://doi.org/10.1109/TNNLS.2017.2736643. The shares and the
 delays are assumptions, because the data set has labels without their time.
 """
 

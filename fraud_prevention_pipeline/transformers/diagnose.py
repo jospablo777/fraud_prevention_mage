@@ -1,4 +1,12 @@
-"""What is wrong, since when, and what to do about it."""
+"""What is wrong, since when, and what to do about it.
+
+An alarm asks somebody to act. An input that moved is no alarm, because people learn to ignore a
+monitor that calls for nothing. Sources:
+  Ewaschuk (2016), Monitoring Distributed Systems, "Every page should be actionable",
+      https://sre.google/sre-book/monitoring-distributed-systems/
+  Shankar et al. (2023), Moving Fast With Broken Data, on alerts that engineers silenced,
+      https://arxiv.org/abs/2303.06094
+"""
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass

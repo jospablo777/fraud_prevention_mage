@@ -4,6 +4,10 @@ The data set is the credit card fraud collection of the ULB Machine Learning Gro
 284,807 payments, 492 of them fraud. `V1` to `V28` are principal components, so the
 original meaning of each column is not public. The time, the amount and the label are, and
 the simulator is calibrated on them.
+
+Dal Pozzolo et al. (2015), Calibrating Probability with Undersampling for Unbalanced
+Classification, https://doi.org/10.1109/SSCI.2015.33. The data set has a page at
+https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud
 """
 
 from __future__ import annotations

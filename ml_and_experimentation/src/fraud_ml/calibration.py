@@ -50,7 +50,11 @@ def relative_variance(seconds: np.ndarray, trend_seconds: float = 900) -> np.nda
 
 
 def wandering_rate(window: np.ndarray, variance: float, memory: float) -> np.ndarray:
-    """Relative variance of an Ornstein-Uhlenbeck rate averaged over a window."""
+    """Relative variance of an Ornstein-Uhlenbeck rate averaged over a window.
+
+    Uhlenbeck and Ornstein (1930), On the Theory of the Brownian Motion,
+    https://doi.org/10.1103/PhysRev.36.823
+    """
     ratio = memory / window
     return variance * 2 * ratio * (1 - ratio * (1 - np.exp(-1 / ratio)))
 

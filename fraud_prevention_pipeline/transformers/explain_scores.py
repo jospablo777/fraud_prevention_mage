@@ -1,4 +1,4 @@
-"""Does the scorecard decide as before? The points of each feature say what moved the scores."""
+"""Measures how far the scores of a day moved, and by the points which features moved them."""
 
 import numpy as np
 import pandas as pd

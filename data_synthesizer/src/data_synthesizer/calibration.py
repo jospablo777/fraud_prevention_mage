@@ -1,4 +1,8 @@
-"""Parameters measured on real payments, written by `fraud_ml.calibration`."""
+"""Parameters measured on real payments, written by `fraud_ml.calibration`.
+
+The payments are those of Dal Pozzolo et al. (2015), Calibrating Probability with Undersampling
+for Unbalanced Classification, https://doi.org/10.1109/SSCI.2015.33
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,6 @@
-// The first page: one sentence on how things stand, then where to look.
+// The first page: one sentence on how things stand, then where to look. "Overview first, zoom and
+// filter, then details-on-demand": Shneiderman (1996), The Eyes Have It: A Task by Data Type
+// Taxonomy for Information Visualizations, https://doi.org/10.1109/VL.1996.545307
 import { html } from "../kit/dom.js";
 import { ago, count, day as dayName, dayShort, decimal, euros, many, moment, share, short } from "../kit/format.js";
 import { address, useData } from "../kit/live.js";
