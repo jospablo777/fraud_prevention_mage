@@ -1,8 +1,9 @@
-"""Diagrams of single components: the web app, the simulator and the training."""
+"""Diagrams of single components: the web app, its colors, the simulator and the training."""
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from drawing import Drawing
@@ -11,6 +12,7 @@ from theme import Theme
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / "ml_and_experimentation/reports/model.json"
 SCORECARD = ROOT / "fraud_prevention_pipeline/models/scorecard.json"
+STYLE = ROOT / "web_kit/kit/base.css"
 
 
 def watch(theme: Theme) -> Drawing:
@@ -234,4 +236,28 @@ def training(theme: Theme) -> Drawing:
     return d
 
 
-DIAGRAMS = (watch, bank_service, training)
+def colors(theme: Theme) -> Drawing:
+    """The style sheet has the light colors first and the dark ones last."""
+    d = Drawing(1240, 232, theme, "The colors of the two web apps and what each one means")
+    found = re.findall(r"--([a-z-]+): (#[0-9a-f]{6});", STYLE.read_text())
+    values = dict(found if theme.name == "dark" else reversed(found))
+    meanings = (
+        ("gray", ("usual, and what", "was there before")),
+        ("blue", ("measured now,", "or selected")),
+        ("orange", ("fraud and alerts",)),
+        ("green", ("low risk,", "or lowers it")),
+        ("watch", ("medium risk,", "or a change")),
+        ("alarm", ("high risk, or", "needs attention")),
+        ("violet", ("unusual, which is", "no level of risk")),
+    )
+    for number, (name, meaning) in enumerate(meanings):
+        x = 20 + number * 173
+        d.card(x, 20, 162, 192)
+        d.bar(x + 12, 32, 138, 54, values[name], radius=8)
+        d.text(x + 14, 114, f"--{name}", size=15, mono=True)
+        d.text(x + 14, 137, values[name], size=15, mono=True, soft=True)
+        d.lines(x + 14, 168, meaning, size=16, step=21)
+    return d
+
+
+DIAGRAMS = (watch, colors, bank_service, training)

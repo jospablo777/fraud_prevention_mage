@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 662" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" role="img" aria-labelledby="title">
+<title id="title">What commits together, and what three crashes leave behind</title>
+<style>
+.flow { stroke-dasharray: 2 10; }
+.moving { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow { animation: flow 0.8s linear infinite; }
+  .moving { display: inline; }
+  .still { display: none; }
+}
+@keyframes flow { to { stroke-dashoffset: -12; } }
+</style>
+<defs><marker id="head-00a884" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#00a884" stroke="#00a884" stroke-linejoin="round"/></marker><marker id="head-257de0" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#257de0" stroke="#257de0" stroke-linejoin="round"/></marker><marker id="head-8c8c8c" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 Z" fill="#8c8c8c" stroke="#8c8c8c" stroke-linejoin="round"/></marker></defs>
+<rect x="20" y="20" width="1200" height="196" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="44" y="54" font-size="19" fill="#191919" text-anchor="start" font-weight="700">A transaction of score_payments</text>
+<text x="1196" y="54" font-size="16" fill="#5f6670" text-anchor="end">up to 2,000 payments at a time</text>
+<path d="M44 109 H150 A9 19.0 0 0 1 150 147 H44 A9 19.0 0 0 1 44 109 Z" fill="#f6f8fa" stroke="#257de0" stroke-width="2"/><ellipse cx="150" cy="128.0" rx="9" ry="19.0" fill="#257de0" fill-opacity="0.22" stroke="#257de0" stroke-width="2"/>
+<text x="90.25" y="133.5" font-size="15" fill="#191919" text-anchor="middle" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">payments</text>
+<path d="M159 128 L188 128" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-257de0)"/>
+<path d="M159 128 L188 128" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<rect x="194" y="95" width="226" height="66" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<svg x="204" y="108" width="40" height="40" viewBox="0 0 256 256"><path d="M240,128l-48,40H64L16,128,64,88H192Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z"/></svg>
+<text x="252" y="123" font-size="15" fill="#191919" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">five blocks</text>
+<text x="252" y="145" font-size="15" fill="#5f6670" text-anchor="start">features, score, reasons</text>
+<path d="M420 128 L450 128" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-257de0)"/>
+<path d="M420 128 L450 128" fill="none" stroke="#257de0" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<rect x="456" y="82" width="560" height="92" rx="14" fill="none" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="6 6"/>
+<svg x="491" y="92" width="42" height="42" viewBox="0 0 256 256"><path d="M56,88l32,80c0,17.67-20,24-32,24s-32-6.33-32-24ZM200,56l-32,80c0,17.67,20,24,32,24s32-6.33,32-24Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M239.43,133l-32-80h0a8,8,0,0,0-9.16-4.84L136,62V40a8,8,0,0,0-16,0V65.58L54.26,80.19A8,8,0,0,0,48.57,85h0v.06L16.57,165a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32a7.92,7.92,0,0,0-.57-3L66.92,93.77,120,82V208H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16H136V78.42L187,67.1,160.57,133a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32A7.92,7.92,0,0,0,239.43,133ZM56,184c-7.53,0-22.76-3.61-23.93-14.64L56,109.54l23.93,59.82C78.76,180.39,63.53,184,56,184Zm144-32c-7.53,0-22.76-3.61-23.93-14.64L200,77.54l23.93,59.82C222.76,148.39,207.53,152,200,152Z"/></svg>
+<text x="512" y="158" font-size="16" fill="#191919" text-anchor="middle">scores</text>
+<svg x="603" y="92" width="42" height="42" viewBox="0 0 256 256"><path d="M208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,147.81,56,112a72,72,0,0,1,144,0c0,35.82,8.3,56.6,14.9,68A8,8,0,0,1,208,192Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M224,71.1a8,8,0,0,1-10.78-3.42,94.13,94.13,0,0,0-33.46-36.91,8,8,0,1,1,8.54-13.54,111.46,111.46,0,0,1,39.12,43.09A8,8,0,0,1,224,71.1ZM35.71,72a8,8,0,0,0,7.1-4.32A94.13,94.13,0,0,1,76.27,30.77a8,8,0,1,0-8.54-13.54A111.46,111.46,0,0,0,28.61,60.32,8,8,0,0,0,35.71,72Zm186.1,103.94A16,16,0,0,1,208,200H167.2a40,40,0,0,1-78.4,0H48a16,16,0,0,1-13.79-24.06C43.22,160.39,48,138.28,48,112a80,80,0,0,1,160,0C208,138.27,212.78,160.38,221.81,175.94ZM150.62,200H105.38a24,24,0,0,0,45.24,0ZM208,184c-10.64-18.27-16-42.49-16-72a64,64,0,0,0-128,0c0,29.52-5.38,53.74-16,72Z"/></svg>
+<text x="624" y="158" font-size="16" fill="#191919" text-anchor="middle">alerts</text>
+<svg x="715" y="92" width="42" height="42" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#8c8c8c" opacity="0.38"/><path fill="#191919" d="M165.66,101.66,139.31,128l26.35,26.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<text x="736" y="158" font-size="16" fill="#191919" text-anchor="middle">refusals</text>
+<svg x="827" y="92" width="42" height="42" viewBox="0 0 256 256"><path d="M216,80c0,26.51-39.4,48-88,48S40,106.51,40,80s39.4-48,88-48S216,53.49,216,80Z" fill="#257de0" opacity="0.38"/><path fill="#191919" d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64ZM69.61,53.08C85.07,44.65,105.81,40,128,40s42.93,4.65,58.39,13.08C200.12,60.57,208,70.38,208,80s-7.88,19.43-21.61,26.92C170.93,115.35,150.19,120,128,120s-42.93-4.65-58.39-13.08C55.88,99.43,48,89.62,48,80S55.88,60.57,69.61,53.08ZM186.39,202.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"/></svg>
+<text x="848" y="158" font-size="16" fill="#191919" text-anchor="middle">new profiles</text>
+<svg x="939" y="92" width="42" height="42" viewBox="0 0 256 256"><path d="M229.66,98.34,172.39,155.8c11.46,22.93-1.72,45.86-10.11,57a8,8,0,0,1-12,.83L42.34,105.76A8,8,0,0,1,43,93.85c29.65-23.92,57.4-10,57.4-10l57.27-57.46a8,8,0,0,1,11.31,0L229.66,87A8,8,0,0,1,229.66,98.34Z" fill="#8c8c8c" opacity="0.38"/><path fill="#191919" d="M235.32,81.37,174.63,20.69a16,16,0,0,0-22.63,0L98.37,74.49c-10.66-3.34-35-7.37-60.4,13.14a16,16,0,0,0-1.29,23.78L85,159.71,42.34,202.34a8,8,0,0,0,11.32,11.32L96.29,171l48.29,48.29A16,16,0,0,0,155.9,224c.38,0,.75,0,1.13,0a15.93,15.93,0,0,0,11.64-6.33c19.64-26.1,17.75-47.32,13.19-60L235.33,104A16,16,0,0,0,235.32,81.37ZM224,92.69h0l-57.27,57.46a8,8,0,0,0-1.49,9.22c9.46,18.93-1.8,38.59-9.34,48.62L48,100.08c12.08-9.74,23.64-12.31,32.48-12.31A40.13,40.13,0,0,1,96.81,91a8,8,0,0,0,9.25-1.51L163.32,32,224,92.68Z"/></svg>
+<text x="960" y="158" font-size="16" fill="#191919" text-anchor="middle">the position</text>
+<text x="736" y="200" font-size="16" fill="#5f6670" text-anchor="middle">No other stream sees any of it before the commit</text>
+<path d="M1016 128 L1052 128" fill="none" stroke="#00a884" stroke-linecap="round" stroke-width="3" stroke-opacity="0.35" marker-end="url(#head-00a884)"/>
+<path d="M1016 128 L1052 128" fill="none" stroke="#00a884" stroke-linecap="round" stroke-width="4.5" class="flow"/>
+<svg x="1060" y="102" width="52" height="52" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#00a884" opacity="0.38"/><path fill="#191919" d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<text x="1120" y="122" font-size="16" fill="#191919" text-anchor="start">all of it</text>
+<text x="1120" y="144" font-size="16" fill="#191919" text-anchor="start">at once</text>
+<rect x="20" y="236" width="1200" height="126" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="44" y="276" font-size="17" fill="#191919" text-anchor="start" font-weight="700">A crash before the commit</text>
+<text x="44" y="301" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">score_payments</text>
+<text x="44" y="323" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">detect_card_testing</text>
+<text x="44" y="345" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">archive_scores</text>
+<svg x="616" y="262" width="48" height="48" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M165.66,101.66,139.31,128l26.35,26.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<path d="M672 286 L746 286" fill="none" stroke="#8c8c8c" stroke-linecap="round" stroke-width="2" stroke-dasharray="7 7" marker-end="url(#head-8c8c8c)"/>
+<svg x="1060" y="262" width="48" height="48" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#00a884" opacity="0.38"/><path fill="#191919" d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<text x="1116" y="282" font-size="16" fill="#191919" text-anchor="start">each row</text>
+<text x="1116" y="303" font-size="16" fill="#191919" text-anchor="start">once</text>
+<rect x="330" y="264" width="134" height="44" rx="10" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="397" y="292" font-size="17" fill="#191919" text-anchor="middle">batch 1</text>
+<rect x="474" y="264" width="134" height="44" rx="10" fill="none" stroke="#8c8c8c" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="541" y="292" font-size="17" fill="#5f6670" text-anchor="middle">batch 2</text>
+<rect x="754" y="264" width="134" height="44" rx="10" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="821" y="292" font-size="17" fill="#191919" text-anchor="middle">batch 2</text>
+<rect x="898" y="264" width="134" height="44" rx="10" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="965" y="292" font-size="17" fill="#191919" text-anchor="middle">batch 3</text>
+<text x="330" y="338" font-size="16" fill="#5f6670" text-anchor="start">Nothing of batch 2 is visible</text>
+<text x="754" y="338" font-size="16" fill="#5f6670" text-anchor="start">It is read again, with the profiles of batch 1</text>
+<rect x="20" y="376" width="1200" height="126" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="44" y="416" font-size="17" fill="#191919" text-anchor="start" font-weight="700">A crash after the commit</text>
+<text x="44" y="441" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">score_payments</text>
+<text x="44" y="463" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">detect_card_testing</text>
+<text x="44" y="485" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">archive_scores</text>
+<svg x="616" y="402" width="48" height="48" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M165.66,101.66,139.31,128l26.35,26.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<path d="M672 426 L746 426" fill="none" stroke="#8c8c8c" stroke-linecap="round" stroke-width="2" stroke-dasharray="7 7" marker-end="url(#head-8c8c8c)"/>
+<svg x="1060" y="402" width="48" height="48" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#00a884" opacity="0.38"/><path fill="#191919" d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<text x="1116" y="422" font-size="16" fill="#191919" text-anchor="start">each row</text>
+<text x="1116" y="443" font-size="16" fill="#191919" text-anchor="start">once</text>
+<rect x="330" y="404" width="134" height="44" rx="10" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="397" y="432" font-size="17" fill="#191919" text-anchor="middle">batch 1</text>
+<rect x="474" y="404" width="134" height="44" rx="10" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="541" y="432" font-size="17" fill="#191919" text-anchor="middle">batch 2</text>
+<rect x="754" y="404" width="134" height="44" rx="10" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="821" y="432" font-size="17" fill="#191919" text-anchor="middle">batch 3</text>
+<rect x="898" y="404" width="134" height="44" rx="10" fill="#ffffff" stroke="#257de0" stroke-width="1.5"/>
+<text x="965" y="432" font-size="17" fill="#191919" text-anchor="middle">batch 4</text>
+<text x="330" y="478" font-size="16" fill="#5f6670" text-anchor="start">The results and the position are there</text>
+<text x="754" y="478" font-size="16" fill="#5f6670" text-anchor="start">So the stream goes on with batch 3</text>
+<rect x="20" y="516" width="1200" height="126" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="44" y="556" font-size="17" fill="#191919" text-anchor="start" font-weight="700">A crash between two stores</text>
+<text x="44" y="581" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">store_alerts</text>
+<text x="44" y="603" font-size="15" fill="#5f6670" text-anchor="start" font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">store_reports</text>
+<svg x="616" y="542" width="48" height="48" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#f47230" opacity="0.38"/><path fill="#191919" d="M165.66,101.66,139.31,128l26.35,26.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<path d="M672 566 L746 566" fill="none" stroke="#8c8c8c" stroke-linecap="round" stroke-width="2" stroke-dasharray="7 7" marker-end="url(#head-8c8c8c)"/>
+<svg x="1060" y="542" width="48" height="48" viewBox="0 0 256 256"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" fill="#00a884" opacity="0.38"/><path fill="#191919" d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></svg>
+<text x="1116" y="562" font-size="16" fill="#191919" text-anchor="start">each row</text>
+<text x="1116" y="583" font-size="16" fill="#191919" text-anchor="start">once</text>
+<rect x="330" y="544" width="58" height="44" rx="10" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<text x="359.0" y="571" font-size="15" fill="#191919" text-anchor="middle">rows</text>
+<rect x="390" y="544" width="74" height="44" rx="10" fill="#ffffff" stroke="#8c8c8c" stroke-width="1.5"/>
+<text x="427.0" y="571" font-size="15" fill="#191919" text-anchor="middle">position</text>
+<rect x="474" y="544" width="58" height="44" rx="10" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<text x="503.0" y="571" font-size="15" fill="#191919" text-anchor="middle">rows</text>
+<rect x="534" y="544" width="74" height="44" rx="10" fill="none" stroke="#8c8c8c" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="571.0" y="571" font-size="15" fill="#5f6670" text-anchor="middle">position</text>
+<rect x="754" y="544" width="58" height="44" rx="10" fill="none" stroke="#8c8c8c" stroke-width="1.5" stroke-dasharray="6 6"/>
+<text x="783.0" y="571" font-size="15" fill="#5f6670" text-anchor="middle">rows</text>
+<rect x="814" y="544" width="74" height="44" rx="10" fill="#ffffff" stroke="#8c8c8c" stroke-width="1.5"/>
+<text x="851.0" y="571" font-size="15" fill="#191919" text-anchor="middle">position</text>
+<rect x="898" y="544" width="58" height="44" rx="10" fill="#ffffff" stroke="#f47230" stroke-width="1.5"/>
+<text x="927.0" y="571" font-size="15" fill="#191919" text-anchor="middle">rows</text>
+<rect x="958" y="544" width="74" height="44" rx="10" fill="#ffffff" stroke="#8c8c8c" stroke-width="1.5"/>
+<text x="995.0" y="571" font-size="15" fill="#191919" text-anchor="middle">position</text>
+<text x="330" y="618" font-size="16" fill="#5f6670" text-anchor="start">The rows of batch 2 are stored, its position is not</text>
+<text x="754" y="618" font-size="16" fill="#5f6670" text-anchor="start">It comes again. The table skips each known key</text>
+</svg>

@@ -175,7 +175,7 @@ For a comparison, 15 changes were added to the hours of a bank that ran for five
 | Page's test, every hour alike | 134 of 134, in 3 hours | 459 of 466, in 4 hours | 12 of 563 |
 | Page's test, hours weighted | 134 of 134, in 3 hours | 466 of 466, in 4 hours | 2 of 563 |
 
-The times are medians. At night there are few payments and each share varies more, so a night could look like the end of a change. The third row gives such hours less weight.
+The times are medians. [Monitoring](monitoring.md#from-hour-to-hour) shows the test at work on one fault. At night there are few payments and each share varies more, so a night could look like the end of a change. The third row gives such hours less weight.
 
 A change can also pause. The players of a new game buy their credits by day, and a quiet night looked like the end. So the test expects more alerts only where there are more payments, and from the second day on it compares with the same hours of the day before. If they were as quiet, the change goes on.
 
@@ -292,6 +292,11 @@ Colors have two known weaknesses:
 
 The scorecard adds points of log-odds, and one point multiplies the odds of fraud by 2.7. For a payment at 1% that is 1.7 percentage points, for one at 50% it is 23. So "+1 point" tells an analyst little.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/charts/one-point-dark.svg">
+  <img alt="The probability of fraud by the sum of the points, an S-shaped curve through the zones of low, medium and high risk. One more point adds 1.7 percentage points at 1%, 20 at 20%, 23 at 50% and 3.1 at 95%." src="images/charts/one-point-light.svg">
+</picture>
+
 | Option | For | Against |
 | --- | --- | --- |
 | The points as they are | exact, and they add up | The unit is log-odds |
@@ -382,7 +387,7 @@ The study compared four orders, here with time for 20 reviews a day:
 | The largest expected loss first | 8.6 | €3,172 |
 | The newest first | 8.1 | €1,128 |
 
-The second one is the default in both apps. Nine of ten reviews then stop a theft, and the money is 77% of the most that an order reached. With 100 reviews a day the first three differ by less than 2%. The price is a case just below 50% with a large amount, which waits behind every red one. Sorting by loss is one click away, and the browser remembers it.
+The second one is the default in both apps. Nine of ten reviews then stop a theft, and the money is 77% of the most that an order reached. With 100 reviews a day the first three differ by less than 2% ([chart](interpretation.md#which-case-comes-first)). The price is a case just below 50% with a large amount, which waits behind every red one. Sorting by loss is one click away, and the browser remembers it.
 
 ### Unusual is a label, and no part of the score
 
@@ -445,6 +450,11 @@ An analyst can design a rule and test it on all stored payments within a second.
 Delta Lake stores the scored payments as Parquet files, with a log that says which of them count. DuckDB queries these files. A database file of DuckDB could do both jobs, and it is faster: a sum over 1.39 million payments takes 1 ms from such a file and 10 ms from the Delta table.
 
 The choice depends on who uses the payments at the same time. `archive_scores` adds new ones every five seconds, and the other services read from containers of their own. For its database file, DuckDB describes two modes. In one, "one process can both read and write to the database". In the other, several processes can read and none can write [[32](#references)]. In a test with version 2.0.1, a second process could not even read while the first one had the file open for writing.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/one-writer-dark.svg">
+  <img alt="Two ways to store the payments. In a database file of DuckDB, archive_scores holds the only file open for writing, and the monitoring, the case analysis, the Case desk and the dashboard cannot open it. In a Delta table it adds a file and a line in a log, and the four read the last complete version." src="images/diagrams/one-writer-light.svg">
+</picture>
 
 The same page names two ways around this, a server mode and the format DuckLake with its catalog in PostgreSQL. Both would work here. With a Delta table a reader only opens files, and the stream commits its position in Kafka together with them, so no payment is stored twice after a crash. Old days go by deleting their folder, and other tools can read the files as well.
 

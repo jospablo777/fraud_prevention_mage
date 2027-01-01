@@ -13,6 +13,7 @@ from math import exp, log10
 from pathlib import Path
 from random import Random
 
+import architecture_diagrams
 import case_diagrams
 import component_diagrams
 import monitoring_diagrams
@@ -642,6 +643,7 @@ DIAGRAMS: tuple[Callable[[Theme], Drawing], ...] = (
     simulator,
     timeline,
     payment,
+    *architecture_diagrams.DIAGRAMS,
     *monitoring_diagrams.DIAGRAMS,
     *case_diagrams.DIAGRAMS,
     *component_diagrams.DIAGRAMS,
