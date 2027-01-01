@@ -43,10 +43,10 @@ Python starts worker processes on Linux in another way since 3.14. Before that i
 
 ## Use another version
 
-In the folder of a project:
+Each project names its version in `.python-version`. This variable comes first, for all `uv` and `make` commands of the shell:
 
 ```bash
-uv sync --python 3.14
+export UV_PYTHON=3.14
 ```
 
 For an image, except that of the monitoring:
