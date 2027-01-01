@@ -61,6 +61,7 @@ The project
 - An app that runs without a container listens on 127.0.0.1, like the ports of the containers. Before, other computers in the network could reach it.
 - `make check` needs 0.5 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
 - All ten containers together need 3.2 GB of memory, so 4 GB for Docker are still enough.
+- PostgreSQL may use 384 MB in place of 256. That is enough for a bank that runs for months.
 - New pages: components, decisions, monitoring, the lab, from a score to a decision, CatBoost's tools, and a tutorial in which you decide two cases. Methods, numbers and ideas from elsewhere have a list of sources at the end of a page, and a comment where the code uses them.
 
 ## 2.0.2 (December 2026)

@@ -211,6 +211,8 @@ One database with four schemas. [schema.sql](../infra/postgres/schema.sql) creat
 
 While the database is away, `store_alerts` and `store_reports` try again until it answers. The messages stay in Kafka until then.
 
+After five simulated months the largest tables had 66 MB (`analysis.cases`) and 50 MB (`alerts`). PostgreSQL cleans up to three tables at the same time and reads a sample of 30,000 rows from each. With the largest ones that came to 280 MB. Its limit is 384 MB, because it does not grow further with more rows.
+
 ## The table of scored payments
 
 A folder in the volume `lake`, in the format of [Delta Lake](https://delta.io): Parquet files and a log that says which of them count. It holds each payment with its 17 features, its score, the limit that was in force and the times of its way through the system.

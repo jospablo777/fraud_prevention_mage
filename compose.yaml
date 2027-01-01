@@ -80,7 +80,10 @@ services:
       interval: 2s
       timeout: 2s
       retries: 30
-    mem_limit: 256m
+    # 128 MB of it are shared buffers. Up to three workers clean tables at the same time, each
+    # with memory of its own. After five simulated months that came to 280 MB.
+    # https://www.postgresql.org/docs/19/runtime-config-resource.html
+    mem_limit: 384m
     restart: unless-stopped
     logging: *logging
 
