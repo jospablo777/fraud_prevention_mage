@@ -180,6 +180,9 @@ main > .page { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
 .note .icon { margin-top: 1px; color: var(--blue); }
 .note p + p, .note .sources { margin-top: 6px; }
 .note .sources { font-size: 12px; }
+.trouble { position: sticky; top: 8px; z-index: 20; display: flex; align-items: center; gap: 10px; max-width: 1240px; margin: 0 auto 16px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--alarm-line); background: var(--alarm-soft); }
+.trouble .icon { color: var(--alarm); }
+.trouble p { flex: 1; }
 .empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 48px 24px; }
 .empty .icon { color: var(--faint); }
 .empty .soft { max-width: 52ch; }

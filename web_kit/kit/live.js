@@ -13,9 +13,9 @@ export const route = () => ({
   query: Object.fromEntries(new URLSearchParams(location.search)),
 });
 
-/** The address of a page. `change` is added to what is selected, and null removes a value. */
+/** The address of a page. `change` is added to what is selected, and null or "" removes a value. */
 export function address(page, change = {}) {
-  const query = Object.entries({ ...route().query, ...change }).filter(([, value]) => value ?? false);
+  const query = Object.entries({ ...route().query, ...change }).filter(([, value]) => value || value === 0);
   const search = new URLSearchParams(query).toString();
   return `/${page}${search && `?${search}`}`;
 }
@@ -26,7 +26,11 @@ export function go(url, { replace = false } = {}) {
   history[replace ? "replaceState" : "pushState"](null, "", url);
   if (route().page !== page) scrollTo(0, 0);
   tell();
+  if (location.hash) requestAnimationFrame(toTarget); // once the page is drawn
 }
+
+/** Brings the part of the page into view that the address names after "#". */
+export const toTarget = () => document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
 export function useRoute() {
   useWatched(watchers);
@@ -55,6 +59,9 @@ async function request(url, { method = "GET", body, type = "application/json", t
     headers,
     cache: "no-store",
     body: body === undefined || typeof body === "string" ? body : JSON.stringify(body),
+  }).catch(() => {
+    // Each browser has other words for it, such as "Failed to fetch" and "Load failed".
+    throw new Error("The server of this page does not answer");
   });
   if (response.status === 304) return { same: true };
   const text = await response.text();
@@ -71,9 +78,10 @@ const readable = (detail) =>
   Array.isArray(detail) ? detail.map((one) => `${one.loc?.at(-1)}: ${one.msg}`).join("\n") : detail;
 
 const known = new Map();
+const worried = new Set(); // who shows that a request failed
 
 function entryOf(url) {
-  if (!known.has(url)) known.set(url, { watchers: new Set(), data: undefined, error: null, request: null });
+  if (!known.has(url)) known.set(url, { url, watchers: new Set(), data: undefined, error: null, request: null, loaded: 0 });
   return known.get(url);
 }
 
@@ -84,20 +92,34 @@ export function refresh(url) {
   entry.request ??= request(url, { tag: entry.tag })
     .then(
       ({ same, content, tag }) => {
-        const news = !same || entry.error;
+        const failed = entry.error;
         if (!same) Object.assign(entry, { data: content, tag });
-        entry.error = null;
-        if (news) show();
+        Object.assign(entry, { error: null, loaded: Date.now() });
+        if (!same || failed) show();
+        if (failed) worried.forEach((watcher) => watcher());
       },
       (error) => {
         entry.error = error;
         show();
+        worried.forEach((watcher) => watcher());
       },
     )
     .finally(() => {
       entry.request = null;
     });
   return entry.request;
+}
+
+/** The same after a change. A request that is on its way may not know the change yet. */
+export async function reload(url) {
+  await entryOf(url).request;
+  return refresh(url);
+}
+
+/** What a page shows although its last request failed. A part without any data says so itself. */
+export function useTrouble() {
+  useWatched(worried);
+  return [...known.values()].find((entry) => entry.error && entry.data !== undefined && entry.watchers.size);
 }
 
 /**
@@ -117,6 +139,7 @@ export function useData(url, { every = 0 } = {}) {
     return () => {
       entry.watchers.delete(again);
       clearInterval(timer);
+      if (entry.error) worried.forEach((watcher) => watcher());
     };
   }, [url, every]);
   const entry = url ? entryOf(url) : { data: undefined, error: null };

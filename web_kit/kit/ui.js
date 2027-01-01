@@ -1,7 +1,8 @@
 // The parts from which both apps are built.
 import { html, useEffect, useRef, useState } from "./dom.js";
 import { ICONS } from "./icons.js";
-import { address, ask, go, refresh, useChoice, useRoute } from "./live.js";
+import { ago } from "./format.js";
+import { address, ask, go, refresh, useChoice, useRoute, useTrouble } from "./live.js";
 import { Tip, TipLayer, withTip } from "./plot.js";
 
 export const Icon = ({ name, size = 18, title }) => html`
@@ -40,8 +41,8 @@ export function Button({ icon, children, action, kind = "", busy = false, title,
   };
   return html`
     <button type="button" class=${`button ${kind} ${children ? "" : "only-icon"}`} title=${title}
-            aria-label=${children ? undefined : title} disabled=${waiting || rest.disabled}
-            aria-busy=${waiting || busy} onClick=${press} ...${rest}>
+            aria-label=${children ? undefined : title} aria-busy=${waiting || busy} onClick=${press}
+            ...${rest} disabled=${waiting || rest.disabled}>
       ${waiting || busy ? html`<i class="spinner" />` : icon && html`<${Icon} name=${icon} />`}
       ${children && html`<span>${children}</span>`}
     </button>`;
@@ -247,6 +248,15 @@ function Messages() {
     </div>`;
 }
 
+/** Why nothing newer comes, above the data that a page still has. */
+function Trouble() {
+  const trouble = useTrouble();
+  return trouble && html`
+    <div class="trouble" role="alert"><${Icon} name="alarm" />
+      <p><b>${trouble.error.message}.</b> What you see is from ${ago(trouble.loaded)}.</p>
+      <${Button} kind="small" action=${() => refresh(trouble.url)}>Try again<//></div>`;
+}
+
 // --- The frame around the pages ---
 
 /**
@@ -286,7 +296,7 @@ export function Shell({ title, logo, groups, kept = [], links = [], compact, chi
           </div>
         </div>
       </nav>
-      <main id="content" tabindex="-1">${children}</main>
+      <main id="content" tabindex="-1"><${Trouble} />${children}</main>
       <${TipLayer} /><${Messages} />
     </div>`;
 }

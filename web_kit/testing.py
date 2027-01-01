@@ -131,10 +131,13 @@ def chromium() -> Iterator[Browser]:
 
 
 @contextmanager
-def visitor(browser: Browser, site: str, *, refused: Sequence[int] = ()) -> Iterator[OpenPage]:
+def visitor(
+    browser: Browser, site: str, *, refused: Sequence[int] = (), is_cut: bool = False
+) -> Iterator[OpenPage]:
     """A function that opens pages. At the end none of them may have reported an error.
 
-    `refused` are the codes of answers that a test provokes.
+    `refused` are the codes of answers that a test provokes, and `is_cut` says that it cuts the
+    connection.
     """
     contexts, errors = [], []
 
@@ -155,7 +158,7 @@ def visitor(browser: Browser, site: str, *, refused: Sequence[int] = ()) -> Iter
     yield go
     for context in contexts:
         context.close()
-    provoked = tuple(f"status of {code}" for code in refused)
+    provoked = [f"status of {code}" for code in refused] + ["ERR_INTERNET_DISCONNECTED"] * is_cut
     found = [one for one in errors if not any(text in one for text in provoked)]
     assert not found, "\n".join(found)
 

@@ -348,7 +348,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         content = json.dumps({"detail": "No payment has a score yet. Wait a few seconds."})
         return Response(content, status.HTTP_503_SERVICE_UNAVAILABLE, media_type=JSON)
 
-    add_pages(app, WEB, PAGES, _names(settings))
+    add_pages(app, settings, WEB, PAGES, _names(settings))
     return app
 
 

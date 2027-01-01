@@ -8,6 +8,8 @@ Sources:
   W3C, Content Security Policy Level 3, https://www.w3.org/TR/CSP3/
   RFC 9110, HTTP Semantics, section 13.1.2, an answer without content if nothing is new,
       https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match
+  Jackson et al. (2007), Protecting Browsers from DNS Rebinding Attacks, on servers that check
+      the name in the address of a request, https://doi.org/10.1145/1315245.1315298
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 KIT = Path(__file__).with_name("kit")
 HEADERS = {
@@ -42,6 +45,7 @@ class AppSettings(BaseSettings):
     model_config = SettingsConfigDict(env_ignore_empty=True)
 
     host: str = "0.0.0.0"
+    allowed_hosts: str = "127.0.0.1,localhost"  # names of this server, with commas
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
     postgres_db: str = "fraud"
@@ -81,13 +85,22 @@ def if_changed(request: Request, content: Any) -> Response:
     return Response(body, media_type="application/json", headers=headers)
 
 
-def add_pages(app: FastAPI, web: Path, pages: Sequence[str], facts: Mapping[str, Any]) -> None:
+def add_pages(
+    app: FastAPI,
+    settings: AppSettings,
+    web: Path,
+    pages: Sequence[str],
+    facts: Mapping[str, Any],
+) -> None:
     """Serves the folder `web`, whose index.html is every page, and protects all addresses.
 
     The scripts of a page find `facts` in an element with the name `settings`. Files match
     every address that is still free, so the app must have added its own ones before.
     """
     app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=5)
+    # A web site can point its own name to this computer. Its page would then count as one of
+    # this app, and could read everything.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts.split(","))
 
     @app.middleware("http")
     async def guard(request: Request, answer) -> Response:

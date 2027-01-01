@@ -167,7 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "dashboard_port": settings.dashboard_port,
         "desk_port": settings.desk_port,
     }
-    add_pages(app, WEB, PAGES, facts)
+    add_pages(app, settings, WEB, PAGES, facts)
     return app
 
 
