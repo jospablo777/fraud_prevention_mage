@@ -111,14 +111,19 @@ The statistic is blind in the tail. If the largest 1% of the amounts explode, it
 
 The usual way to measure a model is to wait for the labels. After a day the bank knows 58% of the frauds, and after a week 73%. A verdict that waits for a week comes after a week of missed fraud.
 
-The monitoring compares with what is *usually* known so soon after a payment. From the days before the reference ends it learns how many cards per payment have reported fraud after 0, 1, 2 and more days, with and without an alert. Then two questions have an answer on the first evening:
+The monitoring compares with what is *usually* known so soon after a payment. From the days of the reference it learns how many cards per payment have reported fraud after 0, 1, 2 and more days, with and without an alert. Then two questions have an answer on the first evening:
 
 | Question | Statistic | Low | High |
 | --- | --- | --- | --- |
-| Are there as many cards with fraud as usual? | z = (T − E) / √E | reports are late or lost | a wave of fraud |
-| Had as many of them an alert? | z = (C − T·p) / √(T·p·(1 − p)) | the scorecard misses new fraud | |
+| Are there as many cards with fraud as usual? | z = (T / E − 1) / √(1/E + 1/n) | reports are late or lost | a wave of fraud |
+| Had as many of them an alert? | z = (C / T − p) / √(p·(1 − p)·(1/T + 1/n)) | the scorecard misses new fraud | |
 
-T is the number of cards and E the usual one, C counts those with an alert and p is their usual share. Both are computed for the last 1, 2, 3, 5 and 7 days, and the furthest value counts against a limit of 3.5. On 84 calm days of four banks the values went from −2.80 to 3.06.
+T is the number of cards and E the usual one, C counts those with an alert and p is their usual share. The reference is a sample as well, and n is the number of its cards behind E and p, about 370 at this bank. Without the term 1/n a calm week is 1.3 standard deviations wide in place of 1. Both values are computed for the last 1, 2, 3, 5 and 7 days, and the furthest one counts against a limit of 3.5. On 84 calm days of four banks they went from −2.74 to 2.67.
+
+The lake has more days than these 14, and with more cards the usual values would vary less. Two measurements speak against them:
+
+- After a start with empty profiles the scorecard finds 54% of the reported cards in the first week, 64% in the second and 69% from the third on (mean of 38 banks). The early weeks lower what counts as usual.
+- The lake drops its oldest days at some point. The same bank got a usual share of 67% in one run and of 69% in another, depending on how many days had left the lake when the reference was set.
 
 A card counts once a day, however many payments a thief makes with it, because one theft is one event. Counting payments would have let a single long attack look like a trend.
 
@@ -144,10 +149,10 @@ A limit that is chosen and tested on the same days looks better than it is. The 
 
 | Question | Answer |
 | --- | --- |
-| How often does it call without a reason? | On 2 of 336 calm days, and never by the hour |
-| How fast is it? | At full strength, eight of twelve changes are named on their first day at all banks, the others within six days |
-| How often does it name a wrong cause? | Never, in 288 runs of 14 days with a change |
-| What does it miss? | Weak concept drift. At half strength it missed the new kind of fraud at two of six banks, and at one if it grew over 14 days. At a quarter it found this kind at one bank only, and fraudsters who learn at two. At this strength it also missed the holidays and the lost reports at one bank each |
+| How often does it call without a reason? | On 1 of 336 calm days, and never by the hour |
+| How fast is it? | At full strength, seven of twelve changes are named on their first day at all banks, the others within four days |
+| How often does it name a wrong cause? | In one of 288 runs of 14 days with a change, for one day and next to the right one |
+| What does it miss? | Weak changes of the fraud and of its reports. At half strength it found every change at all six banks. At a quarter it found the new kind of fraud, fraudsters who learn and lost reports at one bank each, and the holidays at five |
 
 Lower limits would find weak changes earlier and call on more calm days. `make bench-monitor` measures both sides in 20 minutes, so anybody who changes a limit can see what it costs.
 

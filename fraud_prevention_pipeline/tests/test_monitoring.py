@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fraud_prevention_pipeline.blocks import block, run_pipeline
+from fraud_prevention_pipeline.blocks import block, load, run_pipeline
 from fraud_prevention_pipeline.features import MEMORY_DAYS
 
 pytest.importorskip("nannyml", reason="NannyML runs on Python 3.12 and older")
@@ -112,6 +112,47 @@ def test_days_that_hardly_know_the_cards_are_no_reference(new_bank, tmp_path, mo
     bank.live(known + pd.Timedelta(days=6), known + pd.Timedelta(days=8), young)
     found = days().day
     assert (found.min(), len(found)) == (known, 7)
+    assert "save_reference" in run_pipeline("set_reference")
+    run_pipeline("judge_days", days_per_run=30)
+    assert len(bank.verdicts()) == 8
+    assert not any(bank.verdicts().values())
+
+
+def test_only_the_days_of_the_reference_say_what_is_usual(bank) -> None:
+    """The lake drops the days before them at some point, and no verdict may depend on when."""
+    bank.live(LIVE, LIVE)
+    usual = block("usual_reports", "data_loader")
+    days = pd.DataFrame({"day": pd.date_range(FIRST, LIVE - pd.Timedelta(days=1))})
+    before = usual(days)
+    bank.live(FIRST - pd.Timedelta(days=14), FIRST - pd.Timedelta(days=8), thefts=80, quiet=0)
+    bank.live(LIVE + pd.Timedelta(days=1), LAST, thefts=80, quiet=1)
+    pd.testing.assert_frame_equal(usual(days), before)
+
+
+def test_a_calm_week_is_one_standard_deviation_from_the_reference() -> None:
+    """The 14 days of the reference are a sample as well. Taken as exact, they give 1.3."""
+    compare = load("count_reports", "transformer")[0].__globals__
+    chance = np.random.default_rng(1)
+    told = np.outer([25, 5, 2, 1, 1, 1, 1], [0.7, 0.3])  # cards by delay, with and without alert
+    ages = np.arange(len(told))
+    found = []
+    for _ in range(1_000):
+        then, now = (chance.poisson(told, (days, *told.shape)).cumsum(axis=1) for days in (14, 7))
+        cards = np.array([then[: 14 - age, age].sum(axis=0) for age in ages])
+        usual = cards / (14 - ages)[:, None]
+        alerted, missed = now[ages, ages].sum(axis=0)
+        sums = pd.Series(
+            {
+                "alerted": alerted,
+                "total": alerted + missed,
+                "usual_alerted": usual[:, 0].sum(),
+                "usual": usual.sum(),
+                "behind": (usual.sum(axis=1) * cards.sum(axis=1)).sum(),
+            }
+        )
+        rows = [compare[name](LIVE, [sums]) for name in ("_total", "_share")]
+        found.append([row["detail"]["deviations"] for row in rows])
+    assert np.std(found, axis=0) == pytest.approx([1, 1], abs=0.07)
 
 
 def test_a_calm_bank_has_no_findings(bank) -> None:

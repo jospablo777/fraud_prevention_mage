@@ -99,14 +99,14 @@ There are two ways to know how much fraud the scorecard finds, one early and one
 
 The early one reads the scores. Of ten payments with a score of 0.3, three should be fraud. NannyML's confidence-based performance estimation adds up these promises. It gives the share of the fraud with an alert (the recall) and the share of right alerts (the precision) without a single report [[7](#references), [8](#references)]. Its guide names the conditions, among them: "The monitored model returns well-calibrated probabilities." and "There is no concept drift." [[8](#references)] So the estimate stands next to the reports and never raises a finding.
 
-The certain one counts reports. [count_reports.py](../fraud_prevention_pipeline/transformers/count_reports.py) takes the cards with reported fraud on the last 1, 2, 3, 5 and 7 days, and compares them with what the bank usually knows that early. With T cards, of which C had an alert, a usual number E and a usual share p:
+The certain one counts reports. [count_reports.py](../fraud_prevention_pipeline/transformers/count_reports.py) takes the cards with reported fraud on the last 1, 2, 3, 5 and 7 days, and compares them with what the bank usually knows that early. With T cards, of which C had an alert, a usual number E, a usual share p, and n cards of the reference behind both:
 
 ```
-more or less fraud     z = (T − E) / √E
-found or missed        z = (C − T·p) / √(T·p·(1 − p))
+more or less fraud     z = (T / E − 1) / √(1/E + 1/n)
+found or missed        z = (C / T − p) / √(p·(1 − p)·(1/T + 1/n))
 ```
 
-The first one treats thefts as rare independent events, whose number varies by its square root. The second one is the test for a share. A value beyond 3.5 counts. In [the study](#how-well-it-works) this happened on 2 of 336 calm days.
+The first one treats thefts as rare independent events, whose number varies by its square root. The second one is the test for the shares of two samples. A value beyond 3.5 counts. In [the study](#how-well-it-works) this happened on 1 of 336 calm days.
 
 [explain_fraud.py](../fraud_prevention_pipeline/transformers/explain_fraud.py) looks at the points of the stolen cards. If the thieves now pay from the victim's phone, the feature "days with the device" stops giving points to thefts. The page names it, and shows the largest missed payments with what raised and what lowered their score.
 
@@ -131,14 +131,14 @@ Each run counts the last 12 hours again. After a pause some payments reach the t
 
 `make bench-monitor` answers with an experiment. The limits were chosen on four simulated banks. Twelve others, with other people, shops and attacks, go through six calm weeks, of which the first two are the reference. Then each of the twelve changes begins at six of these banks, suddenly at full, half and a quarter of its strength, or growing for 14 days. The calm goes on at all twelve for comparison. The blocks of the service judge every day with what was known at its end. The results are in [monitoring.json](../benchmarks/results/monitoring.json).
 
-The 336 calm days after the reference brought two findings, both at one bank and for one day each. The hourly watch sent no message on them. In the 288 fortnights with a change, the monitoring never named a wrong cause.
+The 336 calm days after the reference brought one finding, and it lasted a day. The hourly watch sent no message on them. In the 288 fortnights with a change, the monitoring named a wrong cause once. On the day on which 30% more cards joined a bank, it said so and added that the scorecard finds less of the fraud.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/detection-dark.svg">
-  <img alt="Day of the first right verdict for twelve changes at six banks. At full strength eight changes are found on the first day everywhere, the others within six days. Weak concept drift takes a week or is not found within two." src="images/charts/detection-light.svg">
+  <img alt="Day of the first right verdict for twelve changes at six banks. At full strength seven changes are found on the first day everywhere, the others within four days. Weak concept drift is not found within two weeks at most banks." src="images/charts/detection-light.svg">
 </picture>
 
-At full strength eight of the twelve changes are found on their first day at all six banks, and the other four within six days. Small concept drift is the hard case. If fraudsters learn only a quarter as much, the scorecard finds 71% of the frauds in place of 79%, and two weeks of reports are too few to tell this from chance at four of six banks.
+At full strength seven of the twelve changes are found on their first day at all six banks, and the other five within four days. At half strength every change is still found at every bank, and the new kind of fraud takes 5 to 12 days. Small concept drift is the hard case. If fraudsters learn only a quarter as much, the scorecard finds 71% of the frauds in place of 79%, and two weeks of reports are too few to tell this from chance at five of six banks.
 
 The hourly watch is faster where the payments themselves change. At full strength it sent its message 4 or 5 hours after the data broke, after 4 to 7 hours for moved shopping, higher prices, new customers and the new habit, and after 28 to 43 hours for a wave of fraud, at five of six banks. It cannot see that fraudsters learn, because nothing in the payments of an hour shows it.
 
@@ -148,19 +148,19 @@ The table has the medians of six banks and 14 days, for changes at full strength
 
 | Change | Failed checks of the data | Features that moved | Alerts | Cards with reported fraud | Of these, with an alert | The finding |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Nothing changes | 0 | 0 | 0.9 | 1.0 | 71% | Everything is as usual |
-| Shopping moves online | 0 | **6** | 1.3 | 0.9 | 70% | Payments look different |
-| Prices rise | 0 | **5** | 1.1 | 0.9 | 70% | Payments look different |
-| The holidays begin | 0 | **2** | 1.2 | 0.9 | 70% | Payments look different |
-| New customers arrive | 0 | **4** | 1.1 | 1.0 | 65% | Payments look different |
-| Fraudsters learn | 0 | 0 | 0.8 | 0.9 | **28%** | The scorecard finds less of the reported fraud |
-| A new kind of fraud | 0 | 0 | 0.8 | 0.9 | **44%** | The scorecard finds less of the reported fraud |
-| A new habit | 0 | **8** | **7.5** | 0.9 | 70% | More alerts, and no more fraud than usual |
-| A wave of fraud | 0 | 0 | 1.7 | **2.8** | 72% | More cards with fraud than usual |
-| Devices go missing | **2** | **1** | **3.2** | 0.9 | 65% | Online shops stopped sending the device |
-| Cents for euros | **2** | **3** | **3.8** | 0.9 | 71% | Shops send their amounts in cents |
+| Nothing changes | 0 | 0 | 0.9 | 0.9 | 66% | Everything is as usual |
+| Shopping moves online | 0 | **6** | 1.3 | 1.0 | 69% | Payments look different |
+| Prices rise | 0 | **5** | 1.1 | 1.0 | 67% | Payments look different |
+| The holidays begin | 0 | **2** | 1.2 | 1.0 | 66% | Payments look different |
+| New customers arrive | 0 | **4** | 1.1 | 1.0 | 63% | Payments look different |
+| Fraudsters learn | 0 | 0 | 0.8 | 1.0 | **28%** | The scorecard finds less of the reported fraud |
+| A new kind of fraud | 0 | 0 | 0.8 | 1.0 | **44%** | The scorecard finds less of the reported fraud |
+| A new habit | 0 | **8** | **7.5** | 0.9 | 69% | More alerts, and no more fraud than usual |
+| A wave of fraud | 0 | 0 | 1.7 | **2.8** | 73% | More cards with fraud than usual |
+| Devices go missing | **2** | **1** | **3.2** | 1.0 | 62% | Online shops stopped sending the device |
+| Cents for euros | **2** | **3** | **3.8** | 1.0 | 72% | Shops send their amounts in cents |
 | Reports pile up | 0 | 0 | 0.9 | **0.1** | too few | Few cards with reported fraud |
-| Reports get lost | 0 | 0 | 0.9 | **0.3** | 55% | Few cards with reported fraud |
+| Reports get lost | 0 | 0 | 0.9 | **0.3** | 54% | Few cards with reported fraud |
 
 Most rows have a pattern of their own. Two pairs look alike: the two ways in which fraud changes, and the two kinds of trouble with reports. The list of missed payments tells the first pair apart. For the second pair, look at the days of the week before: late reports fill them up within two weeks, and lost ones leave them as they are.
 
@@ -171,7 +171,7 @@ Most rows have a pattern of their own. Two pairs look alike: the two ways in whi
   <img alt="Share of the fraud that the scorecard finds: true, estimated from the scores, and among the reported cards, for a calm bank and twelve changes. The estimate is far too high when fraudsters learn." src="images/charts/estimate-light.svg">
 </picture>
 
-The chart has three answers to one question: how much of the fraud the scorecard finds. Gray is the truth, which only the simulator knows. Blue is NannyML's estimate, made from the scores of the day. Orange is the share of the reported cards that had an alert. It counts cards in place of payments, and a call by mistake counts as well, so 71% is its usual value where the truth is 79%.
+The chart has three answers to one question: how much of the fraud the scorecard finds. Gray is the truth, which only the simulator knows. Blue is NannyML's estimate, made from the scores of the day. Orange is the share of the reported cards that had an alert. It counts cards in place of payments, and a call by mistake counts as well, so it says 66% on calm days, where the truth is 79%.
 
 In eight of the thirteen rows the estimate is 3 to 9 points below the truth. In the other five it is off by 10 points or more, for three reasons:
 
@@ -179,7 +179,7 @@ In eight of the thirteen rows the estimate is 3 to 9 points below the truth. In 
 - A new habit of honest people gets high scores. The estimate takes these alerts for fraud that was found, and rises to 91%. The truth stays at 79%.
 - A missing device gives points to genuine payments. At one of the banks 18,000 payments in place of 4,000 got a score between 1% and 30%. The estimate takes a part of them for missed fraud and falls to 59%. The truth is 75%.
 
-The orange mark falls with the truth when the fraud changes, and stays at its usual level when honest people do something new. When reports pile up, too few of them arrive to compute a share, so the mark is missing. The monitoring therefore rests its verdict on the reports and shows the estimate next to them.
+The orange mark falls with the truth when the fraud changes, and stays near its usual level when honest people do something new. When reports pile up, too few of them arrive to compute a share, so the mark is missing. The monitoring therefore rests its verdict on the reports and shows the estimate next to them.
 
 ## What it cannot see
 

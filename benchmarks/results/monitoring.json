@@ -20,11 +20,6 @@
     "bank": 22,
     "day": 15,
     "cause": "fraud_changed"
-   },
-   {
-    "bank": 22,
-    "day": 21,
-    "cause": "reports_missing"
    }
   ],
   "hourly_messages": 0,
@@ -34,8 +29,8 @@
    "largest_shift": 0.018,
    "alerts": 0.919,
    "estimated_recall": 0.746,
-   "cards_reported": 0.965,
-   "share_with_alert": 0.706
+   "cards_reported": 0.901,
+   "share_with_alert": 0.663
   },
   "model": {
    "average_precision": 0.805,
@@ -82,8 +77,8 @@
     "largest_shift": 0.334,
     "alerts": 1.342,
     "estimated_recall": 0.703,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.7
+    "cards_reported": 0.982,
+    "share_with_alert": 0.692
    },
    "model": {
     "average_precision": 0.772,
@@ -128,8 +123,8 @@
     "largest_shift": 0.167,
     "alerts": 1.164,
     "estimated_recall": 0.724,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.697
+    "cards_reported": 0.982,
+    "share_with_alert": 0.671
    },
    "model": {
     "average_precision": 0.782,
@@ -174,8 +169,8 @@
     "largest_shift": 0.085,
     "alerts": 1.035,
     "estimated_recall": 0.734,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.697
+    "cards_reported": 0.982,
+    "share_with_alert": 0.671
    },
    "model": {
     "average_precision": 0.788,
@@ -220,8 +215,8 @@
     "largest_shift": 0.179,
     "alerts": 1.163,
     "estimated_recall": 0.717,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.697
+    "cards_reported": 0.982,
+    "share_with_alert": 0.68
    },
    "model": {
     "average_precision": 0.78,
@@ -266,8 +261,8 @@
     "largest_shift": 0.095,
     "alerts": 1.122,
     "estimated_recall": 0.763,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.697
+    "cards_reported": 0.982,
+    "share_with_alert": 0.672
    },
    "model": {
     "average_precision": 0.8,
@@ -312,8 +307,8 @@
     "largest_shift": 0.074,
     "alerts": 1.026,
     "estimated_recall": 0.75,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.697
+    "cards_reported": 0.982,
+    "share_with_alert": 0.672
    },
    "model": {
     "average_precision": 0.8,
@@ -358,8 +353,8 @@
     "largest_shift": 0.057,
     "alerts": 0.965,
     "estimated_recall": 0.749,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.698
+    "cards_reported": 0.982,
+    "share_with_alert": 0.685
    },
    "model": {
     "average_precision": 0.8,
@@ -404,8 +399,8 @@
     "largest_shift": 0.074,
     "alerts": 1.025,
     "estimated_recall": 0.753,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.698
+    "cards_reported": 0.982,
+    "share_with_alert": 0.686
    },
    "model": {
     "average_precision": 0.8,
@@ -450,8 +445,8 @@
     "largest_shift": 0.099,
     "alerts": 1.24,
     "estimated_recall": 0.729,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.7
+    "cards_reported": 0.982,
+    "share_with_alert": 0.657
    },
    "model": {
     "average_precision": 0.762,
@@ -496,8 +491,8 @@
     "largest_shift": 0.052,
     "alerts": 1.082,
     "estimated_recall": 0.736,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.701
+    "cards_reported": 0.982,
+    "share_with_alert": 0.671
    },
    "model": {
     "average_precision": 0.778,
@@ -542,8 +537,8 @@
     "largest_shift": 0.029,
     "alerts": 1.012,
     "estimated_recall": 0.742,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.701
+    "cards_reported": 0.982,
+    "share_with_alert": 0.671
    },
    "model": {
     "average_precision": 0.789,
@@ -588,8 +583,8 @@
     "largest_shift": 0.052,
     "alerts": 1.137,
     "estimated_recall": 0.738,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.701
+    "cards_reported": 0.982,
+    "share_with_alert": 0.671
    },
    "model": {
     "average_precision": 0.773,
@@ -627,15 +622,17 @@
     5.0,
     6.0
    ],
-   "other_causes": {},
+   "other_causes": {
+    "fraud_changed": 1
+   },
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 4.0,
     "largest_shift": 0.238,
     "alerts": 1.062,
     "estimated_recall": 0.724,
-    "cards_reported": 0.952,
-    "share_with_alert": 0.652
+    "cards_reported": 1.024,
+    "share_with_alert": 0.627
    },
    "model": {
     "average_precision": 0.766,
@@ -680,8 +677,8 @@
     "largest_shift": 0.138,
     "alerts": 0.994,
     "estimated_recall": 0.728,
-    "cards_reported": 0.961,
-    "share_with_alert": 0.691
+    "cards_reported": 1.031,
+    "share_with_alert": 0.635
    },
    "model": {
     "average_precision": 0.774,
@@ -726,8 +723,8 @@
     "largest_shift": 0.076,
     "alerts": 0.961,
     "estimated_recall": 0.74,
-    "cards_reported": 0.936,
-    "share_with_alert": 0.692
+    "cards_reported": 0.923,
+    "share_with_alert": 0.686
    },
    "model": {
     "average_precision": 0.788,
@@ -772,8 +769,8 @@
     "largest_shift": 0.147,
     "alerts": 1.041,
     "estimated_recall": 0.72,
-    "cards_reported": 0.952,
-    "share_with_alert": 0.679
+    "cards_reported": 1.008,
+    "share_with_alert": 0.631
    },
    "model": {
     "average_precision": 0.764,
@@ -797,10 +794,10 @@
    ],
    "days": [
     1,
+    1,
+    1,
+    1,
     2,
-    1,
-    1,
-    1,
     1
    ],
    "hours": [
@@ -818,7 +815,7 @@
     "largest_shift": 0.017,
     "alerts": 0.77,
     "estimated_recall": 0.609,
-    "cards_reported": 0.935,
+    "cards_reported": 0.971,
     "share_with_alert": 0.28
    },
    "model": {
@@ -842,12 +839,12 @@
     16
    ],
    "days": [
-    4,
-    8,
+    1,
+    3,
     7,
     2,
-    2,
-    7
+    3,
+    4
    ],
    "hours": [
     null,
@@ -864,8 +861,8 @@
     "largest_shift": 0.017,
     "alerts": 0.853,
     "estimated_recall": 0.689,
-    "cards_reported": 0.919,
-    "share_with_alert": 0.502
+    "cards_reported": 0.961,
+    "share_with_alert": 0.499
    },
    "model": {
     "average_precision": 0.649,
@@ -888,11 +885,11 @@
     16
    ],
    "days": [
-    9,
+    5,
     null,
     null,
     null,
-    10,
+    null,
     null
    ],
    "hours": [
@@ -910,8 +907,8 @@
     "largest_shift": 0.016,
     "alerts": 0.891,
     "estimated_recall": 0.722,
-    "cards_reported": 0.935,
-    "share_with_alert": 0.569
+    "cards_reported": 0.962,
+    "share_with_alert": 0.567
    },
    "model": {
     "average_precision": 0.726,
@@ -934,11 +931,11 @@
     16
    ],
    "days": [
+    5,
+    9,
+    7,
     8,
     9,
-    8,
-    9,
-    8,
     7
    ],
    "hours": [
@@ -956,8 +953,8 @@
     "largest_shift": 0.016,
     "alerts": 0.847,
     "estimated_recall": 0.688,
-    "cards_reported": 0.942,
-    "share_with_alert": 0.488
+    "cards_reported": 0.992,
+    "share_with_alert": 0.49
    },
    "model": {
     "average_precision": 0.635,
@@ -980,12 +977,12 @@
     16
    ],
    "days": [
+    1,
     3,
     4,
-    6,
-    4,
     1,
-    4
+    2,
+    3
    ],
    "hours": [
     null,
@@ -1002,8 +999,8 @@
     "largest_shift": 0.016,
     "alerts": 0.839,
     "estimated_recall": 0.706,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.442
+    "cards_reported": 0.982,
+    "share_with_alert": 0.439
    },
    "model": {
     "average_precision": 0.616,
@@ -1026,11 +1023,11 @@
     16
    ],
    "days": [
-    9,
-    null,
-    8,
-    null,
+    5,
+    6,
     7,
+    12,
+    10,
     8
    ],
    "hours": [
@@ -1048,8 +1045,8 @@
     "largest_shift": 0.016,
     "alerts": 0.883,
     "estimated_recall": 0.726,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.539
+    "cards_reported": 0.982,
+    "share_with_alert": 0.545
    },
    "model": {
     "average_precision": 0.703,
@@ -1072,7 +1069,7 @@
     16
    ],
    "days": [
-    9,
+    6,
     null,
     null,
     null,
@@ -1094,8 +1091,8 @@
     "largest_shift": 0.016,
     "alerts": 0.894,
     "estimated_recall": 0.73,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.595
+    "cards_reported": 0.982,
+    "share_with_alert": 0.593
    },
    "model": {
     "average_precision": 0.746,
@@ -1118,8 +1115,8 @@
     16
    ],
    "days": [
-    9,
-    null,
+    6,
+    10,
     8,
     12,
     10,
@@ -1140,7 +1137,7 @@
     "largest_shift": 0.016,
     "alerts": 0.87,
     "estimated_recall": 0.718,
-    "cards_reported": 0.921,
+    "cards_reported": 0.982,
     "share_with_alert": 0.531
    },
    "model": {
@@ -1186,8 +1183,8 @@
     "largest_shift": 0.067,
     "alerts": 7.49,
     "estimated_recall": 0.906,
-    "cards_reported": 0.883,
-    "share_with_alert": 0.697
+    "cards_reported": 0.869,
+    "share_with_alert": 0.688
    },
    "model": {
     "average_precision": 0.124,
@@ -1232,8 +1229,8 @@
     "largest_shift": 0.035,
     "alerts": 4.603,
     "estimated_recall": 0.901,
-    "cards_reported": 0.897,
-    "share_with_alert": 0.699
+    "cards_reported": 0.895,
+    "share_with_alert": 0.684
    },
    "model": {
     "average_precision": 0.183,
@@ -1278,8 +1275,8 @@
     "largest_shift": 0.018,
     "alerts": 2.821,
     "estimated_recall": 0.885,
-    "cards_reported": 0.911,
-    "share_with_alert": 0.702
+    "cards_reported": 0.94,
+    "share_with_alert": 0.686
    },
    "model": {
     "average_precision": 0.261,
@@ -1324,8 +1321,8 @@
     "largest_shift": 0.037,
     "alerts": 4.954,
     "estimated_recall": 0.9,
-    "cards_reported": 0.9,
-    "share_with_alert": 0.699
+    "cards_reported": 0.889,
+    "share_with_alert": 0.685
    },
    "model": {
     "average_precision": 0.174,
@@ -1370,8 +1367,8 @@
     "largest_shift": 0.014,
     "alerts": 1.658,
     "estimated_recall": 0.888,
-    "cards_reported": 2.833,
-    "share_with_alert": 0.725
+    "cards_reported": 2.812,
+    "share_with_alert": 0.733
    },
    "model": {
     "average_precision": 0.857,
@@ -1416,8 +1413,8 @@
     "largest_shift": 0.015,
     "alerts": 1.275,
     "estimated_recall": 0.848,
-    "cards_reported": 1.9,
-    "share_with_alert": 0.715
+    "cards_reported": 1.905,
+    "share_with_alert": 0.732
    },
    "model": {
     "average_precision": 0.836,
@@ -1445,7 +1442,7 @@
     3,
     2,
     1,
-    2
+    3
    ],
    "hours": [
     null,
@@ -1462,8 +1459,8 @@
     "largest_shift": 0.015,
     "alerts": 1.087,
     "estimated_recall": 0.807,
-    "cards_reported": 1.444,
-    "share_with_alert": 0.702
+    "cards_reported": 1.463,
+    "share_with_alert": 0.704
    },
    "model": {
     "average_precision": 0.823,
@@ -1486,11 +1483,11 @@
     16
    ],
    "days": [
-    2,
+    3,
     4,
     4,
     5,
-    5,
+    6,
     3
    ],
    "hours": [
@@ -1508,8 +1505,8 @@
     "largest_shift": 0.015,
     "alerts": 1.336,
     "estimated_recall": 0.843,
-    "cards_reported": 1.729,
-    "share_with_alert": 0.718
+    "cards_reported": 1.817,
+    "share_with_alert": 0.723
    },
    "model": {
     "average_precision": 0.831,
@@ -1554,8 +1551,8 @@
     "largest_shift": 0.241,
     "alerts": 3.235,
     "estimated_recall": 0.586,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.651
+    "cards_reported": 0.982,
+    "share_with_alert": 0.618
    },
    "model": {
     "average_precision": 0.682,
@@ -1600,8 +1597,8 @@
     "largest_shift": 0.126,
     "alerts": 2.108,
     "estimated_recall": 0.639,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.67
+    "cards_reported": 0.982,
+    "share_with_alert": 0.617
    },
    "model": {
     "average_precision": 0.726,
@@ -1646,8 +1643,8 @@
     "largest_shift": 0.065,
     "alerts": 1.527,
     "estimated_recall": 0.686,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.691
+    "cards_reported": 0.982,
+    "share_with_alert": 0.628
    },
    "model": {
     "average_precision": 0.766,
@@ -1692,8 +1689,8 @@
     "largest_shift": 0.134,
     "alerts": 2.204,
     "estimated_recall": 0.653,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.689
+    "cards_reported": 0.982,
+    "share_with_alert": 0.616
    },
    "model": {
     "average_precision": 0.732,
@@ -1738,8 +1735,8 @@
     "largest_shift": 0.224,
     "alerts": 3.842,
     "estimated_recall": 0.773,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.708
+    "cards_reported": 0.982,
+    "share_with_alert": 0.72
    },
    "model": {
     "average_precision": 0.782,
@@ -1784,7 +1781,7 @@
     "largest_shift": 0.123,
     "alerts": 2.471,
     "estimated_recall": 0.764,
-    "cards_reported": 0.921,
+    "cards_reported": 0.982,
     "share_with_alert": 0.7
    },
    "model": {
@@ -1830,7 +1827,7 @@
     "largest_shift": 0.064,
     "alerts": 1.766,
     "estimated_recall": 0.754,
-    "cards_reported": 0.921,
+    "cards_reported": 0.982,
     "share_with_alert": 0.699
    },
    "model": {
@@ -1876,8 +1873,8 @@
     "largest_shift": 0.125,
     "alerts": 2.592,
     "estimated_recall": 0.763,
-    "cards_reported": 0.921,
-    "share_with_alert": 0.7
+    "cards_reported": 0.982,
+    "share_with_alert": 0.699
    },
    "model": {
     "average_precision": 0.789,
@@ -1901,7 +1898,7 @@
    ],
    "days": [
     1,
-    1,
+    2,
     1,
     1,
     1,
@@ -1922,7 +1919,7 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.078,
+    "cards_reported": 0.072,
     "share_with_alert": 0.0
    },
    "model": {
@@ -1947,7 +1944,7 @@
    ],
    "days": [
     1,
-    1,
+    2,
     1,
     1,
     1,
@@ -1968,7 +1965,7 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.18,
+    "cards_reported": 0.153,
     "share_with_alert": 0.0
    },
    "model": {
@@ -1993,7 +1990,7 @@
    ],
    "days": [
     1,
-    1,
+    2,
     1,
     1,
     1,
@@ -2014,8 +2011,8 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.208,
-    "share_with_alert": 0.177
+    "cards_reported": 0.192,
+    "share_with_alert": 0.163
    },
    "model": {
     "average_precision": 0.8,
@@ -2060,8 +2057,8 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.173,
-    "share_with_alert": 0.049
+    "cards_reported": 0.124,
+    "share_with_alert": 0.0
    },
    "model": {
     "average_precision": 0.8,
@@ -2086,7 +2083,7 @@
    "days": [
     1,
     2,
-    1,
+    2,
     2,
     2,
     1
@@ -2106,8 +2103,8 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.338,
-    "share_with_alert": 0.552
+    "cards_reported": 0.334,
+    "share_with_alert": 0.544
    },
    "model": {
     "average_precision": 0.8,
@@ -2130,10 +2127,10 @@
     16
    ],
    "days": [
-    6,
-    3,
-    4,
-    6,
+    7,
+    7,
+    5,
+    8,
     2,
     5
    ],
@@ -2152,8 +2149,8 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.645,
-    "share_with_alert": 0.675
+    "cards_reported": 0.635,
+    "share_with_alert": 0.63
    },
    "model": {
     "average_precision": 0.8,
@@ -2177,11 +2174,11 @@
    ],
    "days": [
     null,
-    11,
-    9,
-    11,
-    5,
-    11
+    null,
+    null,
+    null,
+    4,
+    null
    ],
    "hours": [
     null,
@@ -2198,8 +2195,8 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.801,
-    "share_with_alert": 0.691
+    "cards_reported": 0.798,
+    "share_with_alert": 0.661
    },
    "model": {
     "average_precision": 0.8,
@@ -2223,9 +2220,9 @@
    ],
    "days": [
     8,
-    8,
-    7,
-    8,
+    10,
+    9,
+    9,
     5,
     9
    ],
@@ -2244,8 +2241,8 @@
     "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
-    "cards_reported": 0.661,
-    "share_with_alert": 0.664
+    "cards_reported": 0.639,
+    "share_with_alert": 0.623
    },
    "model": {
     "average_precision": 0.8,

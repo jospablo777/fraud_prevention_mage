@@ -50,7 +50,7 @@ function Page({ monitor }) {
       <div class="stack">
         <${Figure} title="Cards with reported fraud, as a multiple of the usual number"
           legend=${[{ tone: outside(total) ? "alarm" : "blue", name: "Measured", shape: "line" }, { tone: "gray", name: "Within the limits", shape: "wash" }]}
-          note="Fraud is rare, so its number varies by the square root of itself. The verdict takes the window of 1, 2, 3, 5 or 7 days that is furthest from the usual number, and asks for 3.5 standard deviations. In 84 calm days of four simulated banks the furthest was 3.1."
+          note="Fraud is rare, so its number varies by the square root of itself. The verdict takes the window of 1, 2, 3, 5 or 7 days that is furthest from the usual number, and asks for 3.5 standard deviations. In 84 calm days of four simulated banks the furthest was 2.7."
           table=${historyTable(monitor, ["reports", "total"])}>
           <${History} monitor=${monitor} of=${["reports", "total"]} height=${170} tone=${outside(total) ? "alarm" : "blue"} />
         <//>

@@ -19,7 +19,7 @@ if "test" not in globals():
 # One day shows a large change at once. A small one needs the thefts of a week.
 WINDOWS = (1, 2, 3, 5, 7)
 
-# Standard deviations of chance. Two statistics in five windows reached 3.1 on 84 calm days
+# Standard deviations of chance. Two statistics in five windows reached 2.7 on 84 calm days
 # of four banks.
 FURTHEST = 3.5
 
@@ -35,20 +35,26 @@ def count_reports(days: pd.DataFrame, facts: dict, *args, **kwargs) -> pd.DataFr
     `reports`/`total` is the number of cards as a multiple of the usual one, `reports`/`share`
     the part of them for which the scorecard had raised an alert. A verdict uses the window
     that is furthest from the usual value. `found` counts the cards of each payment day.
+
+    The usual values come from a few hundred cards of the reference and have a chance of their
+    own. Both comparisons count it, as a test of two samples does.
     """
     cards, payments = _reported_cards(days)
     usual = pd.read_parquet(f"{facts['folder']}/usual_reports.parquet").set_index("age")
+    longest = min(max(WINDOWS), len(usual))  # A reference of one week knows five ages.
     rows = []
     for day in days.day:
-        ages = [age for age in range(max(WINDOWS)) if day - pd.Timedelta(days=age) in payments]
+        ages = [age for age in range(longest) if day - pd.Timedelta(days=age) in payments]
         paid = np.array([payments[day - pd.Timedelta(days=age)] for age in ages])
+        expected = paid * (usual.alerted + usual.missed).to_numpy()[ages]
         known = cards[cards.told_on <= day]
         table = pd.DataFrame(
             {
                 "alerted": [_on(known[known.alerted], day, age) for age in ages],
                 "total": [_on(known, day, age) for age in ages],
                 "usual_alerted": paid * usual.alerted.to_numpy()[ages],
-                "usual": paid * (usual.alerted + usual.missed).to_numpy()[ages],
+                "usual": expected,
+                "behind": expected * usual.cards.to_numpy()[ages],
             },
             index=ages,
         )
@@ -61,11 +67,20 @@ def _on(cards: pd.DataFrame, day: pd.Timestamp, age: int) -> int:
     return int((cards.day == day - pd.Timedelta(days=age)).sum())
 
 
+def _chance(now: float, sums: pd.Series) -> float:
+    """One over the number of cards, `now` and in the reference.
+
+    The ages of a window have about the same number of cards behind them, so their mean counts.
+    """
+    return 1 / now + sums.usual / sums.behind
+
+
 def _total(day: pd.Timestamp, sums: list[pd.Series]) -> dict:
     """The number of cards varies like any count of rare events: by its square root."""
-    distance = [(one.total - one.usual) / np.sqrt(one.usual) for one in sums]
+    spread = [np.sqrt(_chance(one.usual, one)) for one in sums]
+    distance = [(one.total / one.usual - 1) / s for one, s in zip(sums, spread, strict=True)]
     best = int(np.argmax(np.abs(distance)))
-    chance = FURTHEST / np.sqrt(sums[best].usual)
+    chance = FURTHEST * spread[best]
     return {
         "day": day,
         "monitor": "reports",
@@ -86,7 +101,10 @@ def _total(day: pd.Timestamp, sums: list[pd.Series]) -> dict:
 def _share(day: pd.Timestamp, sums: list[pd.Series]) -> dict:
     """Of `total` cards, each had an alert with the usual probability. That is a binomial."""
     usual = [one.usual_alerted / one.usual for one in sums]
-    spread = [np.sqrt(p * (1 - p) / max(one.total, 1)) for p, one in zip(usual, sums, strict=True)]
+    spread = [
+        np.sqrt(p * (1 - p) * _chance(max(one.total, 1), one))
+        for p, one in zip(usual, sums, strict=True)
+    ]
     value = [
         one.alerted / one.total if one.total else p for p, one in zip(usual, sums, strict=True)
     ]

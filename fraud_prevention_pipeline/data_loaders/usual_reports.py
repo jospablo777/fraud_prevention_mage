@@ -19,9 +19,15 @@ def usual_reports(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
 
     `alerted` counts the cards for which the scorecard raised an alert, `missed` the others.
     A card counts once a day, because a cardholder reports all payments of a theft together.
-    All days before the end of the reference take part, for as long as they were followed.
+    Each day of the reference takes part for as long as it was followed, and `cards` is the
+    number of cards behind both values.
+
+    No other day counts, even if the lake has more. It loses them at some point, and a verdict
+    must not depend on when. After an empty start the scorecard also finds less while the
+    profiles of the cards fill: 54% of the reported cards in the first week, 64% in the second
+    and 69% from the third on (mean of 38 simulated banks).
     """
-    last = days.day.max().date()
+    first, last = days.day.min().date(), days.day.max().date()
     with database() as connection:
         reports = query(
             connection,
@@ -32,11 +38,11 @@ def usual_reports(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
     payments.register("reports", reports)
     return payments.execute(
         """
-        WITH counted AS (SELECT * FROM full_days() WHERE day <= $last),
+        WITH counted AS (SELECT * FROM full_days() WHERE day BETWEEN $first AND $last),
         cards AS (
             SELECT p.day, p.card_id, bool_or(p.is_alert) AS alerted,
                 bank_day(min(r.reported_at)) AS told_on
-            FROM scored((SELECT min(day) FROM counted), $last) AS p
+            FROM scored($first, $last) AS p
             JOIN reports AS r USING (payment_id)
             GROUP BY ALL
         ),
@@ -48,7 +54,8 @@ def usual_reports(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
         )
         SELECT followed.age::INTEGER AS age,
             count(*) FILTER (alerted) / any_value(followed.payments) AS alerted,
-            count(*) FILTER (NOT alerted) / any_value(followed.payments) AS missed
+            count(*) FILTER (NOT alerted) / any_value(followed.payments) AS missed,
+            count(card_id) AS cards
         FROM followed
         LEFT JOIN cards ON cards.day + age::INTEGER <= $last
             AND cards.told_on <= cards.day + age::INTEGER
@@ -56,7 +63,7 @@ def usual_reports(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
         GROUP BY age
         ORDER BY age
         """,
-        {"last": last, "longest": LONGEST, "fewest": FEWEST_DAYS},
+        {"first": first, "last": last, "longest": LONGEST, "fewest": FEWEST_DAYS},
     ).df()
 
 
