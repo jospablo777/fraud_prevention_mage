@@ -43,7 +43,8 @@ function App() {
       ],
     },
   ].filter(Boolean);
-  const links = [{ name: "Dashboard", href: `${location.protocol}//${location.hostname}:${settings.dashboard_port}` }];
+  const beside = (port) => `${location.protocol}//${location.hostname}:${port}`;
+  const links = [{ name: "Dashboard", href: beside(settings.dashboard_port) }, { name: "Case desk", href: beside(settings.desk_port) }];
   const Page = PAGES[page] ?? Overview;
   return html`
     <${Shell} title="Model watch" logo="trend" groups=${groups} kept=${["day"]} links=${links}>

@@ -28,6 +28,7 @@ analysis = [
     "duckdb>=2.0.1",
     "pandas>=3.0.0",
     "psycopg[binary]>=3.3.11",
+    "pyarrow>=27.0.0",  # the engine writes the tables between two blocks with it
     "scikit-learn>=1.10.0",
 ]
 # The editor, the tests on samples and the export. Used to build the images, absent from them.

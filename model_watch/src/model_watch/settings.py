@@ -15,4 +15,5 @@ class Settings(AppSettings):
     simulator_url: str = Field(
         default="", description="Empty: a real bank, so the pages of the simulated one are absent"
     )
-    dashboard_port: int = Field(default=8501, description="For the link to the other dashboard")
+    dashboard_port: int = Field(default=8501, description="For the link to the dashboard")
+    desk_port: int = Field(default=8503, description="For the link to the Case desk")

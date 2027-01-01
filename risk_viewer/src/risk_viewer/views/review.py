@@ -113,6 +113,12 @@ def case(payment: dict[str, Any], analyst: str) -> None:
         with facts:
             describe(payment)
             decide(payment, analyst)
+            st.link_button(
+                "Open in the Case desk",
+                shared.desk(payment["payment_id"]),
+                icon=":material/open_in_new:",
+                help="Similar cases, a second model, what would change the score, and more",
+            )
         with evidence:
             why, card, device = st.tabs(["Why", "The card", "The device"])
             with why:

@@ -203,6 +203,7 @@ services:
       SCORING_URL: http://scoring:8080
       SCORING_TOKEN: ${SERVICE_TOKEN:-local-only}
       WATCH_PORT: ${WATCH_PORT:-8502}
+      DESK_PORT: ${DESK_PORT:-8503}
     volumes:
       - lake:/var/lib/lake:ro
     ports:
@@ -229,12 +230,72 @@ services:
       # Without this address the pages of the simulated bank disappear.
       SIMULATOR_URL: http://simulator:8000
       DASHBOARD_PORT: ${DASHBOARD_PORT:-8501}
+      DESK_PORT: ${DESK_PORT:-8503}
     ports:
       - 127.0.0.1:${WATCH_PORT:-8502}:8502
     depends_on:
       postgres:
         condition: service_healthy
     mem_limit: 192m
+    restart: unless-stopped
+    logging: *logging
+
+  # Prepares what the Case desk shows beside a score: unusual payments, similar cases, the
+  # second model, patterns and rules. Without it, the desk still explains scores and keeps
+  # decisions.
+  analysis:
+    <<: *dispensable
+    image: jospablo777/fraud-prevention-analysis:2.2.0
+    build:
+      context: ./fraud_prevention_pipeline
+      target: analysis
+    environment:
+      <<: *database
+      LAKE_ROOT: /var/lib/lake
+      MAGE_SERVICE_TOKEN: ${SERVICE_TOKEN:-local-only}
+      MAGE_SERVICE_READ_TOKEN: ${SERVICE_READ_TOKEN:-local-only-read}
+      MAGE_SERVICE_SCHEDULES: "on"
+      # As in the monitoring: one worker, replaced after 60 blocks.
+      MAGE_SERVICE_PYTHON_WORKERS: "1"
+      MAGE_SERVICE_PYTHON_MAX_BLOCKS: "60"
+      MAGE_SERVICE_KEEP_OUTPUTS: "off"
+      MAGE_SERVICE_RETENTION_DAYS: "2"
+    volumes:
+      - lake:/var/lib/lake:ro
+      - analysis:/var/lib/mage-service
+    ports:
+      - 127.0.0.1:${ANALYSIS_PORT:-8092}:8080
+    depends_on:
+      scoring:
+        condition: service_healthy
+    mem_limit: 1536m
+    restart: unless-stopped
+    logging: *logging
+
+  # The desk of an analyst: the open cases, what raises a score, what would change it, and the
+  # decision.
+  desk:
+    <<: *dispensable
+    image: jospablo777/fraud-prevention-desk:2.2.0
+    build:
+      context: ./case_desk
+      additional_contexts:
+        kit: ./web_kit
+        # The pages compute scores and what-if questions with the code of the stream.
+        pipeline: ./fraud_prevention_pipeline
+    environment:
+      <<: *database
+      LAKE_ROOT: /var/lib/lake
+      DASHBOARD_PORT: ${DASHBOARD_PORT:-8501}
+      WATCH_PORT: ${WATCH_PORT:-8502}
+    volumes:
+      - lake:/var/lib/lake:ro
+    ports:
+      - 127.0.0.1:${DESK_PORT:-8503}:8503
+    depends_on:
+      scoring:
+        condition: service_healthy
+    mem_limit: 512m
     restart: unless-stopped
     logging: *logging
 
@@ -273,6 +334,7 @@ services:
       SCORING_TOKEN: ${SERVICE_TOKEN:-local-only}
       SIMULATOR_URL: http://simulator:8000
       WATCH_URL: http://watch:8502
+      DESK_URL: http://desk:8503
       PYTHONPATH: /bench:/simulator:/pipeline
       PYTHONDONTWRITEBYTECODE: "1"
     volumes:
@@ -290,3 +352,4 @@ volumes:
   lake:
   scoring:
   monitoring:
+  analysis:

@@ -6,6 +6,7 @@ updates:
       - /fraud_prevention_pipeline
       - /risk_viewer
       - /model_watch
+      - /case_desk
       - /ml_and_experimentation
     schedule:
       interval: monthly
@@ -23,6 +24,7 @@ updates:
       - /fraud_prevention_pipeline
       - /risk_viewer
       - /model_watch
+      - /case_desk
     schedule:
       interval: monthly
     groups:

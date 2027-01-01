@@ -162,7 +162,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     status.HTTP_502_BAD_GATEWAY, "The simulated bank does not answer"
                 ) from error
 
-    facts = {"lab": bool(settings.simulator_url), "dashboard_port": settings.dashboard_port}
+    facts = {
+        "lab": bool(settings.simulator_url),
+        "dashboard_port": settings.dashboard_port,
+        "desk_port": settings.desk_port,
+    }
     add_pages(app, WEB, PAGES, facts)
     return app
 

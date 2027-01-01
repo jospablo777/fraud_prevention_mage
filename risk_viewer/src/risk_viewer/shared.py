@@ -70,9 +70,19 @@ def guarded[**P](show: Callable[P, None]) -> Callable[P, None]:
 
 
 def watch(page: str = "") -> str:
-    """The address of a page of Model watch, which runs on the same computer as this one."""
+    """The address of a page of Model watch."""
+    return _beside(settings().watch_port, page)
+
+
+def desk(payment_id: str) -> str:
+    """The address of a case in the Case desk."""
+    return _beside(settings().desk_port, f"?case={payment_id}")
+
+
+def _beside(port: int, page: str) -> str:
+    """The other web apps run on the same computer as this one."""
     host = urlsplit(st.context.url or "").hostname or "127.0.0.1"
-    return f"http://{host}:{settings().watch_port}/{page}"
+    return f"http://{host}:{port}/{page}"
 
 
 def every() -> str:

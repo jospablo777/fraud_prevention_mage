@@ -39,7 +39,7 @@ jobs:
           - data_synthesizer
           - fraud_prevention_pipeline
           - ml_and_experimentation
-          - test-postgres  # the dashboard, the monitoring and its pages
+          - test-postgres  # the three web apps, the monitoring and the analysis
         python: ["3.12", "3.14"]
     env:
       UV_PYTHON: ${{ matrix.python }}
@@ -73,6 +73,7 @@ jobs:
       - run: make check
       - run: docker compose run --rm bench lesson 03-devices-go-missing silent_shops
       - run: make check  # also of the changed payments
+      - run: docker compose run --rm bench desk
       - if: failure()
         run: docker compose logs --no-color > stack.log
       - if: failure()

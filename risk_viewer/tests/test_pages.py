@@ -148,6 +148,13 @@ def test_the_queue_shows_open_cases_first() -> None:
 
 
 @pytest.mark.usefixtures("world")
+def test_a_case_can_be_opened_in_the_case_desk() -> None:
+    app = open_page("review")
+    [link] = [one.proto for one in app.get("link_button")]
+    assert (link.label, link.url) == ("Open in the Case desk", "http://127.0.0.1:8503/?case=p-0")
+
+
+@pytest.mark.usefixtures("world")
 def test_a_case_shows_its_probability_and_where_it_comes_from() -> None:
     """The points of an alert are rounded. Their sum is the stored probability all the same."""
     said = panels(open_page("review"))

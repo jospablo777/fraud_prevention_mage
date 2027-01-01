@@ -30,6 +30,13 @@ def test_a_page_fits_and_can_be_read(open_page, path: str, screen: str) -> None:
     assert problems(open_page(f"/{path}", screen)) == []
 
 
+def test_the_other_apps_are_one_click_away(open_page) -> None:
+    page = open_page("/")
+    for name, port in (("Dashboard", 8501), ("Case desk", 8503)):
+        link = page.get_by_role("link", name=name, exact=True)
+        expect(link).to_have_attribute("href", f"http://127.0.0.1:{port}")
+
+
 def test_a_finding_leads_to_its_evidence(open_page) -> None:
     page = open_page("/")
     finding = page.locator(".finding.big")

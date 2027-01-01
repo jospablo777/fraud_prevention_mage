@@ -1,0 +1,113 @@
+"""Works through cases as an analyst does, and compares the answers with the stores."""
+
+from __future__ import annotations
+
+import os
+import time
+from typing import Any
+
+import httpx2
+
+from fraud_bench.stack import Stack
+
+OPENED = 20  # cases
+FACTS = (
+    *("usual", "unusual_payments", "patterns", "rules", "track_record", "results"),
+    *("importance", "sample", "effects", "rules_of_thumb"),
+)
+ANALYST = "the check"
+
+
+def visit(stack: Stack, seconds: float) -> dict[str, Any]:
+    """`problems` is empty if the Case desk says what the lake and PostgreSQL hold.
+
+    Waits for the service `case-analysis` to answer for every open case. The last case of the
+    queue gets a decision, because a case that is decided must leave the queue.
+    """
+    began = time.monotonic()
+    while waiting := _without_answers(stack):
+        if time.monotonic() > began + seconds:
+            raise TimeoutError(f"{waiting} are still missing")
+        time.sleep(2)
+    answered = time.monotonic() - began
+    stack.pause()
+    try:
+        found = _compare(stack, httpx2.Client(base_url=os.environ["DESK_URL"], timeout=30))
+    finally:
+        stack.simulator("POST", "/start")
+    return {"seconds_for_answers": round(answered), **found}
+
+
+def _without_answers(stack: Stack) -> list[str]:
+    """What the analysis still has to do: facts, and open cases without an answer."""
+    [[exists]] = stack.database("SELECT to_regclass('analysis.cases') IS NOT NULL")
+    if not exists:
+        return ["tables"]
+    known = {name for (name,) in stack.database("SELECT name FROM analysis.facts")}
+    [[cases]] = stack.database(
+        "SELECT count(*) FROM review_queue AS q WHERE is_open AND NOT EXISTS"
+        " (SELECT FROM analysis.cases AS c WHERE c.payment_id = q.payment_id)"
+    )
+    return [name for name in FACTS if name not in known] + ([f"{cases} cases"] if cases else [])
+
+
+def _compare(stack: Stack, desk: httpx2.Client) -> dict[str, Any]:
+    problems = []
+    queue = _get(desk, "/api/queue", order="risk")
+    listed = [one["payment_id"] for one in queue["cases"]]
+    expected = [
+        payment
+        for (payment,) in stack.database(
+            "SELECT payment_id FROM review_queue WHERE is_open"
+            " ORDER BY fraud_probability DESC, expected_loss DESC, payment_id"
+        )
+    ]
+    if queue["counts"]["all"] != len(expected):
+        problems.append(f"{queue['counts']['all']} open cases in place of {len(expected)}")
+    if set(listed) != set(expected[: len(listed)]):
+        problems.append("The queue does not begin with the highest risk")
+    stored = dict(
+        stack.lake(
+            "SELECT payment_id, fraud_probability FROM scored_payments"
+            " WHERE list_contains($ids, payment_id)",
+            ids=listed[:OPENED],
+        ).fetchall()
+    )
+    for payment_id, probability in stored.items():
+        problems += _problems_of_a_case(desk, payment_id, probability)
+    last = listed[-1]
+    decision = {"kind": "decision", "decision": "genuine", "seconds": 1}
+    step = {"payment_id": last, "analyst": ANALYST, "content": decision}
+    desk.post("/api/steps", json=step).raise_for_status()
+    now = _get(desk, "/api/queue", order="risk")
+    if now["counts"]["all"] != len(expected) - 1 or last in str(now["cases"]):
+        problems.append("A decided case stays in the queue")
+    decided = stack.database(
+        "SELECT decision FROM reviews WHERE payment_id = %s AND analyst = %s", last, ANALYST
+    )
+    if decided != [("genuine",)]:
+        problems.append(f"The decision is stored as {decided}")
+    return {"open_cases": len(expected), "opened": len(stored), "problems": problems}
+
+
+def _problems_of_a_case(desk: httpx2.Client, payment_id: str, probability: float) -> list[str]:
+    """The reasons must add up to the score, and the same payment must get the same score."""
+    case, problems = _get(desk, f"/api/cases/{payment_id}"), []
+    score = case["score"]
+    if abs(score["probability"] - probability) > 1e-4:
+        problems.append(f"{payment_id} has {score['probability']} in place of {probability}")
+    total = score["base"] + sum(one["points"] for one in case["details"])
+    if abs(total - 100 * probability) > 0.5:
+        problems.append(f"The reasons of {payment_id} add up to {total:.1f}%")
+    amount = {"amount": case["values"]["amount"]}
+    asked = {"values": case["values"], "changes": amount}
+    answer = desk.post("/api/whatif", json=asked).raise_for_status().json()
+    if abs(answer["probability"] - probability) > 1e-4:
+        problems.append(f"{payment_id} gets {answer['probability']} without a change")
+    if case["second"] is None or not case["versions"]:
+        problems.append(f"{payment_id} has no second opinion")
+    return problems
+
+
+def _get(desk: httpx2.Client, path: str, **query: Any) -> Any:
+    return desk.get(path, params=query).raise_for_status().json()
