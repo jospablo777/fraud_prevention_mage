@@ -231,7 +231,7 @@ The container `desk` runs [case_desk](../case_desk), the app in which an analyst
 
 | Address | Answers with | From |
 | --- | --- | --- |
-| `/api/queue`, `/api/decided` | the open cases in the chosen order, and the last decisions | PostgreSQL |
+| `/api/queue`, `/api/decided` | the open cases in the chosen order, and the last decisions | PostgreSQL, the Delta table |
 | `/api/cases/{payment}` | score, reasons, the five answers of the case analysis, similar cases, the smallest changes | PostgreSQL, the model |
 | `/api/cases/{payment}/around`, `/api/search`, `/api/scores` | the history of the card, its device and the shop, and the scores of the week | the Delta table |
 | `/api/whatif`, `/api/whatif/curves`, `…/changes`, `…/map` | the score of a changed payment | the model |
@@ -240,7 +240,7 @@ The container `desk` runs [case_desk](../case_desk), the app in which an analyst
 | `/api/rules`, `/api/rules/test` | the rules that analysts propose, and what a rule would have found | PostgreSQL, the Delta table |
 | `/api/practice`, `/api/practice/case` | a closed case by chance, and the answers of an analyst | PostgreSQL |
 
-The server holds the scorecard, its eight versions and the newest isolation forest in memory. An alert carries the 17 details of its payment, so the score and its reasons take no query to the lake. A question about a changed payment goes through [whatif.py](../fraud_prevention_pipeline/whatif.py), which also moves the details that depend on the changed one. On the demo with 1.4 million payments, a what-if took 5 ms, the curves of all 17 details 16 ms, the smallest changes 24 ms, a whole case 32 to 52 ms, and the test of a rule on all stored days 150 ms.
+The server holds the scorecard, its eight versions and the newest isolation forest in memory. An alert of the scorecard carries the 17 details of its payment, so its score and its reasons take no query to the lake. The Delta table has the details of the others, for 30 days. A question about a changed payment goes through [whatif.py](../fraud_prevention_pipeline/whatif.py), which also moves the details that depend on the changed one. On the demo with 1.4 million payments, a what-if took 5 ms, the curves of all 17 details 16 ms, the smallest changes 24 ms, a whole case 32 to 52 ms, and the test of a rule on all stored days 150 ms.
 
 | Table of the schema `desk` | One row is |
 | --- | --- |

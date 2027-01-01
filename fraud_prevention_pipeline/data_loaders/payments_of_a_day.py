@@ -33,4 +33,4 @@ def payments_of_a_day(*args, day: str, **kwargs) -> pd.DataFrame:
 
 @test
 def finds_payments(payments: pd.DataFrame, *args) -> None:
-    assert len(payments), "The table has no payments of this day. It keeps 30 days."
+    assert len(payments), "The table has no payments of this day. It only keeps the last weeks."

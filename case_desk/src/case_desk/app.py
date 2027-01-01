@@ -63,13 +63,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except NoPayments:
             return None
 
+    def unknown(payment_id: str) -> HTTPException:
+        """The address may be that of an old payment, which the lake has deleted since."""
+        try:
+            first = lake.first_date()
+            since = f" since {first.day} {first:%B}"
+        except NoPayments:
+            since = ""
+        return HTTPException(status.HTTP_404_NOT_FOUND, f"No payment{since} is called {payment_id}")
+
     def subject(payment_id: str) -> tuple[case.Subject, dict[str, Any] | None]:
         """A payment, and its alert if it has one. Only the lake knows the others."""
         alert = store.alert(payment_id)
         needs_lake = alert is None or "model" not in alert["evidence"]
         found = case.Subject.read(alert, stored(payment_id) if needs_lake else None, desk)
         if found is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"No payment is called {payment_id}")
+            raise unknown(payment_id)
         return found, alert
 
     # --- Cases ---
@@ -85,19 +94,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/decided")
     def decided(request: Request) -> Response:
-        """The last decisions. PostgreSQL has the payments with an alert, the lake the others.
+        """The last decisions about payments that can still be opened.
 
-        A decision stays when the lake deletes an old payment, but there is nothing to show.
+        PostgreSQL has the details of the scorecard's alerts, the lake those of the others. A
+        decision stays when the lake deletes an old payment, but there is nothing to show.
         """
         rows = store.decided()
-        others = [row["payment_id"] for row in rows if row["event_time"] is None]
+        others = [row["payment_id"] for row in rows if not row.pop("has_details")]
         try:
             found = {one["payment_id"]: one for one in lake.payments(others)} if others else {}
         except NoPayments:
             found = {}
+        gone = set(others) - set(found)
         rows = [row | found.get(row["payment_id"], {}) for row in rows]
         return if_changed(
-            request, [row | {"level": _level(row)} for row in rows if row["event_time"]]
+            request,
+            [row | {"level": _level(row)} for row in rows if row["payment_id"] not in gone],
         )
 
     @app.get("/api/cases/{payment_id}")
@@ -166,7 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """The history of the card, and payments with the same device or at the same shop."""
         row = store.alert(payment_id) or stored(payment_id)
         if row is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"No payment is called {payment_id}")
+            raise unknown(payment_id)
         try:
             content = {
                 "card": lake.of_card(row["card_id"]),
