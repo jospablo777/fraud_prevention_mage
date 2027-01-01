@@ -30,6 +30,15 @@ def test_a_page_fits_and_can_be_read(open_page, path: str, screen: str) -> None:
     assert problems(open_page(f"/{path}", screen)) == []
 
 
+@pytest.mark.parametrize("path", PAGES)
+def test_a_page_of_a_new_system_says_what_it_waits_for(browser, new_site, path: str) -> None:
+    with visitor(browser, new_site) as go:
+        page = go(f"/{path}")
+        assert problems(page) == []
+        if path in ("", "data", "inputs", "score", "fraud"):
+            expect(page.get_by_text("The monitor has no verdict yet")).to_be_visible()
+
+
 def test_the_other_apps_are_one_click_away(open_page) -> None:
     page = open_page("/")
     for name, port in (("Dashboard", 8501), ("Case desk", 8503)):

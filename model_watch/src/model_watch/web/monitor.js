@@ -141,6 +141,7 @@ function Starting({ isReady }) {
   ].filter(Boolean);
   const current = steps.findIndex((step) => !step.done);
   return html`
+    <h1 class="unseen">Model watch</h1>
     <${Empty} icon="clock" title="The monitor has no verdict yet">
       <p>After a start it takes about four minutes. This page fills itself.</p>
       <ol class="progress">

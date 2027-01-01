@@ -143,6 +143,16 @@ def client(watched: str, bank: str, service: type[Service]) -> Iterator[TestClie
 
 
 @pytest.fixture(scope="session")
+def new_site(bank: str) -> Iterator[str]:
+    """The address of the app in the first minute, when the monitoring has not run yet."""
+    with new_database("watch_new_site") as name:
+        with connect(name) as connection:
+            connection.execute(definitions())
+        with Server(create_app(settings_for(name, simulator_url=bank))) as url:
+            yield url
+
+
+@pytest.fixture(scope="session")
 def site(watched: str, bank: str) -> Iterator[str]:
     """The address of the whole app, for a browser."""
     with Server(create_app(settings_for(watched, simulator_url=bank))) as url:
