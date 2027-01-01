@@ -66,7 +66,7 @@ Alerts give three reasons. To see five, change this line in `model_alerts` and r
 REASONS = 5
 ```
 
-The editor saves into the files of the repository. This command takes your change back:
+The editor saves into the files of the repository. It also writes the file of the pipeline anew, with the same blocks and without its comments. This command takes both changes back:
 
 ```bash
 git restore fraud_prevention_pipeline
