@@ -1,9 +1,9 @@
 """Fits an isolation forest, which finds payments that are rare among all others.
 
 Source: Liu, Ting and Zhou (2012), Isolation-Based Anomaly Detection,
-https://doi.org/10.1145/2133360.2133363. They use 100 trees on 256 payments each. With 300
-trees, two forests with other random numbers shared two of three labels here. With 1,000 they
-share four of five.
+https://doi.org/10.1145/2133360.2133363. They use 100 trees on 256 payments each. Two such
+forests with other random numbers share 60% of their labels here, and two with 1,000 trees 87%
+(the medians of six simulated banks, benchmarks/cases.py).
 """
 
 from typing import Any

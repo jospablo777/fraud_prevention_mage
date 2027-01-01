@@ -314,11 +314,12 @@ const ORIGIN = [
   ["Drift and verdict", "NannyML, Evidently, River", "Monitoring, each minute and each day", "See Model watch"],
 ];
 const LEFT_OUT = [
-  ["A range of error from virtual ensembles", "The range held the true probability in only 16 to 18 of 100 payments. A narrow range that is wrong would mislead more than none."],
-  ["Shapley interactions per case", "CatBoost needs about 4 seconds for a single case. The pairs of the scorecard say the same for its own score at once."],
-  ["Forced directions", "A second model that may only lower the risk with age, and so on, lost 0.06 of its average precision of 0.81."],
+  ["A range of error from virtual ensembles", "In a test with known probabilities, the range held the true one for only 13 of 100 alerts. A narrow range that is wrong would mislead more than none."],
+  ["Shapley interactions per case", "They split the answer of the second model into 136 pairs for each case. The pairs that count in the score stand beside its reasons already."],
+  ["Forced directions", "Ten directions that sound right, such as less risk for a longer known device, cost the second model 0.06 of its average precision of 0.81. Two of them were wrong and did nearly all of the harm."],
   ["Groups by the reasons", "Groups of fraud by their Shapley values changed from one sample to the next. Groups by the details stayed nearly the same."],
   ["A probability from similar cases", "The 20 nearest cases were a worse estimate than the score, with a Brier score of 0.099 against 0.080 at six simulated banks. They are examples to read."],
+  ["Similar cases by the second model", "Distances between its Shapley values, or between the leaves of its trees, found cases that were no better a guide to the outcome."],
   ["Object importance in the daily work", "The plain distance between label and prediction found wrong labels as well, without the 35 seconds."],
 ];
 
@@ -328,8 +329,8 @@ function Origin() {
       <div class="scroll" tabindex="0"><table><thead><tr><th>View</th><th>Made by</th><th>When</th><th>Good to know</th></tr></thead><tbody>
         ${ORIGIN.map((cells) => html`<tr key=${cells[0]}>${cells.map((cell, place) => html`<td key=${place}>${place ? cell : html`<b>${cell}</b>`}</td>`)}</tr>`)}</tbody></table></div>
     </section>
-    <section class="card"><h2>Measured and left out</h2><p class="soft">Ideas that did not survive a test on the data of this project.</p>
+    <section class="card"><h2>Measured and left out</h2><p class="soft">Ideas that a test or a closer look ruled out.</p>
       <dl class="words">${LEFT_OUT.map(([name, text]) => html`<div key=${name}><dt>${name}</dt><dd>${text}</dd></div>`)}</dl>
-      <${Note} sources=${[SOURCES.jesus, SOURCES.amarasinghe, SOURCES.oliveira]}>Three controlled tests with fraud analysts found no better decisions through reasons beside a score. So this app puts facts and checks beside the reasons, and the page Practice measures the effect on its own users.<//>
+      <${Note} sources=${[SOURCES.jesus, SOURCES.amarasinghe, SOURCES.oliveira]}>In three controlled tests with fraud analysts, reasons beside a score made no significant difference to the decisions. So this app puts facts and checks beside the reasons, and the page Practice measures the effect on its own users.<//>
     </section>`;
 }

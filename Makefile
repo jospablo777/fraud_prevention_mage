@@ -60,7 +60,7 @@ test-postgres:  ## run the tests that need a PostgreSQL, with one in Docker
 		docker stop fraud-test-postgres; exit $$status
 
 ##@ Change the model and the figures
-.PHONY: data calibrate train study example figures
+.PHONY: data calibrate train study tools example figures
 data:  ## download the real payments (151 MB)
 	$(ML) download
 calibrate: data  ## measure them for the simulator, and compare both
@@ -72,6 +72,8 @@ train:  ## train the scorecard on simulated days (13 minutes)
 	$(ML) example
 study:  ## repeat the test on other banks and harder fraud (an hour)
 	$(ML) study
+tools:  ## measure what the tools of CatBoost cost and what they say (6 minutes)
+	$(ML) tools
 example:  ## compute the results that the tests of both web apps show
 	$(EXPERIMENT) benchmarks/monitor.py --example
 	$(EXPERIMENT) benchmarks/cases.py --example

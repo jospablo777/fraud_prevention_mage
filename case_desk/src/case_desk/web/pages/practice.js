@@ -131,7 +131,7 @@ function Results({ url, analyst }) {
           ${rows.filter((one) => one.cases).map((one) => html`<tr key=${one.shown}><td>${one.name}</td><td class="number">${one.missed}${one.amount_missed ? html` <small class="soft">${euros(one.amount_missed)}</small>` : ""}</td><td class="number">${one.blocked}</td><td class="number">${decimal(one.seconds, 0)} s</td></tr>`)}</tbody></table></div>`}
       <p class="soft"><small>${!total ? "Your answers appear here." : fewest < ENOUGH ? `The lines show where your share lies with a confidence of 95%. With ${ENOUGH} cases of each kind they are still about 20 points long, so only large differences say something.` : "The lines show where your share lies with a confidence of 95%. Ranges that overlap a lot show no difference."}</small></p>
       <${Note} sources=${[SOURCES.jesus, SOURCES.amarasinghe, SOURCES.oliveira, SOURCES.green]}>
-        Three controlled tests with fraud analysts found no better decisions through reasons beside a score, so this page measures it with yours. All closed alerts have the same chance to come, because the real share of fraud matters in such a test. The time is the median, and it runs only while the page is visible.
+        In three controlled tests with fraud analysts, reasons beside a score made no significant difference to the decisions. So this page measures it with yours. All closed alerts have the same chance to come, because the real share of fraud matters in such a test. The time is the median, and it runs only while the page is visible.
       <//>
     </section>`;
 }

@@ -665,6 +665,175 @@ def estimate(theme: Theme) -> Figure:
     return figure
 
 
+def cases_study() -> dict[str, Any]:
+    return json.loads((RESULTS / "cases.json").read_text())
+
+
+@chart
+def orders(theme: Theme) -> Figure:
+    """What an analyst finds in a day, by the order of the queue and the number of reviews."""
+    study = cases_study()["orders"]
+    names = {
+        "level": "Risk level, then loss",
+        "risk": "Highest risk",
+        "loss": "Largest expected loss",
+        "newest": "Newest",
+    }
+    figure, axes = panels(1, 2, height=5.2, head=0.42, sharey=True)
+    kinds = (
+        (axes[0], "fraud", "Frauds found in a day", "{:.1f}", 36),
+        (axes[1], "euros", "Amount of these frauds", "€{:,.0f}", 4400),
+    )
+    step = len(names) + 1.5
+    for panel, _, title, _, most in kinds:
+        panel.set(title=title, xlim=(0, most), ylim=(len(study["reviews"]) * step - 1.35, -1.25))
+        panel.grid(visible=False)
+        panel.tick_params(axis="x", labelbottom=False)
+        panel.spines["bottom"].set_visible(False)
+    places = []
+    for group, (reviews, found) in enumerate(study["reviews"].items()):
+        top = group * step
+        axes[0].text(
+            -0.02,
+            top - 0.95,
+            f"{reviews} reviews a day",
+            transform=axes[0].get_yaxis_transform(),
+            ha="right",
+            va="center",
+            weight="bold",
+            color=theme.ink,
+        )
+        for place, order in enumerate(names):
+            places.append((top + place, names[order]))
+            for panel, what, _, write, most in kinds:
+                value = found[order][what] / study["days"]
+                bar(
+                    panel,
+                    top + place,
+                    value,
+                    11,
+                    theme.blue if order == "level" else theme.gray,
+                    across=True,
+                )
+                note(
+                    theme,
+                    panel,
+                    value + most * 0.012,
+                    top + place,
+                    write.format(value),
+                    ha="left",
+                    soft=order != "level",
+                )
+    axes[0].set_yticks([y for y, _ in places], [name for _, name in places])
+    axes[0].tick_params(axis="y", labelcolor=theme.ink)
+    figure.subplots_adjust(left=0.2, wspace=0.06, bottom=0.02)
+    return figure
+
+
+@chart
+def second_opinion(theme: Theme) -> Figure:
+    """How often an alert was fraud, by the level of the scorecard and of the second model."""
+    study = cases_study()["opinions"]
+    colors = {"low": theme.green, "medium": theme.amber, "high": theme.red}
+    figure, axes = panels(1, 1, height=4.3, head=0.45)
+    places, step = [], len(colors) + 1.5
+    for group, level in enumerate(colors):
+        whole, top = study["levels"][level], group * step
+        mean = whole["fraud"] / whole["alerts"]
+        axes.plot([mean, mean], [top - 0.45, top + 2.45], color=theme.axis, lw=THIN, zorder=1)
+        axes.text(
+            -0.018,
+            top - 0.95,
+            f"Score {level}",
+            transform=axes.get_yaxis_transform(),
+            ha="right",
+            va="center",
+            weight="bold",
+            color=theme.ink,
+        )
+        for place, (answer, color) in enumerate(colors.items()):
+            one = study["second"][level][answer]
+            share, (low, high) = one["fraud"] / one["alerts"], wilson(one["fraud"], one["alerts"])
+            y = top + place
+            places.append((y, f"second model {answer}"))
+            axes.plot([low, high], [y, y], color=color, lw=THIN, alpha=0.55, zorder=2)
+            axes.plot(share, y, "o", ms=9, color=color, mec=theme.surface, zorder=3)
+            note(theme, axes, 1.1, y, f"{share:.1%}", ha="right", soft=False)
+            note(theme, axes, 1.23, y, f"{one['alerts']:,}", ha="right")
+    note(theme, axes, 1.1, -0.95, "fraud", ha="right")
+    note(theme, axes, 1.23, -0.95, "alerts", ha="right")
+    axes.set(xlim=(0, 1), ylim=(len(colors) * step - 1.1, -1.4))
+    axes.set_yticks([y for y, _ in places], [name for _, name in places])
+    axes.tick_params(axis="y", labelcolor=theme.soft)
+    axes.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    axes.xaxis.set_major_formatter(percent)
+    axes.set_xlabel("Share of the alerts that were fraud")
+    axes.grid(visible=False, axis="y")
+    handles = [
+        mpl.lines.Line2D([], [], color=theme.axis, lw=THIN, label="all alerts with this score"),
+        mpl.lines.Line2D(
+            [], [], color=theme.gray, lw=THIN, marker="o", ms=8, label="with this second answer"
+        ),
+    ]
+    figure.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.2, 1.0),
+        ncols=2,
+        frameon=False,
+        labelcolor=theme.ink,
+    )
+    figure.subplots_adjust(left=0.215, right=0.81)
+    return figure
+
+
+@chart
+def ranges(theme: Theme) -> Figure:
+    """Ranges around the scores of some alerts, and the true probability that they should hold.
+
+    The axis is in log-odds, where a range of a low score is as easy to see as one of 50%.
+    """
+    data = report("catboost")["ranges"]
+    figure, axes = panels(1, 2, height=4.3, head=0.82, sharey=True)
+    titles = {"virtual_ensembles": "Ten virtual ensembles", "eight_models": "Eight models"}
+    for panel, (name, title) in zip(axes, titles.items(), strict=True):
+        examples = np.clip(np.array(data[name]["examples"]), 0.0005, 0.9995)
+        low, truth, high = np.log(examples / (1 - examples)).T
+        places = np.arange(len(truth))
+        holds = (low <= truth) & (truth <= high)
+        panel.plot(places, truth, color=theme.gray, lw=THIN, zorder=1)
+        for some, color in ((holds, theme.blue), (~holds, theme.orange)):
+            panel.vlines(places[some], low[some], high[some], color=color, lw=3.2, zorder=2)
+        panel.set_title(f"{title}: {data[name]['holds_the_truth']:.0%} hold the truth")
+        panel.set(xlim=(-1, len(truth)), xlabel="60 alerts, from the lowest probability on")
+        panel.set_xticks([])
+        panel.grid(visible=False, axis="x")
+    shown = (0.01, 0.1, 0.5, 0.9, 0.99)
+    axes[0].set_yticks([np.log(one / (1 - one)) for one in shown], [f"{one:.0%}" for one in shown])
+    legend(
+        theme,
+        figure,
+        [
+            ("true probability", theme.gray),
+            ("range that holds it", theme.blue),
+            ("range that misses it", theme.orange),
+        ],
+    )
+    figure.subplots_adjust(wspace=0.08)
+    return figure
+
+
+def wilson(hits: int, of: int) -> tuple[float, float]:
+    """The range that holds a share with a confidence of 95%.
+
+    Wilson (1927), Probable Inference, the Law of Succession, and Statistical Inference,
+    https://doi.org/10.1080/01621459.1927.10502953
+    """
+    z, share = 1.96, hits / of
+    middle, root = share + z * z / (2 * of), (share * (1 - share) / of + (z / (2 * of)) ** 2) ** 0.5
+    return tuple((middle + side * z * root) / (1 + z * z / of) for side in (-1, 1))
+
+
 def panels(
     rows: int, columns: int, height: float, head: float = 0.72, **how: Any
 ) -> tuple[Figure, Any]:

@@ -84,7 +84,7 @@ def boosted_trees(rows: pl.DataFrame, labels: np.ndarray, weights: np.ndarray) -
 
 
 def second_opinion(
-    rows: pl.DataFrame, labels: np.ndarray, weights: np.ndarray
+    rows: pl.DataFrame, labels: np.ndarray, weights: np.ndarray, **options: Any
 ) -> CatBoostClassifier:
     """The boosted trees that the analysts can ask about an alert.
 
@@ -92,7 +92,7 @@ def second_opinion(
     into numbers that also depend on other features, and its reasons would mix them:
     https://catboost.ai/docs/en/concepts/algorithm-main-stages_cat-to-numberic
     """
-    return _trees(rows, labels, weights, one_hot_max_size=64)
+    return _trees(rows, labels, weights, one_hot_max_size=64, **options)
 
 
 def read_trees(model: CatBoostClassifier) -> Predict:
@@ -102,18 +102,18 @@ def read_trees(model: CatBoostClassifier) -> Predict:
 def _trees(
     rows: pl.DataFrame, labels: np.ndarray, weights: np.ndarray, **options: Any
 ) -> CatBoostClassifier:
-    model = CatBoostClassifier(
-        iterations=400,
-        learning_rate=0.08,
-        depth=6,
-        l2_leaf_reg=5,
-        cat_features=list(NAMES),
-        random_seed=SEED,
-        thread_count=8,  # a run repeats exactly only with the same number of threads
-        allow_writing_files=False,
-        verbose=False,
-        **options,
-    )
+    usual = {
+        "iterations": 400,
+        "learning_rate": 0.08,
+        "depth": 6,
+        "l2_leaf_reg": 5,
+        "cat_features": list(NAMES),
+        "random_seed": SEED,
+        "thread_count": 8,  # a run repeats exactly only with the same number of threads
+        "allow_writing_files": False,
+        "verbose": False,
+    }
+    model = CatBoostClassifier(**usual | options)
     return model.fit(for_trees(rows), labels.astype(int), sample_weight=weights)
 
 

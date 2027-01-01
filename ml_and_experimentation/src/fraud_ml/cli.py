@@ -21,6 +21,7 @@ def main() -> None:
     commands.add_parser("compare", help="compare simulated payments with the real ones")
     commands.add_parser("train", help="train the scorecard on simulated days")
     commands.add_parser("study", help="repeat the test on other banks and harder fraud")
+    commands.add_parser("tools", help="try CatBoost's tools for interpretation")
     commands.add_parser("example", help="follow one card into an attack, step by step")
     options = parser.parse_args()
     # Each command imports what it needs, so `download` works without the model libraries.
@@ -49,6 +50,10 @@ def main() -> None:
             from fraud_ml.study import study
 
             study()
+        case "tools":
+            from fraud_ml.tools import tools
+
+            tools()
         case "example":
             from fraud_ml.example import example
 
