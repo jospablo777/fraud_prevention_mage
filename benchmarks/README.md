@@ -117,6 +117,6 @@ Single measurements work on the running system too:
 | --- | --- |
 | `docker compose run --rm bench check` | every row in the stores |
 | `docker compose run --rm bench desk` | what the Case desk says about 20 cases, against the stores. The bank stands still meanwhile, and the last open case gets the decision "genuine" |
-| `docker compose run --rm bench lesson 03-devices-go-missing silent_shops` | how long the monitoring needs to name the cause of a lesson. It starts the lesson in the running bank, which sends nine days at once |
+| `docker compose run --rm bench lesson 03-devices-go-missing silent_shops` | how long the monitoring needs to name the cause of a lesson. It starts the lesson in the running bank, which sends nine days at once. Findings on the days before count as problems |
 | `docker compose run --rm bench replay` | the speed of the replay at the start |
 | `docker compose run --rm bench latency --speed 600` | the time from a payment to its score and its alert. The bank runs at this speed for half a minute |

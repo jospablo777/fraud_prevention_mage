@@ -4,25 +4,29 @@ from __future__ import annotations
 
 import os
 import time
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx2
 
+from data_synthesizer.rhythm import day_start
 from fraud_bench.stack import Stack
 
 
 def play(stack: Stack, name: str, cause: str, seconds: float) -> dict[str, Any]:
     """Starts a scenario and waits for the first verdict with `cause`.
 
-    `problems` is not empty if a day before the lesson has a finding, or if the pages say
+    `problems` is not empty if a day before the verdict has a finding, or if the pages say
     something else than the database.
     """
     began = time.monotonic()
     _wait(lambda: len(_verdicts(stack)), "The monitor has no verdict", began + seconds)
     lesson = stack.simulator("POST", f"/scenarios/{name}/start")
+    starts = datetime.fromtimestamp(day_start(lesson["first_day"]) / 1000, UTC).date()
     days = _wait(
-        lambda: [day for day, causes in _verdicts(stack).items() if cause in causes],
+        lambda: [
+            day for day, causes in _verdicts(stack).items() if day >= starts and cause in causes
+        ],
         f"The monitor did not name {cause}",
         began + seconds,
     )

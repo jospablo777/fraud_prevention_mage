@@ -128,7 +128,7 @@ An open case gets new answers once a day, and keeps its first label "unusual". T
 docker compose exec postgres psql -U fraud -c "UPDATE analysis.cases SET compared_until = NULL"
 ```
 
-Each run renews up to 4,000 cases, the newest first, and took six seconds. The pages show the old answers until then. Deleting the rows would lose labels: the service keeps three forests, and none of them knows the days of older cases.
+Each run renews up to 4,000 cases, the newest first, and took six seconds. The pages show the old answers until then. An alert that only the rule against bots has raised needs its payment from the Delta table. Once that is gone, after 30 days, its case stays as it is, and the desk cannot open it any more either. Deleting the rows would lose labels: the service keeps three forests, and none of them knows the days of older cases.
 
 ## When something is wrong
 
