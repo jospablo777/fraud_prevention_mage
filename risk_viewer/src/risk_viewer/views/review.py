@@ -160,7 +160,12 @@ def reasons(payment: dict[str, Any]) -> None:
         evidence = None if stored is None else shared.explain(stored)
     if evidence is None:
         return
-    shared.reasons(evidence, payment["fraud_probability"], shared.review_cost())
+    shared.reasons(
+        evidence,
+        payment["fraud_probability"],
+        shared.review_cost(),
+        "The page How it decides computes what another value would change.",
+    )
 
 
 def history(field: str, payment: dict[str, Any]) -> list[dict[str, Any]]:

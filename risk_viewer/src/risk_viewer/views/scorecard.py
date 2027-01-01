@@ -80,7 +80,9 @@ def try_payment() -> None:
         else:
             text = f"No alert: a review costs {cost}, more than the expected loss"
             st.badge(text, icon=":material/notifications_off:", color="gray")
-        shared.reasons(evidence, probability, limit)
+        shared.reasons(
+            evidence, probability, limit, "Change a value on the left to see what it would do."
+        )
         with st.expander("The features of the last payment"):
             shown = [
                 {"Feature": NAMES[name], "Value": "none" if value is None else str(value)}

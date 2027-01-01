@@ -159,9 +159,20 @@ def test_the_points_of_an_alert_sum_to_its_probability(monkeypatch) -> None:
     evidence = shared.explain(scored_payment(0))
     exact = risk.chance(evidence["base"] + sum(evidence["points"].values())) / 100
     rough = evidence | {"points": {name: round(p, 3) for name, p in evidence["points"].items()}}
-    shared.reasons(rough, exact, 5.0)
-    shared.reasons(evidence, exact, 5.0)
+    shared.reasons(rough, exact, 5.0, "")
+    shared.reasons(evidence, exact, 5.0, "")
     assert shown[0].split("= <b>")[1] == shown[1].split("= <b>")[1]
+
+
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize(
+    ("page", "hint"),
+    [("review", "computes what another value would change"), ("scorecard", "Change a value")],
+)
+def test_the_bars_are_no_forecast_and_the_page_says_so(page: str, hint: str) -> None:
+    said = words(open_page(page))
+    assert said.count("The bars describe this payment as it is.") == 1
+    assert hint in said
 
 
 @pytest.mark.usefixtures("world")

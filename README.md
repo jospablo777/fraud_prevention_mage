@@ -32,9 +32,9 @@ Open the dashboard at http://127.0.0.1:8501 and the monitor at http://127.0.0.1:
 
 Things to try:
 
-- Pick a payment in the review queue, read its points and call it fraud or genuine. Hours later the cardholder may report it, and you see whether you were right.
+- Pick a payment in the review queue, read what raised its probability and call it fraud or genuine. Hours later the cardholder may report it, and you see whether you were right.
 - Change the bank on the page Changes of the monitor. Let prices rise, a payment page forget a field, or thieves learn from their victims, and see how many days pass until the monitor names it.
-- Invent a payment on the page How it decides, and watch each value add or take points.
+- Invent a payment on the page How it decides, and watch each value raise or lower the probability.
 - Kill the scoring service with `docker compose kill -s KILL scoring`, start it with `make up`, and run `make check`. It computes what the stores must hold and compares every row.
 
 `make down` stops everything and keeps the data. `make clean` removes the data and the images too.
@@ -51,11 +51,11 @@ Two tutorials of 15 minutes show the parts behind the pages:
   <img alt="A simulated bank sends payments and reports to Kafka. One MageML service with five streams scores them and writes to Delta Lake and PostgreSQL. A second one compares each day with the test of the scorecard. Analysts work in a dashboard, and Model watch shows the verdicts and changes the bank." src="docs/images/diagrams/system-light.svg">
 </picture>
 
-A payment says little by itself. The stream remembers the past of each card: its usual amounts, its shops, its devices, the countries it has been to. It compares the payment with that past and looks up points for each difference. The sum gives the probability of fraud, and the points are the explanation.
+A payment says little by itself. The stream remembers the past of each card: its usual amounts, its shops, its devices, the countries it has been to. It compares the payment with that past and looks up points for each difference. Their sum gives the probability of fraud. The points also explain it: each feature raises or lowers the probability by a number of percentage points.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagrams/payment-dark.svg">
-  <img alt="A payment of 866.03 euros is compared with 46 earlier payments of its card. The points of its features add up to 99.9%, and an alert follows." src="docs/images/diagrams/payment-light.svg">
+  <img alt="A payment of 866.03 euros is compared with 46 earlier payments of its card. Red bars show which features raise the probability of fraud and a green one what lowers it. The result is 99.9%, and an alert follows." src="docs/images/diagrams/payment-light.svg">
 </picture>
 
 ## Monitoring, and a lab to learn it

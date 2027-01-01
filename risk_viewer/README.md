@@ -4,7 +4,7 @@ A Streamlit app for the analysts. It reads the Delta table with DuckDB, the aler
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/images/screenshots/review-dark.png">
-  <img alt="The review queue. An online payment of 3,002.35 euros in Cape Town has a probability of fraud of 98.0%, and a chart shows how many points each reason adds." src="../docs/images/screenshots/review-light.png">
+  <img alt="The review queue. An online payment of 3,002.35 euros in Cape Town has a probability of fraud of 98.0%, shown in red on a traffic light. Bars show how many percentage points each reason raised or lowered it." src="../docs/images/screenshots/review-light.png">
 </picture>
 
 | Page | What it answers |
@@ -26,10 +26,13 @@ A Streamlit app for the analysts. It reads the Delta table with DuckDB, the aler
 | `cases.py` | the review queue, the decisions and the verdict of the monitoring, in PostgreSQL |
 | `services.py` | a client of the scoring service |
 | `tables.py`, `playground.py` | the scorecard as curves, and payments to try |
-| `charts.py` | every chart, in Altair |
+| `charts.py` | every chart, in Altair, and the colors |
+| `panels.py`, `panels.css` | the traffic light with the probability, and the bars of the reasons |
 | `land.json` | coastlines from [Natural Earth](https://www.naturalearthdata.com), public domain. `tools/land.py` made it |
 
-The app imports `features.py`, `scorecard.py` and `explanations.py` from the [pipeline](../fraud_prevention_pipeline). The points that an analyst sees are therefore those of the stream.
+The app imports `features.py`, `scorecard.py`, `explanations.py` and `risk.py` from the [pipeline](../fraud_prevention_pipeline). The reasons that an analyst sees are therefore those of the stream.
+
+Green, amber and red stand for a low, medium and high probability, and a red or green bar for a reason that raises or lowers it. Blue is for payments and orange for alerts. [Decisions](../docs/decisions.md#what-an-analyst-sees) explains the edges, the percentage points and the bars, and lists the research.
 
 ## Tests
 

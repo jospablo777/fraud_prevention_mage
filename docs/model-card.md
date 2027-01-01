@@ -46,6 +46,18 @@ The trees cost 1.3% less. The streams use the scorecard all the same: it shows i
 
 [How fraud is found](detection.md#what-they-miss) explains the zeros and shows a scheme that the training never saw.
 
+### By level of risk
+
+The pages show a probability in one of three colors.
+
+| Level | Probability | Payments | Fraud among them | Alerts | Right | Euros saved | Cost of the reviews |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Low, green | below 5% | 656,179 | 208, or 1 in 3,155 | 980 | 25 | 13,110 | 4,900 |
+| Medium, amber | 5% to 50% | 962 | 216, or 22% | 651 | 173 | 38,537 | 3,255 |
+| High, red | from 50% | 677 | 644, or 95% | 677 | 644 | 104,245 | 3,385 |
+
+[Alerts follow the expected loss](detection.md#from-a-probability-to-an-alert), so a large amount raises one at a low probability as well. Few of these alerts are right, and they still save more than they cost. The euros saved are the amounts of the frauds with an alert, and the fee of 25 euros for each.
+
 ### At other banks
 
 A seed gives another bank with other people, shops and attacks. The same scorecard was tested on three of them without a new training.

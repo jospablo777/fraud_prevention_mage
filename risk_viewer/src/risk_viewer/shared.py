@@ -161,8 +161,15 @@ def probability(value: float, loss: float) -> None:
     st.html(panels.probability(value, money(loss), closest(value), charts.colors()))
 
 
-def reasons(evidence: Mapping[str, Any], probability: float, review_cost: float) -> None:
-    """What raised and what lowered the probability, and from where on there is an alert."""
+def reasons(
+    evidence: Mapping[str, Any], probability: float, review_cost: float, otherwise: str
+) -> None:
+    """What raised and what lowered the probability, and from where on there is an alert.
+
+    `otherwise` says where to see what another value would change. In an experiment, 91% of the
+    people read bars like these as a forecast of that, which they are not (Collaris et al. 2026,
+    https://doi.org/10.1177/14738716261434842).
+    """
     base = evidence["base"]
     gap = log(probability / (1 - probability)) - base - sum(evidence["points"].values())
     if abs(gap) < ROUNDING:
@@ -176,6 +183,7 @@ def reasons(evidence: Mapping[str, Any], probability: float, review_cost: float)
     rest = [points[name] for name in ordered if name not in shown]
     start = float(risk.chance(base))
     st.html(panels.reasons(rows, rest, start, charts.colors()))
+    st.caption(f"The bars describe this payment as it is. {otherwise}")
     cost = evidence["values"]["amount"] + current().fraud_fee
     if cost > review_cost:
         st.caption(

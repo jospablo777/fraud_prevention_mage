@@ -23,12 +23,15 @@ The lab
 
 The dashboard
 
+- The probability of fraud has the colors of a traffic light. Next to it stands what became of the 100 payments closest to it.
+- Reasons are bars in percentage points. Red ones raise the probability, green ones lower it, and all of them add up to it. They replace a chart on a scale of log-odds.
 - Its page Simulator moved to Model watch. Model health begins with the verdict of the monitoring.
 
 The project
 
 - MageML 0.9.13 replaces 0.9.9.
 - All images run on Python 3.12, because NannyML supports no newer one. The code also runs on 3.13 and 3.14.
+- `make check` needs 0.4 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
 - New pages: components, decisions, monitoring and the lab. Each lists its sources.
 
 ## 2.0.2 (December 2026)

@@ -207,7 +207,9 @@ The container `dashboard` runs [risk_viewer](../risk_viewer), a Streamlit app fo
 | Model health | reports, the Delta table, the last verdict of the monitoring | the cost of a review, through the scoring service |
 | Streams | the API of the scoring service | |
 
-Its modules follow the sources: `lake.py` has the SQL for the Delta table, `cases.py` that for PostgreSQL, and `services.py` the requests to the scoring service. `charts.py` holds all charts. Points and sentences come from the code of the stream.
+Its modules follow the sources: `lake.py` has the SQL for the Delta table, `cases.py` that for PostgreSQL, and `services.py` the requests to the scoring service. `charts.py` holds all charts. `panels.py` writes what Streamlit has no widget for, the traffic light with the probability and the bars of the reasons. Points and sentences come from the code of the stream, and [risk.py](../fraud_prevention_pipeline/risk.py) turns the points into percentage points.
+
+A case shows the probability with its level, the outcome of the 100 payments closest to it, the expected loss, and what each feature added or took. [Decisions](decisions.md#what-an-analyst-sees) has the reasons and the research behind this view.
 
 ## The training
 
@@ -235,6 +237,7 @@ The same container plays a lesson of the lab and waits for the right verdict: `d
 | [features.py](../fraud_prevention_pipeline/features.py) | stream, training, check | a feature has one definition |
 | [scorecard.py](../fraud_prevention_pipeline/scorecard.py) | stream, training, monitoring, dashboard, check | a score means the same everywhere |
 | [explanations.py](../fraud_prevention_pipeline/explanations.py) | stream, monitoring, dashboard | a reason has one wording |
+| [risk.py](../fraud_prevention_pipeline/risk.py) | dashboard, training | a level has the same edges everywhere, and a reason the same size |
 | [contracts](../contracts) | the tests of the simulator and of the pipeline | both sides agree on the messages |
 | [scenario.py](../data_synthesizer/src/data_synthesizer/scenario.py) | simulator, its JSON Schema | the page and a file mean the same change |
 | [web_kit](../web_kit) | Model watch | a second web app will look and work the same |

@@ -71,9 +71,9 @@ def _ranges() -> list[tuple[risk.Level, float]]:
 def probability(value: float, loss: str, closest: Mapping[str, int], colors: Colors) -> str:
     """The probability of fraud, as a number, as a lamp and as a place on the scale.
 
-    `closest` counts what became of the payments with the closest probability. People reason
-    better with such counts than with probabilities (Gigerenzer and Hoffrage 1995,
-    https://doi.org/10.1037/0033-295X.102.4.684).
+    `closest` counts what became of the payments with the closest probability. Counts are
+    understood better than probabilities: 16 of 24 physicians found the right answer with them,
+    1 of 24 without (Hoffrage et al. 2000, https://doi.org/10.1126/science.290.5500.2261).
     """
     level = risk.level(value)
     lamps = "".join(
@@ -117,9 +117,12 @@ def reasons(
 
     `rest` are the points of the features without a bar of their own.
 
-    All bars start at the same line, so their lengths can be compared. In a waterfall each one
-    starts where another ends, and a team at a bank writes that waterfalls "slow down alert
-    triage" (Zhang et al. 2026, section 2.2, https://arxiv.org/abs/2607.17586).
+    All bars start at the same line, so the eye compares the places where they end. That is more
+    precise than comparing lengths (Franconeri et al. 2021,
+    https://doi.org/10.1177/15291006211051956). In a waterfall each bar starts where another
+    ends. People understand both equally well (Collaris et al. 2026,
+    https://doi.org/10.1177/14738716261434842), and a team at a bank writes that waterfalls
+    "slow down alert triage" (Zhang et al. 2026, section 2.2, https://arxiv.org/abs/2607.17586).
     """
     drawn = [*(points for _, points in rows), sum(rest)]
     low, high = min(0.0, *drawn), max(0.0, *drawn)

@@ -6,7 +6,7 @@ Two detectors read the stream. A scorecard compares each payment with the past o
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/payment-dark.svg">
-  <img alt="A message with a payment of 866.03 euros arrives. The stream compares it with 46 earlier payments of the card. Ten rows of points add up to a probability of 99.9%, and the alert shows an expected loss of 890.40 euros." src="images/diagrams/payment-light.svg">
+  <img alt="A message with a payment of 866.03 euros arrives. The stream compares it with 46 earlier payments of the card. Nine red bars show what raises the probability of fraud, and a green one what lowers it. They add up to 99.9%, and the alert shows an expected loss of 890.40 euros." src="images/diagrams/payment-light.svg">
 </picture>
 
 Card 19999 belongs to someone in Spain. On 24 February its number pays online from Lisbon: 51.27 euros for digital goods, and three minutes later 866.03 euros at the same shop. The picture follows the second payment.
@@ -15,6 +15,7 @@ Card 19999 belongs to someone in Spain. On 24 February its number pays online fr
 2. `card_features` loads the profile of the card, computes 17 features and saves the new profile.
 3. `score_payments` looks up the points of each feature and adds them.
 4. The expected loss is larger than the cost of a review, so `model_alerts` writes an alert with all the points and the three strongest reasons.
+5. An analyst opens the alert. The dashboard [turns the points into percentage points](#from-points-to-percentage-points), as in the picture.
 
 The payment before it, the one of 51.27 euros, had already raised an alert with a probability of 97%. You can follow both in [example.json](../ml_and_experimentation/reports/example.json).
 
@@ -63,7 +64,7 @@ probability = 1 / (1 + exp(-points))
   <img alt="Points for the values of six features. A device known for less than an hour adds two points, one known for days takes up to three away." src="images/charts/curves-light.svg">
 </picture>
 
-The library [interpret](https://github.com/interpretml/interpret) fits these tables and calls the model an explainable boosting machine. The training writes them to [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json), a file of 246 kB. The service reads it with NumPy and needs no machine learning library.
+The library [interpret](https://github.com/interpretml/interpret) fits these tables and calls the model an explainable boosting machine [[1](#references)]. Lou and others described how to choose the pairs [[2](#references)]. The training writes them to [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json), a file of 246 kB. The service reads it with NumPy and needs no machine learning library.
 
 The points are the explanation. Boosted trees need a second method, such as SHAP, to split a score among the features. Here the split is exact, because the score is the sum. A pair gives half of its points to each of its two features, so the points per feature still add up to the score.
 
@@ -72,7 +73,19 @@ The points are the explanation. Boosted trees need a second method, such as SHAP
   <img alt="Mean size of the points of the ten strongest parts. Days with the device, the channel and the category lead." src="images/charts/importance-light.svg">
 </picture>
 
-Boosted trees rank the test payments with an average precision of 0.803, and the scorecard with 0.802. The [model card](model-card.md) has the full comparison. On the page How it decides of the dashboard you can look at every curve, change the values of a payment and see how its points move.
+### From points to percentage points
+
+The points are log-odds, so one point multiplies the odds of fraud by 2.7. That is 1.7 percentage points for a payment at 1%, and 23 for one at 50%. Points say which reason is stronger, and little about the probability.
+
+The pages therefore show percentage points. The number of a feature says by how much the probability rises when its points come in, as a mean over all orders in which the features could come. These numbers are called Shapley values [[3](#references), [4](#references)].
+
+The payment in the picture starts from 0.002%, the probability of an average payment. The shop, known for three minutes, adds 20.7 percentage points, the country 19.9 and the device 12.7. The short time since the last payment takes 6.0 away. With the other features the sum is 99.9%.
+
+Nothing here is an estimate. The probability of any set of features follows from the sum of their points, and [risk.py](../fraud_prevention_pipeline/risk.py) computes all 131,072 sets in 3 ms.
+
+### Compared with boosted trees
+
+Boosted trees rank the test payments with an average precision of 0.803, and the scorecard with 0.802. The [model card](model-card.md) has the full comparison. On the page How it decides of the dashboard you can look at every curve, change the values of a payment and see what each one does to the probability.
 
 ## From a probability to an alert
 
@@ -82,12 +95,14 @@ A review costs an analyst's time. A missed fraud costs its amount and a fee. An 
 probability × (amount + 25) > 5
 ```
 
-with a fee of 25 euros per fraud and 5 euros per review. Both numbers are assumptions of this project. A payment of 2 euros raises an alert at a probability of 19%, and one of 500 euros at 1%.
+with a fee of 25 euros per fraud and 5 euros per review. Both numbers are assumptions of this project. A payment of 2 euros raises an alert at a probability of 19%, and one of 500 euros at 1%. Elkan described such rules in 2001: "it can be rational not to approve a large credit card transaction even if the transaction is most likely legitimate" [[5](#references)].
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/review-cost-dark.svg">
   <img alt="Alerts per day and share of the stolen euros they stop, for review costs of 1 to 50 euros." src="images/charts/review-cost-light.svg">
 </picture>
+
+The pages show a probability below 5% in green, one below 50% in amber and a higher one in red. The color says how likely a fraud is, and the alert whether a review pays off. So 42% of the alerts are green, large payments with a small probability. On the test days 25 of these 980 were fraud. They saved 13,110 euros, and the 980 reviews cost 4,900.
 
 Analysts can change the cost of a review in the dashboard while the stream runs. At 5 euros the scorecard raises 165 alerts a day and stops 90% of the stolen euros. At 20 euros it raises 78 and stops 84%.
 
@@ -114,3 +129,11 @@ A lost card that pays a few euros nearby looks like its owner. The scorecard fin
 The scheme `remote_access` pays from the cardholder's own phone, and no training day contains it. The scorecard finds a quarter of these payments, mostly the large ones. Start this incident in the dashboard and watch it slip through.
 
 A new card has no habits. On its first day, 0.98% of the genuine payments raise an alert. For cards known for more than a week the share is 0.22%.
+
+## References
+
+1. H. Nori, S. Jenkins, P. Koch, R. Caruana, ["InterpretML: A Unified Framework for Machine Learning Interpretability"](https://arxiv.org/abs/1909.09223), 2019.
+2. Y. Lou, R. Caruana, J. Gehrke, G. Hooker, ["Accurate Intelligible Models with Pairwise Interactions"](https://doi.org/10.1145/2487575.2487579), KDD 2013.
+3. L. S. Shapley, ["A Value for N-Person Games"](https://doi.org/10.7249/P0295), RAND, 1952.
+4. S. M. Lundberg, S.-I. Lee, ["A Unified Approach to Interpreting Model Predictions"](https://arxiv.org/abs/1705.07874), 2017.
+5. C. Elkan, ["The Foundations of Cost-Sensitive Learning"](https://cseweb.ucsd.edu/~elkan/rescale.pdf), IJCAI, 2001.

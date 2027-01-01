@@ -10,6 +10,7 @@ Numbers without a source were measured in this project. [Monitoring](monitoring.
 | The verdict on a day | [the reference](#the-reference-is-the-test-of-the-scorecard), [what a day may know](#a-verdict-uses-what-was-known-at-the-end-of-its-day), [comparing features](#features-are-compared-by-the-share-of-payments-that-moved), [reports](#reports-get-a-test-of-their-own), [drift and alarms](#drift-alone-raises-no-alarm), [one cause first](#one-cause-comes-first), [limits](#the-limits-were-tested-on-banks-that-did-not-set-them), [messages by the hour](#an-hourly-message-needs-a-size-that-matters) |
 | The web app | [an app of its own](#model-watch-is-a-web-app-of-its-own), [the dashboard](#the-dashboard-has-what-a-bank-has), [own charts](#the-charts-are-part-of-the-project), [color](#gray-means-usual), [addresses](#the-address-of-a-page-holds-its-state), [the monitor watches itself](#the-monitor-shows-its-own-failures), [tests](#the-tests-open-every-page-with-real-results) |
 | The lab | [changes as functions](#a-change-is-a-function-of-the-day), [scenario files](#a-scenario-is-a-file-and-the-pages-write-the-same-file), [sliders](#sliders-change-a-copy-of-today), [no shortcut to the truth](#the-monitor-never-reads-the-lab) |
+| What an analyst sees | [colors of a traffic light](#the-risk-has-the-colors-of-a-traffic-light), [percentage points](#a-reason-is-worth-percentage-points), [bars](#the-reasons-are-bars-from-one-line), [counts](#a-probability-comes-with-100-payments-like-it) |
 | The streams | [decisions of version 2.0](#the-streams) |
 
 ## The monitoring service
@@ -241,6 +242,65 @@ The simulator knows who the thieves are and what was changed. The monitoring get
 
 Changes can be hidden, and the lesson "mystery" starts one that nobody knows. The visitor guesses, the page reveals, and then shows how long the monitoring needed for the same answer.
 
+## What an analyst sees
+
+### The risk has the colors of a traffic light
+
+A queue has dozens of cases, and an analyst wants to see the likely thefts before reading a number.
+
+| Option | For | Against |
+| --- | --- | --- |
+| Numbers only | exact | Forty rows have to be read one by one |
+| A color that changes with every percent | no edges | Nobody has a name for the color of 30% |
+| Three levels in green, amber and red | Everybody knows them from the street | 49% and 51% look further apart than 10% and 49% |
+
+Stripe shows its customers the same combination, a score and three levels of risk [[15](#references)]. The edges come from what a probability means here. From 50% on, fraud is more likely than not. Below 5% are 998 of 1,000 payments. On the test days 95% of the red payments were fraud, 22% of the amber ones and 1 in 3,155 of the green ones ([model card](model-card.md#by-level-of-risk)).
+
+Colors have two known weaknesses:
+
+- About one man in twelve has a color vision deficiency, and the most common type makes red and green hard to tell apart [[16](#references)]. So the green has some blue in it, and the red and the amber differ in lightness. In a simulation of such eyes [[17](#references)] the three colors stay at least 10.5 apart in the light theme and 8.7 in the dark one, as distances in the color space Oklab [[18](#references)] times 100. A pure green and the same red are 2.5 apart. The level is also a word, a lamp at its own height and a mark on a scale, because WCAG asks that color is "not used as the only visual means of conveying information" [[13](#references)].
+- People give too much weight to an edge between two colors. Two controlled studies on colored risk matrices found "preliminary evidence" for that, and the authors advise designers to consider matrices without color [[19](#references)]. So nothing is decided by a level. The queue is sorted by the expected loss, and the alerts follow it too: a payment of €2,000 raises one from a probability of 0.25%, which is green. Of all alerts 42% are green ones with a large amount.
+
+### A reason is worth percentage points
+
+The scorecard adds points of log-odds, and one point multiplies the odds of fraud by 2.7. For a payment at 1% that is 1.7 percentage points, for one at 50% it is 23. So "+1 point" tells an analyst little.
+
+| Option | For | Against |
+| --- | --- | --- |
+| The points as they are | exact, and they add up | The unit is log-odds |
+| The points in front of an axis with probabilities, as in version 2.0 | They add up | From 0.1% to 1% is as long as from 50% to 91% |
+| The share of a feature in the sum of the points, times the probability | simple | Two strong reasons that cancel each other out get shares of several hundred percent |
+| One feature after the other, each with its step in probability | The steps add up | Another order gives other steps |
+| Shapley values of the probability | They add up and need no order | Every set of features has to be computed |
+
+A Shapley value is the mean over all orders, "the average marginal contribution of a feature value across all possible coalitions" [[20](#references)]. Shapley defined it for games in 1952 [[21](#references)], and Lundberg and Lee brought it to models [[22](#references)]. Their library SHAP offers the same choice of unit: with `model_output="probability"` "the SHAP values now sum to the probability output of the model" [[23](#references)].
+
+For most models the values are estimates. Here the probability of any set of features follows from the sum of their points, so [risk.py](../fraud_prevention_pipeline/risk.py) computes all 131,072 sets of 17 features in 3 ms.
+
+The price is that percentage points of two payments cannot be compared. At 99.9% ten strong reasons share 100 points, and each of them looks weaker than the only strong reason of a payment at 40%. The curves on the page How it decides keep the points of the scorecard, which mean the same for every payment. A percentage point also says what the model made of a value. It does not promise that the probability falls by as much with another value, although 91% of the people in an experiment read such bars that way [[26](#references)]. A line below the bars says so, and the page How it decides computes what another value would do.
+
+### The reasons are bars from one line
+
+Version 2.0 drew a waterfall, in which each bar begins where the one before ends. Three sources speak about that choice:
+
+- A review of the research on charts explains that bars on a common axis can be compared by the position of their ends. With any other bar only the length is left, "a lower-precision channel" [[24](#references)].
+- A team at a bank in Singapore writes that waterfalls "slow down alert triage, particularly when analysts must process hundreds of alerts per day" [[25](#references)].
+- An experiment with 546 people found that "bar and waterfall plots perform equally well". Its authors tentatively suggest bars, because they are simpler [[26](#references)].
+
+So the change costs no understanding, and it makes the lengths comparable. Red bars to the right raise the probability, and green bars to the left lower it. The sign of the number says the same.
+
+Ten features get a bar of their own, at least two of each direction, because an analyst also needs what speaks for the cardholder. The others share one bar. The line below the bars adds everything up.
+
+### A probability comes with 100 payments like it
+
+"98.0%" is a claim of the model. Next to it the page counts what happened: "Of the 100 payments with the closest probability, 75 were reported as fraud".
+
+People understand counts better than probabilities. In a study about a cancer test, 1 of 24 physicians found the right answer when the facts came as probabilities, and 16 of 24 others when they came as counts [[27](#references)]. A Cochrane review of 35 studies is more careful: "Natural frequencies are probably better understood than probabilities" [[28](#references)].
+
+The count also tests the claim at every case. In one simulated bank, 10 of the 100 payments closest to 10% were reported as fraud, 31 at 30%, 57 at 50% and 75 at 98%. The last number stays below 98 because some victims never report a theft.
+
+The payments come from three weeks whose reports have had another week to arrive. A bank in its first days has no such weeks, and the line is missing.
+
 ## The streams
 
 These decisions of version 2.0 are explained in [Architecture](architecture.md).
@@ -270,3 +330,17 @@ These decisions of version 2.0 are explained in [Architecture](architecture.md).
 12. L. Weichselbaum, ["Protect your resources from web attacks with Fetch Metadata"](https://web.dev/articles/fetch-metadata), web.dev.
 13. W3C, ["Web Content Accessibility Guidelines (WCAG) 2.2"](https://www.w3.org/TR/WCAG22/), Recommendation of 12 December 2024.
 14. Red Hat, [YAML Language Server](https://github.com/redhat-developer/yaml-language-server).
+15. Stripe, ["Risk evaluation"](https://docs.stripe.com/radar/risk-evaluation), documentation of Radar.
+16. National Eye Institute, ["Color Blindness"](https://www.nei.nih.gov/learn-about-eye-health/eye-conditions-and-diseases/color-blindness), 2025.
+17. G. M. Machado, M. M. Oliveira, L. A. F. Fernandes, ["A Physiologically-based Model for Simulation of Color Vision Deficiency"](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html), IEEE Transactions on Visualization and Computer Graphics 15(6), 2009.
+18. B. Ottosson, ["A perceptual color space for image processing"](https://bottosson.github.io/posts/oklab/), 2020.
+19. R. Proto, G. Recchia, S. Dryhurst, A. L. J. Freeman, ["Do colored cells in risk matrices affect decision-making and risk perception? Insights from randomized controlled studies"](https://doi.org/10.1111/risa.14091), Risk Analysis 43(10), 2023.
+20. C. Molnar, ["Shapley Values"](https://christophm.github.io/interpretable-ml-book/shapley.html), in *Interpretable Machine Learning*.
+21. L. S. Shapley, ["A Value for N-Person Games"](https://doi.org/10.7249/P0295), RAND, 1952.
+22. S. M. Lundberg, S.-I. Lee, ["A Unified Approach to Interpreting Model Predictions"](https://arxiv.org/abs/1705.07874), 2017.
+23. SHAP, [`TreeExplainer`](https://shap.readthedocs.io/en/latest/generated/shap.TreeExplainer.html).
+24. S. L. Franconeri, L. M. Padilla, P. Shah, J. M. Zacks, J. Hullman, ["The Science of Visual Data Communication: What Works"](https://doi.org/10.1177/15291006211051956), Psychological Science in the Public Interest 22(3), 2021.
+25. Y. Zhang and others, ["Detection, Attribution, Narration: An End-to-End Pipeline for Explainable Money Mule Identification"](https://arxiv.org/abs/2607.17586), 2026, section 2.2.
+26. D. Collaris, Y. Liang, M. C. Willemsen, A. Chatzimparmpas, J. J. van Wijk, ["Evaluating the utility of feature importance visualizations in SHAP"](https://doi.org/10.1177/14738716261434842), Information Visualization, 2026.
+27. U. Hoffrage, S. Lindsey, R. Hertwig, G. Gigerenzer, ["Communicating Statistical Information"](https://doi.org/10.1126/science.290.5500.2261), Science 290, 2000.
+28. E. A. Akl and others, ["Using alternative statistical formats for presenting risks and risk reductions"](https://doi.org/10.1002/14651858.CD006776.pub2), Cochrane Database of Systematic Reviews, 2011.
