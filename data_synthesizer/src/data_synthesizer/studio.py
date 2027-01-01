@@ -1,8 +1,8 @@
 """What the page of the simulated bank draws: how a day comes about, step by step.
 
-Every picture is computed twice, for the calm bank and for a changed one. The changes are
-taken as if they had been in force for long, so the page shows where a change leads. The
-fraud of a single day is too little for a chart, so it adds up four weeks.
+The page shows two pictures, of the calm bank and of a changed one. The changes are taken as
+if they had been in force for long, so the page shows where a change leads. The fraud of a
+single day is too little for a chart, so it adds up four weeks.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import numpy as np
 
 from data_synthesizer.attacks import CARD_TESTING, SCHEMES
 from data_synthesizer.changes import Change, Levels
-from data_synthesizer.payments import NO_DEVICE, ONLINE, Payments, card_id
+from data_synthesizer.payments import GENUINE, NO_DEVICE, ONLINE, Payments, card_id
 from data_synthesizer.rhythm import START_HOUR, day_start
 from data_synthesizer.simulation import Population, Simulation
 from data_synthesizer.world import CATEGORIES
@@ -27,16 +27,16 @@ AMOUNT_EDGES = np.round(np.geomspace(0.5, 5_000, 41), 2)
 
 
 def compare(
-    calm: Simulation, changed: Simulation, strengths: dict[str, float], day: int
+    calm: dict[str, Any], bank: Simulation, strengths: dict[str, float], day: int
 ) -> dict[str, Any]:
-    """A day of a bank next to the same day with changes, by kind, at their full level."""
+    """The picture of a calm day next to one with changes, by kind, at their full level."""
     since = max(0, day - 2 * FRAUD_DAYS)
     changes = [Change(kind, since, strength) for kind, strength in strengths.items()]
-    after = changed.altered(changes)
+    after = bank.altered(changes)
     return {
         "hours": [(START_HOUR + hour) % 24 for hour in range(24)],
         "amount_edges": AMOUNT_EDGES.tolist(),
-        "calm": picture(calm.altered([]), day),
+        "calm": calm,
         "changed": picture(after, day),
         "example": example(after, day),
     }
@@ -82,6 +82,19 @@ def example(simulation: Simulation, day: int) -> dict[str, Any]:
     return {"made": true, "sent": told}
 
 
+def truth(simulation: Simulation, day: int, limit: int, only_fraud: bool) -> dict[str, Any]:
+    """The first payments of a day with their schemes, and how many payments each scheme made."""
+    payments = simulation.payments(day)
+    rows = (payments[payments.is_fraud] if only_fraud else payments)[:limit]
+    names = np.array([scheme.name for scheme in SCHEMES] + ["genuine"])
+    schemes, counts = np.unique(names[payments.scheme], return_counts=True)
+    return {
+        "payments": len(payments),
+        "schemes": dict(zip(schemes.tolist(), counts.tolist(), strict=True)),
+        "sample": _with_schemes(simulation, rows),
+    }
+
+
 def cardholder(simulation: Simulation, card: int, day: int, days: int) -> dict[str, Any] | None:
     """Who a cardholder is, and what the card paid on some days up to a given one."""
     population = next(
@@ -118,13 +131,16 @@ def cardholder(simulation: Simulation, card: int, day: int, days: int) -> dict[s
             for place in np.argsort(-np.diff(people.tastes[row, 0], prepend=0))[:3].tolist()
         ],
         "opened_day": int(people.opened[row]),
-        "payments": [
-            message | {"scheme": None if scheme < 0 else SCHEMES[scheme].name}
-            for message, scheme in zip(
-                payments.messages(simulation.world), payments.scheme.tolist(), strict=True
-            )
-        ],
+        "payments": _with_schemes(simulation, payments),
     }
+
+
+def _with_schemes(simulation: Simulation, payments: Payments) -> list[dict[str, Any]]:
+    messages = payments.messages(simulation.world)
+    return [
+        message | {"scheme": None if scheme == GENUINE else SCHEMES[scheme].name}
+        for message, scheme in zip(messages, payments.scheme.tolist(), strict=True)
+    ]
 
 
 def _by_hour(payments: Payments, day: int) -> list[int]:

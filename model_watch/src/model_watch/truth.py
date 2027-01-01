@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from model_watch.store import DAY_STARTS_AT, Store
 
-AT_ONCE = 2  # days that the simulator computes side by side, because its memory is small
+AT_ONCE = 2  # requests. The simulator computes one day after the other
 OUTCOMES = ("thefts", "found", "by_rule", "reported", "missed_euros")
 
 

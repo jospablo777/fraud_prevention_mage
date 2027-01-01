@@ -1,8 +1,10 @@
-"""The part of the API behind the page of the simulated bank: scenarios, previews and people."""
+"""The part of the API behind the page of the simulated bank: scenarios, days and people."""
 
 from __future__ import annotations
 
-from functools import lru_cache
+import asyncio
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, HTTPException, Path, Query, status
@@ -17,11 +19,11 @@ from data_synthesizer.runner import Runner
 from data_synthesizer.scenario import Bank, Scenario, Strength, files, saved
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import LIVE_DAY, Simulation
-from data_synthesizer.studio import cardholder, compare
+from data_synthesizer.studio import cardholder, compare, picture, truth
 from data_synthesizer.world import CATEGORIES, CITIES
 
 YAML = "application/yaml"
-LARGEST_PREVIEW = 300_000  # payments of a day. The container has 384 MB
+LARGEST_PREVIEW = 150_000  # payments of a day. The container has 384 MB
 
 
 class Preview(BaseModel):
@@ -50,6 +52,13 @@ class Loaded(BaseModel):
 
 def router(runner: Runner, settings: Settings) -> APIRouter:
     api = APIRouter()
+    studio = ThreadPoolExecutor(1, "studio")
+    calm_day = last_only(lambda day: picture(runner.simulation.altered([]), day))
+    other_bank = last_only(lambda *parameters: Simulation(**dict(parameters)))
+
+    async def alone[Made](make: Callable[..., Made], *wanted: Any) -> Made:
+        """One after the other, because each needs memory for a whole day of payments."""
+        return await asyncio.wrap_future(studio.submit(make, *wanted))
 
     def bank() -> dict[str, float]:
         """The settings of this bank. The share of fraud is a number also if nobody chose one."""
@@ -104,7 +113,7 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
         }
 
     @api.post("/preview")
-    def preview(wanted: Preview) -> dict[str, Any]:
+    async def preview(wanted: Preview) -> dict[str, Any]:
         """A day of this bank next to the same day with changes. Nothing is sent."""
         if unknown := set(wanted.changes) - set(NAMES):
             raise HTTPException(
@@ -117,16 +126,29 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 f"A preview has {LARGEST_PREVIEW:,} payments a day at most",
             )
-        changed = runner.simulation if asked == here else _other_bank(*asked.items())
         day = day_of(runner.time_ms) if wanted.day is None else wanted.day
-        return compare(runner.simulation, changed, wanted.changes, day)
+
+        def both() -> dict[str, Any]:
+            chosen = runner.simulation if asked == here else other_bank(*asked.items())
+            return compare(calm_day(day), chosen, wanted.changes, day)
+
+        return await alone(both)
+
+    @api.get("/days/{day}")
+    async def look_at_day(
+        day: Annotated[int, Path(ge=0, le=10_000)],
+        limit: Annotated[int, Query(ge=0, le=10_000)] = 20,
+        only_fraud: bool = False,
+    ) -> dict[str, Any]:
+        """A simulated day with the truth that no message carries: the scheme of each payment."""
+        return await alone(truth, runner.simulation, day, limit, only_fraud)
 
     @api.get("/cardholders/{card}")
-    def look_at_cardholder(
+    async def look_at_cardholder(
         card: Annotated[int, Path(ge=0)], days: Annotated[int, Query(ge=1, le=60)] = 28
     ) -> dict[str, Any]:
         """Who a cardholder is, and the card's payments with the fraud among them."""
-        found = cardholder(runner.simulation, card, day_of(runner.time_ms), days)
+        found = await alone(cardholder, runner.simulation, card, day_of(runner.time_ms), days)
         if found is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"There is no card {card}")
         return found
@@ -159,9 +181,17 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
     return api
 
 
-@lru_cache(2)
-def _other_bank(*parameters: tuple[str, float | None]) -> Simulation:
-    return Simulation(**dict(parameters))
+def last_only[Made](make: Callable[..., Made]) -> Callable[..., Made]:
+    """Keeps the last result. `lru_cache(1)` would hold it in memory while the next one is made."""
+    kept: dict[tuple[Any, ...], Made] = {}
+
+    def made(*wanted: Any) -> Made:
+        if wanted not in kept:
+            kept.clear()
+            kept[wanted] = make(*wanted)
+        return kept[wanted]
+
+    return made
 
 
 def _files(settings: Settings) -> dict[str, Any]:

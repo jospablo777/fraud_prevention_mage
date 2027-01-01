@@ -1,4 +1,4 @@
-"""HTTP API: health, the clock, incidents, changes, a look at a simulated day, and metrics."""
+"""HTTP API: health, the clock, incidents, changes and metrics."""
 
 from __future__ import annotations
 
@@ -8,14 +8,13 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any, get_args
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Path, Query, Response, status
+from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from data_synthesizer.attacks import SCHEMES
 from data_synthesizer.changes import FAMILIES, KINDS, NAMES, Change, Shape
 from data_synthesizer.lab import router
-from data_synthesizer.payments import GENUINE, timestamps
+from data_synthesizer.payments import timestamps
 from data_synthesizer.publisher import KafkaPublisher, Publisher
 from data_synthesizer.rhythm import day_of, day_start
 from data_synthesizer.runner import Runner
@@ -230,28 +229,6 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
     async def reveal_change(number: int) -> StartedChange:
         runner.alter(existing(number), hidden=False)
         return known()[number]
-
-    @app.get("/days/{day}")
-    def look_at_day(
-        day: Annotated[int, Path(ge=0, le=10_000)],
-        limit: Annotated[int, Query(ge=0, le=10_000)] = 20,
-        only_fraud: bool = False,
-    ) -> dict[str, Any]:
-        """A simulated day with the truth that no message carries: the scheme of each payment."""
-        payments = simulation.payments(day)
-        rows = (payments[payments.is_fraud] if only_fraud else payments)[:limit]
-        names = np.array([scheme.name for scheme in SCHEMES] + ["genuine"])
-        schemes, counts = np.unique(names[payments.scheme], return_counts=True)
-        return {
-            "payments": len(payments),
-            "schemes": dict(zip(schemes.tolist(), counts.tolist(), strict=True)),
-            "sample": [
-                message | {"scheme": None if scheme == GENUINE else SCHEMES[scheme].name}
-                for message, scheme in zip(
-                    rows.messages(simulation.world), rows.scheme.tolist(), strict=True
-                )
-            ],
-        }
 
     @app.get("/metrics", response_class=PlainTextResponse)
     async def metrics() -> str:

@@ -1,10 +1,12 @@
 """The page of the bank must show each change at the step where it acts, and nowhere else."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
 from data_synthesizer.simulation import Simulation
-from data_synthesizer.studio import AMOUNT_EDGES, cardholder, compare
+from data_synthesizer.studio import AMOUNT_EDGES, cardholder, compare, picture
 
 DAY = 60
 
@@ -14,14 +16,18 @@ def bank() -> Simulation:
     return Simulation(cards=5_000)
 
 
-def test_without_changes_both_sides_are_equal(bank) -> None:
-    both = compare(bank, bank, {}, DAY)
+@pytest.fixture(scope="module")
+def calm(bank) -> dict[str, Any]:
+    return picture(bank, DAY)
+
+
+def test_without_changes_both_sides_are_equal(bank, calm) -> None:
+    both = compare(calm, bank, {}, DAY)
     assert both["calm"] == both["changed"]
     assert both["example"]["made"] == both["example"]["sent"]
 
 
-def test_the_numbers_of_a_day_agree_with_each_other(bank) -> None:
-    calm = compare(bank, bank, {}, DAY)["calm"]
+def test_the_numbers_of_a_day_agree_with_each_other(bank, calm) -> None:
     assert calm["payments"] == len(bank.payments(DAY))
     for part in ("cities", "categories", "amounts"):
         assert sum(calm[part]) == calm["payments"], part
@@ -48,19 +54,19 @@ def test_the_numbers_of_a_day_agree_with_each_other(bank) -> None:
         ("lost_reports", lambda day: day["reported"][-1], 0.3),
     ],
 )
-def test_a_change_moves_its_own_number(bank, kind, moved, compared) -> None:
-    both = compare(bank, bank, {kind: 1.0}, DAY)
-    calm, changed = moved(both["calm"]), moved(both["changed"])
+def test_a_change_moves_its_own_number(bank, calm, kind, moved, compared) -> None:
+    both = compare(calm, bank, {kind: 1.0}, DAY)
+    before, after = moved(both["calm"]), moved(both["changed"])
     if compared is None:
-        assert (calm, changed > 100) == (1, True)
+        assert (before, after > 100) == (1, True)
     else:
-        assert changed / calm == pytest.approx(compared, rel=0.25, abs=0.05)
+        assert after / before == pytest.approx(compared, rel=0.25, abs=0.05)
 
 
-def test_the_example_shows_what_the_shop_got_wrong(bank) -> None:
-    example = compare(bank, bank, {"amounts_in_cents": 1.0}, DAY)["example"]
+def test_the_example_shows_what_the_shop_got_wrong(bank, calm) -> None:
+    example = compare(calm, bank, {"amounts_in_cents": 1.0}, DAY)["example"]
     assert example["sent"]["amount"] == pytest.approx(100 * example["made"]["amount"])
-    example = compare(bank, bank, {"missing_devices": 1.0}, DAY)["example"]
+    example = compare(calm, bank, {"missing_devices": 1.0}, DAY)["example"]
     assert example["made"]["device_id"] is not None
     assert example["sent"]["device_id"] is None
 
@@ -86,7 +92,7 @@ def test_there_is_no_cardholder_beyond_the_last(bank) -> None:
     assert cardholder(bank, 5_000, DAY, days=3) is None
 
 
-def test_who_joins_from_another_bank_can_be_looked_up(bank) -> None:
-    changed = compare(bank, bank, {"new_customers": 1.0}, DAY)["changed"]
+def test_who_joins_from_another_bank_can_be_looked_up(bank, calm) -> None:
+    changed = compare(calm, bank, {"new_customers": 1.0}, DAY)["changed"]
     assert changed["joined"] == 1_500
     assert np.isclose(changed["cards"] - changed["joined"], 4_750, atol=60)

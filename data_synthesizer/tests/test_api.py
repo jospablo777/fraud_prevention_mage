@@ -1,11 +1,17 @@
 import asyncio
+import gc
+import time
+import weakref
 from pathlib import Path
 
 import httpx2
 import pytest
 from conftest import MemoryPublisher
 
+from data_synthesizer import lab
 from data_synthesizer.api import create_app
+from data_synthesizer.simulation import Simulation
+from data_synthesizer.studio import compare, picture
 
 YAML = {"content-type": "application/yaml"}
 SCENARIOS = Path(__file__).resolve().parents[2] / "scenarios"
@@ -170,8 +176,52 @@ async def test_a_preview_sends_nothing(client, publisher) -> None:
     assert both["changed"]["near_cardholder"] > both["calm"]["near_cardholder"]
     assert publisher.messages == []
     assert (await client.post("/preview", json={"changes": {"flood": 1}})).status_code == 422
-    huge = {"bank": {"cards": 100_000, "payments_per_day": 10}}
-    assert (await client.post("/preview", json=huge)).status_code == 422
+    huge = {"bank": {"cards": 60_000, "payments_per_day": 2.6}}
+    answer = await client.post("/preview", json=huge)
+    assert answer.status_code == 422
+    assert answer.json()["detail"] == "A preview has 150,000 payments a day at most"
+
+
+async def test_days_are_computed_one_at_a_time(client, monkeypatch) -> None:
+    """Twelve previews at once needed more memory than the container has."""
+    at_work, most, calm_days = 0, 0, []
+
+    def slow(*_: object) -> dict[str, object]:
+        nonlocal at_work, most
+        at_work += 1
+        most = max(most, at_work)
+        time.sleep(0.02)
+        at_work -= 1
+        return {}
+
+    for name in ("compare", "truth", "cardholder"):
+        monkeypatch.setattr(lab, name, slow)
+    monkeypatch.setattr(lab, "picture", lambda _, day: calm_days.append(day) or {})
+    visitors = [client.post("/preview", json={"day": 60}) for _ in range(4)]
+    visitors += [client.get(path) for path in ("/days/60", "/days/61", "/cardholders/7")]
+    assert {answer.status_code for answer in await asyncio.gather(*visitors)} == {200}
+    assert most == 1
+    assert calm_days == [60]
+
+
+def test_the_last_bank_is_gone_before_the_next_one_is_made() -> None:
+    made: list[weakref.ref[Simulation]] = []
+
+    def make(cards: int) -> Simulation:
+        assert not [bank for bank in made if bank() is not None]
+        bank = Simulation(cards=cards)
+        made.append(weakref.ref(bank))
+        compare(picture(bank, 60), bank, {"new_customers": 0.5}, 60)
+        return bank
+
+    gc.disable()  # it would free a bank that refers to itself, some time later
+    try:
+        bank_of = lab.last_only(make)
+        for cards in (500, 500, 600, 500):
+            bank_of(cards)
+    finally:
+        gc.enable()
+    assert len(made) == 3
 
 
 async def test_the_page_can_ask_who_a_cardholder_is(client) -> None:

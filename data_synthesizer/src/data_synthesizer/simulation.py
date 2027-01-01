@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from copy import copy
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Self
 
 import numpy as np
@@ -77,29 +77,38 @@ class Population:
         first_card: int = 0,
         first_attack: int = 0,
     ) -> None:
-        self.seed, self.first_card, self.first_attack = world.seed, first_card, first_attack
+        self.seed, self.first_card = world.seed, first_card
         self.purchases = Purchases(world, calibration)
         self.attacks = Attacks(self.purchases, fraud_share, imitation)
-        # The level of every change is part of the key, so a new one makes no stale day.
-        self.bought = lru_cache(3)(self._numbered(self.purchases.day))
-        self.stolen = lru_cache(LONGEST_DAYS + 3)(self._numbered(self.attacks.day))
-        self.told = lru_cache(LONGEST_DAYS + 3)(self._told)
-
-    def _numbered(self, plan: Callable[..., Payments]) -> Callable[[int, Levels], Payments]:
-        def numbered(day: int, levels: Levels) -> Payments:
-            payments = plan(day, levels)
-            attack = np.where(payments.is_fraud, payments.attack + self.first_attack, GENUINE)
-            return replace(payments, card=payments.card + self.first_card, attack=attack)
-
-        return numbered
-
-    def _told(self, day: int, levels: Levels) -> Reports:
-        rng = draws(self.seed, Purpose.REPORTS, day)
-        return reports.of_fraud(self.stolen(day, levels), rng, levels)
+        # The level of every change is part of the key, so a new one makes no stale day. No
+        # cache refers to the population, so its memory is free as soon as nobody uses it.
+        bought = partial(_numbered, self.purchases.day, first_card, first_attack)
+        stolen = partial(_numbered, self.attacks.day, first_card, first_attack)
+        self.bought = lru_cache(3)(bought)
+        self.stolen = lru_cache(LONGEST_DAYS + 3)(stolen)
+        self.told = lru_cache(LONGEST_DAYS + 3)(partial(_told, self.stolen, self.seed))
 
     def mistaken(self, day: int, levels: Levels) -> Reports:
         rng = draws(self.seed, Purpose.CLAIMS, day)
         return reports.by_mistake(self.bought(day, levels), rng)
+
+
+def _numbered(
+    plan: Callable[[int, Levels], Payments],
+    first_card: int,
+    first_attack: int,
+    day: int,
+    levels: Levels,
+) -> Payments:
+    payments = plan(day, levels)
+    attack = np.where(payments.is_fraud, payments.attack + first_attack, GENUINE)
+    return replace(payments, card=payments.card + first_card, attack=attack)
+
+
+def _told(
+    stolen: Callable[[int, Levels], Payments], seed: int, day: int, levels: Levels
+) -> Reports:
+    return reports.of_fraud(stolen(day, levels), draws(seed, Purpose.REPORTS, day), levels)
 
 
 @dataclass(eq=False)
@@ -113,13 +122,17 @@ class Simulation:
     changes: list[Change] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        self._calibration = load()
+        calibration = load()
+        share = calibration.fraud_share if self.fraud_share is None else self.fraud_share
+        living_in = partial(
+            Population, calibration=calibration, fraud_share=share, imitation=self.imitation
+        )
         self.world = World.build(
             self.seed, cards=self.cards, payments_per_day=self.payments_per_day
         )
-        self._bank = self._population(self.world)
+        self._bank = living_in(self.world)
         self.attacks = self._bank.attacks
-        self._joined: Callable[[int, Change], Population] = lru_cache(4)(self._join)
+        self._joined = lru_cache(4)(partial(_join, self.world, self.payments_per_day, living_in))
 
     @property
     def parameters(self) -> dict[str, float | None]:
@@ -131,7 +144,7 @@ class Simulation:
         """The same bank with other changes and without incidents."""
         other = copy(self)
         other.changes, other.incidents = list(changes), []
-        other._joined = lru_cache(4)(other._join)
+        other._joined = lru_cache(4)(self._joined.__wrapped__)
         return other
 
     def levels(self, day: int) -> Levels:
@@ -170,10 +183,6 @@ class Simulation:
             parts.append(reports.of_fraud(self._incident(number), rng, levels))
         return _within(Reports.concat(parts), day)
 
-    def _population(self, world: World, first_card: int = 0, first_attack: int = 0) -> Population:
-        share = self._calibration.fraud_share if self.fraud_share is None else self.fraud_share
-        return Population(world, self._calibration, share, self.imitation, first_card, first_attack)
-
     def populations(self, day: int) -> list[Population]:
         """The bank's own cardholders and those who joined it."""
         joined = [
@@ -182,18 +191,6 @@ class Simulation:
             if change.kind == "new_customers" and change.start_day <= day
         ]
         return [self._bank, *joined]
-
-    def _join(self, number: int, change: Change) -> Population:
-        """The cardholders of another bank. Each has a first day here, as the change grows."""
-        count, seed = round(self.cards * JOINING), self.seed + JOINING_SEED * (number + 1)
-        people = Cardholders.build(seed, self.world.cities, count, self.payments_per_day)
-        days = np.arange(change.start_day, change.start_day + change.days)
-        here = np.maximum.accumulate([change.level(day) for day in days.tolist()])
-        opened = np.append(days, NEVER_OPENED)[
-            np.searchsorted(here, np.arange(count) / count, side="right")
-        ]
-        world = replace(self.world, seed=seed, cardholders=replace(people, opened=opened))
-        return self._population(world, self.cards * (number + 1), JOINING_ATTACKS * (number + 1))
 
     def _started(self, first: int, last: int) -> list[int]:
         """The incidents with attacks that began in a period."""
@@ -217,6 +214,28 @@ class Simulation:
         return self.attacks.commit(
             rng, day, victim, scheme, shape, begins, series=number + 1, levels=self.levels(day)
         )
+
+
+def _join(
+    bank: World,
+    payments_per_day: float,
+    living_in: Callable[..., Population],
+    number: int,
+    change: Change,
+) -> Population:
+    """The cardholders of another bank. Each has a first day here, as the change grows."""
+    cards, seed = len(bank.cardholders), bank.seed + JOINING_SEED * (number + 1)
+    count = round(cards * JOINING)
+    people = Cardholders.build(seed, bank.cities, count, payments_per_day)
+    days = np.arange(change.start_day, change.start_day + change.days)
+    here = np.maximum.accumulate([change.level(day) for day in days.tolist()])
+    opened = np.append(days, NEVER_OPENED)[
+        np.searchsorted(here, np.arange(count) / count, side="right")
+    ]
+    world = replace(bank, seed=seed, cardholders=replace(people, opened=opened))
+    return living_in(
+        world, first_card=cards * (number + 1), first_attack=JOINING_ATTACKS * (number + 1)
+    )
 
 
 def _within[Rows: (Payments, Reports)](rows: Rows, day: int) -> Rows:
