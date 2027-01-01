@@ -50,7 +50,8 @@ def test_every_bad_message_is_refused_with_a_reason(contract) -> None:
 
 def test_the_bot_is_the_only_device_with_alerts(contract) -> None:
     payments = sample("detect_card_testing", "devices")
-    found = block("card_testing")(payments, state={}, timers={}, fired={})
+    memory = {"state": {}, "timers": {}, "fired": {}, "watermark": None}  # as MageML replays them
+    found = block("card_testing")(payments, **memory)
     alerts = [message["data"] for message in found]
     cards = {}
     for payment in payments:

@@ -126,8 +126,8 @@ BEYOND_THE_SCHEMA = ({"amount": NAN}, {"event_time": "2026-13-02T12:00:00.000Z"}
         {"event_time": "2026-13-02T12:00:00.000Z"},
         {"latitude": 123.4},
         {"longitude": None},
-        {"category": "casino"},
-        {"channel": "fax"},
+        {"category": None},
+        {"channel": 7},
         {"merchant_id": None},
         {"device_id": 7},
     ],
@@ -138,6 +138,28 @@ def test_a_broken_payment_is_refused_and_leaves_no_trace(payment, contract, dama
     before = copy.deepcopy(profile)
     with pytest.raises(BrokenPayment, match=next(iter(damage))):
         observe(profile, payment(**damage))
+    assert profile == before
+
+
+def test_a_new_name_is_no_reason_to_refuse_a_payment(payment, contract) -> None:
+    """A card keeps one count for all names that nobody knows, so its profile stays small."""
+    profile, shares = None, []
+    for number in range(50):
+        odd = payment(category=f"goods-{number}", channel="fax")
+        contract("payment").validate(odd)
+        features, profile = observe(profile, odd)
+        assert (features["category"], features["channel"]) == (f"goods-{number}", "fax")
+        shares.append(features["category_share"])
+    assert profile["categories"] == {"unknown": 50}
+    assert shares == sorted(shares)
+
+
+def test_a_payment_from_the_future_is_refused(payment) -> None:
+    noon = datetime(2026, 3, 2, 12, tzinfo=UTC).timestamp() * 1000
+    _, profile = observe(None, payment(), noon)
+    before = copy.deepcopy(profile)
+    with pytest.raises(BrokenPayment, match="lies in the future"):
+        observe(profile, payment(), noon - 1)
     assert profile == before
 
 

@@ -7,12 +7,18 @@ The profile is stored as text. The engine holds a value twice, and a parsed prof
 7 kB each time. With text, 20,000 cards need 300 MB less, and the stream is 50% faster.
 """
 
+import os
+
 import orjson
 
 from fraud_prevention_pipeline.features import FIELDS, BrokenPayment, observe, timestamp
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer
+
+# A payment cannot be later than its message. One day is left for clocks and time zones that are
+# wrong. The calendar of a simulation runs ahead of the clock on the wall and needs more.
+AHEAD_MS = 86_400_000 * int(os.environ.get("PAYMENT_DAYS_AHEAD", "1"))
 
 
 @transformer
@@ -27,7 +33,8 @@ def card_features(messages: list[dict], *args, **kwargs) -> list[dict]:
             if not isinstance(card, str) or payment.get("card_id") != card:
                 raise BrokenPayment(f"The key {card} is not the card of the payment")
             past = profiles.get(card)
-            features, profile = observe(past and orjson.loads(past), payment)
+            latest = metadata["time"] + AHEAD_MS
+            features, profile = observe(past and orjson.loads(past), payment, latest)
         except BrokenPayment as error:  # any other error stops the stream
             results.append({"refused": str(error), "message": message})
         else:

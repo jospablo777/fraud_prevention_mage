@@ -1,11 +1,16 @@
 """The stream blocks on hand-made messages. The state is a dictionary, as in MageML."""
 
 import json
+from pathlib import Path
 from random import Random
 
 import pytest
+import yaml
 
 from fraud_prevention_pipeline.blocks import block
+
+PIPELINE = Path(__file__).resolve().parents[1]
+NOW = 1_800_000_000_000  # the time of the engine in milliseconds
 
 
 def data(messages: list[dict]) -> list[dict]:
@@ -68,6 +73,15 @@ def test_a_bad_message_is_refused_with_its_reason(
     contract("refused-payment").validate(refused[0])
     assert len(block("score_payments")(results)) == 2
     assert set(state) == {"card-00001"}
+
+
+def test_a_payment_may_be_a_day_later_than_its_message(message, payment) -> None:
+    """The messages of the tests are from 2026-12-26T10:00."""
+    times = [f"2026-12-27T{time}:00.000Z" for time in ("09:59", "10:01")]
+    batch = [message(payment(event_time=time)) for time in times]
+    near, far = block("card_features")(batch, state={})
+    assert near["event_time"] == times[0]
+    assert far["refused"] == f"event_time {times[1]} lies in the future"
 
 
 def test_an_error_in_the_code_is_no_refusal(message, payment) -> None:
@@ -142,7 +156,13 @@ def testing(payment):
         for row in payments:
             del row["latitude"], row["longitude"]
         return data(
-            block("card_testing")(payments, state=state, timers=timers, fired=dict.fromkeys(fired))
+            block("card_testing")(
+                payments,
+                state=state,
+                timers=timers,
+                fired={one: timers.pop(one) for one in fired},
+                watermark=NOW,
+            )
         )
 
     play.state, play.timers = state, timers
@@ -182,7 +202,8 @@ def test_the_order_of_arrival_does_not_matter(payment, batches) -> None:
         state, timers, alerts = {}, {}, []
         for number in range(batches):
             batch = payments[number::batches]
-            found = block("card_testing")(batch, state=state, timers=timers, fired={})
+            memory = {"state": state, "timers": timers, "fired": {}, "watermark": NOW}
+            found = block("card_testing")(batch, **memory)
             alerts += data(found)
         # Card 5 pays at minute 90, and the hour before it holds three cards only.
         assert sorted(alert["card_id"] for alert in alerts) == [
@@ -200,6 +221,28 @@ def test_cards_an_hour_apart_do_not_add_up(testing) -> None:
 
 def test_a_quiet_device_is_forgotten(testing) -> None:
     testing((0, 1))
-    assert testing.timers["bot"] - 25 * 3_600_000 == testing.state["bot"][0]["at"]
+    assert set(testing.state) == {"bot"}
+    assert testing.timers == {"bot": NOW + 7 * 24 * 3_600_000}
     testing(fired=("bot",))
-    assert testing.state == {}
+    assert (testing.state, testing.timers) == ({}, {})
+
+
+def test_no_date_in_a_payment_moves_the_timers(payment) -> None:
+    """The engine makes all timers due if one payment of the year 2031 moves their clock."""
+    source = PIPELINE / "data_loaders/device_payments.yaml"
+    assert "event_time" not in yaml.safe_load(source.read_text())
+    timers = {}
+    batch = [
+        payment(event_time=f"{year}-03-02T12:00:00.000Z", device_id=f"phone of {year}")
+        for year in (2026, 2031)
+    ]
+    block("card_testing")(batch, state={}, timers=timers, fired={}, watermark=NOW)
+    assert len(timers) == 2
+    assert len(set(timers.values())) == 1
+
+
+def test_the_memory_of_version_2_0_does_not_stop_the_stream(testing) -> None:
+    """It held lists. Their timers are due at the first start of this version."""
+    testing.state["bot"] = [{"at": 0, "alerted": False, "payment": {}}]
+    assert testing((0, 1), (1, 2), (2, 3)) == []
+    assert len(testing((3, 4))) == 4

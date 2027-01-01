@@ -109,15 +109,17 @@ def new_profile(at: int) -> dict[str, Any]:
 
 
 def observe(
-    profile: dict[str, Any] | None, payment: Mapping[str, Any]
+    profile: dict[str, Any] | None, payment: Mapping[str, Any], latest: float | None = None
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """The features of a payment, and the card's profile after it.
 
     Habits (usual amount, shares, known shops) come from the payments before this one.
-    Counts and sums include it. A payment that breaks the contract raises BrokenPayment and
-    leaves the profile as it was.
+    Counts and sums include it. A payment that breaks the contract, or whose time is later than
+    `latest`, raises BrokenPayment and leaves the profile as it was.
     """
     at, amount, place = check(payment)
+    if latest is not None and at > latest:
+        raise BrokenPayment(f"event_time {payment['event_time']} lies in the future")
     if profile is None:
         profile = new_profile(at)
 
@@ -148,6 +150,7 @@ def observe(
     block = at // HOUR % 24 // HOURS_PER_BLOCK
     hours, categories = profile["hours"], profile["categories"]
     category, country = payment["category"], payment["country"]
+    kind = category if category in CATEGORIES else "unknown"
     countries, device = profile["countries"], payment["device_id"]
     features = {
         "amount": amount,
@@ -166,7 +169,7 @@ def observe(
         if device is None
         else meet(profile["devices"], profile["devices_since"], device, at, DEVICES),
         "country_days": age(countries.setdefault(country, at), at),
-        "category_share": round((categories.get(category, 0) + 1) / (count + len(CATEGORIES)), 4),
+        "category_share": round((categories.get(kind, 0) + 1) / (count + len(CATEGORIES)), 4),
         "hour_share": round((hours[block] + 1) / (count + BLOCKS), 4),
         "history_days": age(profile["since"], at),
         "channel": payment["channel"],
@@ -174,7 +177,7 @@ def observe(
     }
 
     hours[block] += 1
-    categories[category] = categories.get(category, 0) + 1
+    categories[kind] = categories.get(kind, 0) + 1
     profile["recent_times"], profile["recent_amounts"] = times[-RECENT:], amounts[-RECENT:]
     profile["payments"], profile["log_amounts"] = count + 1, logs + log1p(amount)
     profile["last_at"], profile["last_place"] = at, place
@@ -206,7 +209,11 @@ def age(since: int, at: int) -> float:
 
 
 def check(payment: Mapping[str, Any]) -> tuple[int, float, list[float]]:
-    """Time in milliseconds, amount and place, if the payment keeps its contract."""
+    """Time in milliseconds, amount and place, if the payment keeps its contract.
+
+    A category or a channel that nobody knows is no reason to refuse a payment. The scorecard has
+    points for an unknown name, and the monitoring tells people about it.
+    """
     for name in TEXTS:
         if not isinstance(payment.get(name), str):
             raise BrokenPayment(f"{name} is not text")
@@ -227,10 +234,6 @@ def check(payment: Mapping[str, Any]) -> tuple[int, float, list[float]]:
         raise BrokenPayment("amount is negative")
     if abs(latitude) > 90 or abs(longitude) > 180:
         raise BrokenPayment("latitude and longitude are not a place on Earth")
-    if payment["category"] not in CATEGORIES:
-        raise BrokenPayment(f"category {payment['category']} is unknown")
-    if payment["channel"] not in CHANNELS:
-        raise BrokenPayment(f"channel {payment['channel']} is unknown")
     return at, float(amount), [latitude, longitude]
 
 
