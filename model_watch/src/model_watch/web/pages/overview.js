@@ -136,10 +136,10 @@ function Hours({ monitor }) {
       <div class="columns" style="--least: 320px">
         ${SIGNALS.map((signal) => html`<${HourChart} key=${signal.name} ...${signal} data=${data} shifts=${data.shifts.filter((one) => one.signal === signal.name)} isShown=${isShown} />`)}
       </div>
-      <${Note} sources=${[SOURCES.adwin, SOURCES.river, SOURCES.ruptures]}>
+      <${Note} sources=${[SOURCES.adwin, SOURCES.river, SOURCES.ruptures, SOURCES.page]}>
         Each hour is compared with the same hour on the days of the test. The band holds two standard deviations
         around the mean. The detector ADWIN from River decides whether the level changed, and ruptures finds the
-        hour at which it began.
+        hour at which it began. Page's test tells when the signal is back.
       <//>
     </section>`;
 }
@@ -181,7 +181,7 @@ function Notices({ monitor }) {
           <li key=${one.cause + one.since}>
             <${Icon} name="bell" />
             <div><b>${one.title}</b><p class="soft"><${Prose}>${one.text}<//></p></div>
-            <small class="soft">${one.cause === "shift" ? moment(one.since) : dayName(one.since)}${one.delivered_at && html`<br />sent`}</small>
+            <small class="soft">${one.cause.startsWith("shift") ? moment(one.since) : dayName(one.since)}${one.delivered_at && html`<br />sent`}</small>
           </li>`)}
       </ul>
     <//>`;

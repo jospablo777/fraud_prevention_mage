@@ -60,6 +60,7 @@ Many libraries test for drift. Several of them on the same question would give s
 | Are the payments of a day complete and valid? | [Evidently](https://github.com/evidentlyai/evidently) | It counts missing, unknown and extreme values, each with a test, and it writes a report for people |
 | Did a signal change within a day? | [River](https://github.com/online-ml/river), with ADWIN | It works on a stream and needs no window of a fixed length |
 | In which hour did that begin? | [ruptures](https://github.com/deepcharles/ruptures) | It looks back and splits the hours where the mean changed |
+| Is that over? | [Page's test](../fraud_prevention_pipeline/transformers/find_shifts.py), written for this project | It knows the usual level and needs [three hours in place of a day](#the-end-of-a-change-has-a-test-of-its-own) |
 | Did the reports of fraud change? | [a block of this project](../fraud_prevention_pipeline/transformers/count_reports.py) | None of the four compares labels that arrive over weeks |
 
 A comparison of open source tools on the data of two buildings came to a similar division: "Evidently AI stands out for its general data drift detection, whereas NannyML excels at pinpointing the precise timing of shifts and evaluating their consequent effects on predictive accuracy." [[2](#references)]
@@ -161,6 +162,20 @@ Lower limits would find weak changes earlier and call on more calm days. `make b
 The first version of the hourly watch wrote a message about a probability that fell from 0.0025% to 0.0023%. The detector was right. With 2,000 payments an hour it sees changes that nobody needs to hear of.
 
 River's detector still decides that something changed. A message follows only from a size on that a person would care about: 10% more payments, 50% more alerts, 3 more payments in 100 without a device. These numbers are choices, and they stand together at the top of [find_shifts.py](../fraud_prevention_pipeline/transformers/find_shifts.py).
+
+### The end of a change has a test of its own
+
+ADWIN compares newer hours with older ones. After a fault of four hours it has only these four to compare with, and it does not know which level is the usual one. So a short fault seemed to go on for weeks. [Page's test](monitoring.md#from-hour-to-hour) knows the usual level and asks for each hour which of the two it fits better.
+
+For a comparison, 15 changes were added to the hours of a bank that ran for five simulated months, each at 40 places:
+
+| | End noticed after a change of 4 hours | After a change of a day | Changes of ten days called over too early |
+| --- | --- | --- | --- |
+| ADWIN alone | 1 of 134 | 447 of 466, in 23 hours | none of 559 |
+| Page's test, every hour alike | 131 of 134, in 3 hours | 457 of 466, in 4 hours | 43 of 563 |
+| Page's test, hours weighted | 131 of 134, in 3 hours | 454 of 466, in 4 hours | 1 of 563 |
+
+The times are medians. At night there are few payments and each share varies more, so a night could look like the end of a change. The third row gives such hours less weight. ADWIN still runs beside the test and finds a change that grows or shrinks.
 
 ## The web app
 

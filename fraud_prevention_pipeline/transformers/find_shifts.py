@@ -1,4 +1,4 @@
-"""Finds changes of level with River, and the hour at which they began with ruptures.
+"""Finds changes of level with River, the hour at which they began with ruptures, and their end.
 
 Sources:
   Bifet and Gavaldà (2007), Learning from Time-Changing Data with Adaptive Windowing (ADWIN),
@@ -7,9 +7,8 @@ Sources:
       https://arxiv.org/abs/2012.04740
   Truong et al. (2020), Selective review of offline change point detection methods, by the
       authors of ruptures, https://arxiv.org/abs/1801.00718
+  Page (1954), Continuous Inspection Schemes, https://doi.org/10.1093/biomet/41.1-2.100
 """
-
-from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -35,6 +34,7 @@ SPREAD = {
 }
 FURTHEST = 6.0  # Standard deviations. One wild hour must not count like a change of level.
 SHORTEST = 3  # hours
+ENOUGH = 25.0  # Evidence for the end of a change, as a natural logarithm.
 
 # With 2,000 payments an hour a detector sees changes that nobody needs to hear of. A change
 # is worth a message from this size on: a part of the usual level, or a distance from it.
@@ -54,24 +54,17 @@ def find_shifts(hours: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
     `size` counts how many times the change is as large as the smallest one worth a message.
     """
     rows = []
-    clock = hours.hour.dt.hour
-    for signal, spread in SPREAD.items():
-        levels = pd.DataFrame({"now": hours[signal]})
-        levels["usual"] = clock.map(levels.now[hours.is_reference].groupby(clock).mean())
-        distance = _from_usual(spread(hours[signal]), hours).to_numpy()
-
-        def size(first: int, last: int, signal: str = signal, levels: pd.DataFrame = levels):
-            return _size(signal, *levels.iloc[first:last].mean())
-
-        for found, start, before, after in _changes_of_level(distance, size):
-            now = levels.iloc[start : found + 1].mean()
+    for name in SPREAD:
+        signal = _Signal(name, hours)
+        for found, start, before, after in _changes_of_level(signal):
+            now, usual = signal.level(start, found + 1)
             rows.append(
                 {
-                    "signal": signal,
+                    "signal": name,
                     "found_at": hours.hour.iloc[found],
                     "started_at": hours.hour.iloc[start],
-                    "value": now.now,
-                    "usual": now.usual,
+                    "value": now,
+                    "usual": usual,
                     "size": after - before,
                     "is_back": abs(after) < 1,
                 }
@@ -80,51 +73,102 @@ def find_shifts(hours: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns)
 
 
-def _size(signal: str, value: float, usual: float) -> float:
-    """How far a level is from the usual one, as a multiple of what is worth a message."""
-    if signal in DISTANCE:
-        return (value - usual) / DISTANCE[signal]
-    # Half an event more keeps hours without any alert from being endlessly far away.
-    return np.log((value + 0.5) / (usual + 0.5)) / np.log(1 + PART[signal])
+class _Signal:
+    """One signal next to what is usual at the same hour of the day.
 
-
-def _from_usual(values: pd.Series, hours: pd.DataFrame) -> pd.Series:
-    """Standard deviations from the mean of the same hour on the reference days.
-
-    Two weeks give 14 values per hour, too few for a variance. Its neighbors share theirs.
+    `distances` has the standard deviations between each hour and its usual value.
     """
-    clock = hours.hour.dt.hour
-    usual = values[hours.is_reference].groupby(clock)
-    variance = usual.var()
-    around = variance + np.roll(variance, 1) + np.roll(variance, -1)
-    distance = (values - clock.map(usual.mean())) / clock.map(np.sqrt(around / 3))
-    return distance.fillna(0).clip(-FURTHEST, FURTHEST)
+
+    def __init__(self, name: str, hours: pd.DataFrame) -> None:
+        self.name, clock = name, hours.hour.dt.hour
+        tested = hours[name][hours.is_reference]
+        spread = SPREAD[name](tested).groupby(clock)
+        # Two weeks give 14 values per hour, too few for a variance. Its neighbors share theirs.
+        variance = spread.var()
+        around = variance + np.roll(variance, 1) + np.roll(variance, -1)
+        self.now = hours[name]
+        self.usual = clock.map(tested.groupby(clock).mean())
+        self.mean, self.deviation = clock.map(spread.mean()), clock.map(np.sqrt(around / 3))
+        self.distances = self._distances(self.now)
+
+    def _distances(self, values: pd.Series) -> np.ndarray:
+        distances = (SPREAD[self.name](values) - self.mean) / self.deviation
+        return distances.fillna(0).clip(-FURTHEST, FURTHEST).to_numpy()
+
+    def level(self, first: int, last: int) -> tuple[float, float]:
+        """The mean of some hours, and what is usual for them."""
+        return self.now.iloc[first:last].mean(), self.usual.iloc[first:last].mean()
+
+    def size(self, first: int, last: int) -> float:
+        """How far a level is from the usual one, as a multiple of what is worth a message."""
+        value, usual = self.level(first, last)
+        if self.name in DISTANCE:
+            return (value - usual) / DISTANCE[self.name]
+        return np.log(_times(value, usual)) / np.log(1 + PART[self.name])
+
+    def if_lasting(self, first: int, last: int) -> np.ndarray:
+        """The distances that all hours would have at the level of some of them."""
+        value, usual = self.level(first, last)
+        if self.name in DISTANCE:
+            return self._distances(self.usual + value - usual)
+        return self._distances(self.usual * _times(value, usual))
 
 
-def _changes_of_level(
-    distance: np.ndarray, size: Callable[[int, int], float]
-) -> list[tuple[int, int, float, float]]:
+def _times(value: float, usual: float) -> float:
+    """Half an event more keeps hours without any alert from being endlessly far away."""
+    return (value + 0.5) / (usual + 0.5)
+
+
+def _changes_of_level(signal: _Signal) -> list[tuple[int, int, float, float]]:
     """The hour at which each change was found, its first hour, and the sizes before and after.
 
-    ADWIN says that the mean changed and ruptures splits the hours where it did.
+    ADWIN says that the mean changed and ruptures splits the hours where it did. For its way
+    back to the usual level ADWIN needs about as many hours as the change had lasted. That
+    level is known, so `_WayBack` needs three.
     """
-    changes, begin, window = [], 0, _window()
-    for place, value in enumerate(distance):
-        window.update(value)
-        if not window.drift_detected or place - begin < 2 * SHORTEST:
+    changes, begin, window, way_back = [], 0, _window(), None
+    for place, distance in enumerate(signal.distances):
+        window.update(distance)
+        if way_back and way_back.is_over(place, distance):
+            split = way_back.start
+        elif window.drift_detected and place - begin >= 2 * SHORTEST:
+            level = signal.distances[begin : place + 1].reshape(-1, 1)
+            search = ruptures.Binseg(model="l2", min_size=SHORTEST, jump=1).fit(level)
+            split = begin + search.predict(n_bkps=1)[0]
+        else:
             continue
-        level = distance[begin : place + 1]
-        search = ruptures.Binseg(model="l2", min_size=SHORTEST, jump=1).fit(level.reshape(-1, 1))
-        [split, _] = search.predict(n_bkps=1)
-        before, after = size(begin, begin + split), size(begin + split, place + 1)
-        if abs(after - before) < 1:
+        before, after = signal.size(begin, split), signal.size(split, place + 1)
+        is_back = abs(after) < 1
+        if (abs(before) if is_back else abs(after - before)) < 1:
             continue
-        begin += split
+        begin = split
         changes.append((place, begin, before, after))
         window = _window()
-        for known in distance[begin : place + 1]:
-            window.update(known)
+        way_back = None if is_back else _WayBack(signal.if_lasting(begin, place + 1))
+        for known in range(begin, place + 1):
+            window.update(signal.distances[known])
+            if way_back:
+                way_back.is_over(known, signal.distances[known])
     return changes
+
+
+class _WayBack:
+    """Page's test, which adds up the evidence that a changed level is the usual one again.
+
+    An hour counts by the logarithm of how much better the usual level explains it than the
+    changed one does. At night there are few payments and each share varies more. The two
+    levels are then harder to tell apart, and the hour counts less. The sum starts again at
+    zero when the changed level explains more.
+    """
+
+    def __init__(self, lasting: np.ndarray) -> None:
+        self.lasting, self.evidence, self.start = lasting, 0.0, 0
+
+    def is_over(self, place: int, distance: float) -> bool:
+        self.evidence += self.lasting[place] * (self.lasting[place] / 2 - distance)
+        if self.evidence <= 0:
+            self.evidence, self.start = 0.0, place + 1
+        return self.evidence > ENOUGH and place + 1 - self.start >= SHORTEST
 
 
 def _window() -> ADWIN:

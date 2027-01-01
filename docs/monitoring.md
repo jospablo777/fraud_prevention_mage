@@ -118,12 +118,13 @@ A finding has a title, an explanation with its numbers, a piece of advice, and i
 
 ## From hour to hour
 
-The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[9](#references)], so the watch compares that. Then two methods share the work [[10](#references), [11](#references)]:
+The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[9](#references)], so the watch compares that. Then three methods share the work [[10](#references), [11](#references), [12](#references)]:
 
 1. ADWIN from the library River keeps a window of the latest hours. It drops the older part as soon as its mean differs from that of the newer part.
 2. ruptures looks back over the window and finds the hour at which the mean changed.
+3. Page's test finds the end of the change. It adds up, hour by hour, how much better the usual level explains the signal than the changed one.
 
-A message follows if the change is large enough to matter to a person, such as 3 more payments in 100 without a device. It says what changed and since when.
+A message follows if the change is large enough to matter to a person, such as 3 more payments in 100 without a device. It says what changed and since when. A second one tells that the signal is back at its usual level, as a rule three hours after the end.
 
 Each run counts the payments in every hour of the Delta table, and measures an hour again if it has more of them than before. After a pause some payments reach the table later than others. They were 18 hours apart in a test with a pause of 30 days, and an hour with half of its payments looks like a change. A message goes out only when a second run has found the same change with the same numbers.
 
@@ -238,3 +239,4 @@ curl -X POST -H "Authorization: Bearer local-only" \
 9. F. J. Anscombe, ["The Transformation of Poisson, Binomial and Negative-Binomial Data"](https://doi.org/10.1093/biomet/35.3-4.246), Biometrika 35, 1948.
 10. A. Bifet, R. Gavaldà, ["Learning from Time-Changing Data with Adaptive Windowing"](https://doi.org/10.1137/1.9781611972771.42), SIAM International Conference on Data Mining, 2007. The implementation is from J. Montiel and others, ["River: machine learning for streaming data in Python"](https://arxiv.org/abs/2012.04740), 2020.
 11. C. Truong, L. Oudre, N. Vayatis, ["Selective review of offline change point detection methods"](https://arxiv.org/abs/1801.00718), Signal Processing 167, 2020.
+12. E. S. Page, ["Continuous Inspection Schemes"](https://doi.org/10.1093/biomet/41.1-2.100), Biometrika 41(1/2), 1954.

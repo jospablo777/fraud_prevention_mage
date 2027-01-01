@@ -287,29 +287,47 @@ def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
     assert first < counted() == times.between(late, last + pd.Timedelta(hours=1)).sum()
 
 
-def test_the_hourly_watch_names_the_hour(bank) -> None:
-    noon = pd.Timestamp("2026-03-03T12:00", tz="UTC")
+@pytest.mark.parametrize("lasts", [4, 24])
+def test_the_hourly_watch_names_the_hours(bank, lasts) -> None:
+    begin = pd.Timestamp("2026-03-03T12:00", tz="UTC")
+    end = begin + pd.Timedelta(hours=lasts)
 
     def change(paid: pd.DataFrame) -> pd.DataFrame:
-        broken = paid.event_time.between(noon, noon + pd.Timedelta(days=1))
+        broken = (paid.event_time >= begin) & (paid.event_time < end)
         return paid.assign(device_days=paid.device_days.mask(broken))
 
     bank.live(LIVE, LAST, change)
     shifts = run_pipeline("watch_hours")["find_shifts"]
     shifts = shifts[shifts.signal == "without_device"]
-    assert shifts.started_at.tolist() == [
-        pd.Timestamp("2026-03-03T12:00"),
-        pd.Timestamp("2026-03-04T12:00"),
-    ]
+    assert shifts.started_at.dt.tz_localize("UTC").tolist() == [begin, end]
     waited = (shifts.found_at - shifts.started_at) / pd.Timedelta(hours=1)
-    assert waited.tolist() == [3, 11]
+    assert waited.tolist() == [3, 2]
     assert shifts.is_back.tolist() == [False, True]
     assert bank.rows("SELECT * FROM monitoring.notices") == []  # until a second look agrees
     assert "tell_people" in run_pipeline("watch_hours")
     assert "save_hours" not in run_pipeline("watch_hours")
-    [first, second] = bank.rows("SELECT title FROM monitoring.notices ORDER BY since")
+    [first, second] = bank.rows("SELECT title, text FROM monitoring.notices ORDER BY since")
     assert first[0].startswith("Online payments without a device: 100% in place of ")
+    assert first[1].startswith("The change began around 03 March, 12:00 UTC.")
     assert second[0].startswith("Online payments without a device back at")
+    assert second[1].startswith(f"The change ended around {end:%d %B, %H:%M} UTC.")
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_change_that_lasts_is_not_called_over(seed) -> None:
+    """At night the bank has a tenth of the payments, so their share online varies more."""
+    chance = np.random.default_rng(seed)
+    hour = pd.date_range("2026-02-16T04:00", periods=24 * 28, freq="h")
+    payments = chance.poisson(1650 - 1350 * np.cos((hour.hour - 3) * np.pi / 12))
+    started = pd.Timestamp("2026-03-04T12:00")
+    online = chance.binomial(payments, np.where(hour >= started, 0.37, 0.33)) / payments
+    hours = pd.DataFrame({"hour": hour, "payments": payments, "online": online})
+    for name in ("without_device", "amount", "score", "alerts"):
+        hours[name] = chance.normal(10, 0.01, len(hour))
+    hours["is_reference"] = hours.hour < "2026-03-02T04:00"
+    [shift] = block("find_shifts", "transformer")(hours).itertuples()
+    assert (shift.signal, shift.is_back) == ("online", False)
+    assert abs(shift.started_at - started) <= pd.Timedelta(hours=3)
 
 
 def test_evidently_writes_a_report_of_a_day(bank) -> None:
