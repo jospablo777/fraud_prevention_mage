@@ -28,9 +28,12 @@ def weekly_results(days: pd.DataFrame, *args, **kwargs) -> dict:
             """
             SELECT payment_id, true AS is_fraud, true AS is_told FROM fraud_reports
             UNION ALL
-            SELECT DISTINCT ON (payment_id) payment_id, decision = 'fraud', true
-            FROM reviews
-            WHERE payment_id NOT IN (SELECT payment_id FROM fraud_reports)
+            (
+                SELECT DISTINCT ON (payment_id) payment_id, decision = 'fraud', true
+                FROM reviews
+                WHERE payment_id NOT IN (SELECT payment_id FROM fraud_reports)
+                ORDER BY payment_id, decided_at DESC, review_id DESC
+            )
             """,
             {},
         )

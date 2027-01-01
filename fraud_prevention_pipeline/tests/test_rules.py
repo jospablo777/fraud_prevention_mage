@@ -60,6 +60,7 @@ def test_python_and_sql_read_a_rule_alike(columns) -> None:
         ([{"feature": "amount", "sign": "<", "value": "1"}], "must be a number"),
         ([{"feature": "amount", "sign": "<", "value": True}], "must be a number"),
         ([{"feature": "amount", "sign": "<", "value": float("nan")}], "must be a number"),
+        ([{"feature": "amount", "sign": "<", "value": 10**400}], "must be a number"),
         ([{"feature": "channel", "sign": "=", "value": "letter"}], "must be one of chip"),
         ([{"feature": "channel", "sign": "<", "value": "chip"}], "must be one of chip"),
         ([{"feature": "amount", "sign": "<", "value": 1}] * 2, "say the same"),

@@ -6,11 +6,14 @@ import json
 import shutil
 from pathlib import Path
 
+import duckdb
 import numpy as np
 import pandas as pd
 import pytest
+from deltalake import write_deltalake
 
-from fraud_prevention_pipeline.blocks import block, run_pipeline
+from fraud_prevention_pipeline import second_opinion
+from fraud_prevention_pipeline.blocks import block, load, run_pipeline
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.rules import holds, read
 
@@ -65,11 +68,14 @@ def test_with_few_reports_only_the_forest_learns(bank) -> None:
 
 
 def test_the_analysis_goes_on_while_the_bank_changes(bank) -> None:
-    """Cardholders pay large sums, thieves pay like cardholders, and half of them stay unknown."""
+    """Cardholders pay large sums, thieves pay like cardholders, and half of them stay unknown.
+    Some payments arrive twice.
+    """
 
     def large_sums(paid: pd.DataFrame) -> pd.DataFrame:
         some = (paid.index % 20 == 0) & ~paid.stolen
-        return paid.assign(times_usual_amount=paid.times_usual_amount.mask(some, 8))
+        paid = paid.assign(times_usual_amount=paid.times_usual_amount.mask(some, 8))
+        return pd.concat([paid, paid[~paid.stolen].head(500)])
 
     [before] = facts(bank, "rules_of_thumb")["rules"]
     assert before["text"] == "At least 8 times the usual amount"
@@ -158,6 +164,9 @@ def test_an_alert_of_the_rule_against_bots_gets_its_details_from_the_lake(bank) 
             "UPDATE alerts SET detector = 'card_testing', evidence = %s WHERE payment_id = %s",
             [json.dumps({"cards": 4}), payment],
         )
+    lake = bank.folder / "lake/scored_payments"
+    arrived = duckdb.sql(f"FROM delta_scan('{lake}') WHERE payment_id = '{payment}'")
+    write_deltalake(lake, arrived.to_arrow_table(), mode="append")  # It arrives once more.
     found = run_pipeline("explain_cases")["alerts_to_explain"]
     assert found[["payment_id", "event_time", "card_id"]].values.tolist() == [[payment, time, card]]
     [details] = found[list(FEATURES)].astype(object).replace(np.nan, None).to_dict("records")
@@ -216,6 +225,59 @@ def test_the_facts_describe_every_detail(bank) -> None:
     assert sum(usual["details"]["amount"]["fraud"]) == usual["fraud"]
     assert facts(bank, "unusual_payments")["day"] == "2026-03-02"
     assert facts(bank, "rules_of_thumb")["rules"]
+
+
+def test_the_newest_decision_about_a_payment_counts(bank) -> None:
+    days = pd.DataFrame({"day": pd.date_range(FIRST, LAST - pd.Timedelta(days=1))})
+    results = block("weekly_results")
+    before = results(days)
+    with bank.connect() as connection:
+        for decision, hour in (("fraud", 10), ("genuine", 11)):
+            connection.cursor().executemany(
+                "INSERT INTO reviews (payment_id, decision, analyst, decided_at)"
+                " VALUES (%s, %s, 'Ana', %s)",
+                [(f"20260301-{one}", decision, f"2026-03-03T{hour}:00Z") for one in range(50)],
+            )
+    assert results(days) == before
+
+
+def test_the_effect_in_a_sum_is_the_mean_of_its_term(monkeypatch) -> None:
+    """Half of the shops are new, so few payments lie in the middle of the first range."""
+
+    class Sum:
+        feature_names_ = FEATURES
+
+        def predict(self, rows: dict, **_: object) -> np.ndarray:
+            return term(rows["shop_days"]) + 0.1 * rows["payments_1h"]
+
+        def get_feature_importance(self, rows: dict, **_: object) -> np.ndarray:
+            return np.zeros((len(rows["amount"]), len(FEATURES) + 1))
+
+    def term(days: np.ndarray) -> np.ndarray:
+        return np.where(days == 0, 1.5, 1 / (1 + days))
+
+    monkeypatch.setattr(second_opinion, "trees", Sum)
+    monkeypatch.setattr(second_opinion, "table", dict)
+    chance, number = np.random.default_rng(0), 5_000
+    payments = pd.DataFrame(dict.fromkeys(FEATURES, 1.0), index=range(number)).assign(
+        shop_days=np.where(chance.random(number) < 0.5, 0, chance.uniform(0, 14, number)),
+        payments_1h=chance.integers(1, 9, number),
+        channel="online",
+        category="fuel",
+        weight=chance.integers(1, 9, number),
+        is_reported=False,
+    )
+    describe, _ = load("describe_effects", "transformer")
+    found = describe(payments)["effects"]
+    effects = {"shop_days": term(payments.shop_days), "payments_1h": 0.1 * payments.payments_1h}
+    for name, effect in effects.items():
+        bar = np.searchsorted(found["edges"][name], payments[name], side="right")
+        mean = np.average(effect, weights=payments.weight)
+        for number, shown in enumerate(found["details"][name]["second_opinion"]):
+            rows = bar == number
+            if shown is not None:
+                expected = np.average(effect[rows], weights=payments.weight[rows]) - mean
+                assert shown == pytest.approx(expected, abs=1e-3), (name, number)
 
 
 def test_a_rule_of_thumb_that_no_longer_holds_is_left_out() -> None:

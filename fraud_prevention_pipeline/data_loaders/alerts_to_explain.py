@@ -77,6 +77,7 @@ def _from_the_lake(found: pd.DataFrame) -> pd.DataFrame:
         SELECT payment_id, {", ".join(FEATURES)}
         FROM payments($first, $last)
         WHERE payment_id IN (SELECT payment_id FROM bare)
+        QUALIFY row_number() OVER (PARTITION BY payment_id ORDER BY event_time) = 1
         """,
         {"first": days.min() - pd.Timedelta(days=1), "last": days.max()},
     ).df()

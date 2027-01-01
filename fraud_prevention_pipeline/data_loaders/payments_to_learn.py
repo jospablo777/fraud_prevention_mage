@@ -17,6 +17,8 @@ SUSPICIOUS = 0.002  # About three payments in 100 have this probability of fraud
 def payments_to_learn(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
     """Every reported or suspicious payment, and about `sample` of all payments.
 
+    A payment that arrived twice comes once. The monitoring tells people about the copies.
+
     `weight` says how many payments of the bank a row stands for, so sums over the rows are
     sums over all payments. A rule that is right most of the time matches few genuine ones, and
     a plain sample would hold almost none of them. `is_sampled` marks a plain sample.
@@ -35,6 +37,7 @@ def payments_to_learn(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
         FROM payments($first, $last)
         LEFT JOIN reports USING (payment_id)
         WHERE is_sampled OR weight = 1
+        QUALIFY row_number() OVER (PARTITION BY payment_id ORDER BY event_time) = 1
         ORDER BY event_time
         """,
         {"first": days.day.min().date(), "last": days.day.max().date(), "share": share},

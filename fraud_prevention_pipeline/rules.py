@@ -94,12 +94,20 @@ def read(conditions: Any) -> Rule:
                 raise ValueError(f"The {feature} must be one of {', '.join(NAMES[feature])}")
         elif sign not in SIGNS:
             raise ValueError(f"The sign must be one of {', '.join(SIGNS)}")
-        elif isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+        elif isinstance(value, bool) or not isinstance(value, (int, float)) or not _fits(value):
             raise ValueError("The value must be a number")
         rule.append(Condition(feature, sign, value))
     if len({(one.feature, one.sign) for one in rule}) < len(rule):
         raise ValueError("Two conditions say the same about one detail")
     return tuple(rule)
+
+
+def _fits(value: float) -> bool:
+    """False for infinity, and for a whole number in JSON with more digits than a float can hold."""
+    try:
+        return isfinite(value)
+    except OverflowError:
+        return False
 
 
 def written(rule: Rule) -> list[dict[str, Any]]:

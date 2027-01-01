@@ -81,11 +81,13 @@ def _relative(
 def _accumulated(
     columns: dict, name: str, place: np.ndarray, weight: np.ndarray, size: int
 ) -> np.ndarray:
-    """Accumulated local effects of the trees, for the middle of each range.
+    """Accumulated local effects of the trees, for the payments in each range.
 
     Each payment moves to both edges of its range, and those beside an edge step over it. All
-    steps add up from the lowest range to the highest one. The first and the last range end at
-    the smallest and the largest value.
+    steps add up from the lowest range to the highest one. To the sum at the lower edge of a
+    range comes the mean distance of its payments from this edge. It is no half of the range,
+    because many payments can have one value, such as 0 days for a new shop. The first and the
+    last range end at the smallest and the largest value.
     """
     values, offset = columns[name], int(name in MISSING)
     known = ~np.isnan(values)
@@ -94,8 +96,10 @@ def _accumulated(
     low, high = values[known].min(), values[known].max()
     edges = np.concatenate([[low], BINS[name], [high]]).clip(low, high)
     before = np.nextafter(edges, -np.inf).clip(low)  # An edge belongs to the range above it.
-    inside = _log_odds(rows | {name: before[ranges + 1]}) - _log_odds(rows | {name: edges[ranges]})
-    within = _means(inside, ranges, weights, size - offset)
+    lower = _log_odds(rows | {name: edges[ranges]})
+    across = _log_odds(rows | {name: before[ranges + 1]}) - lower
+    within = _means(across, ranges, weights, size - offset)
+    inside = _means(_log_odds(rows) - lower, ranges, weights, size - offset)
     over = np.zeros(size - offset)
     for edge in range(1, size - offset):
         near = np.isin(ranges, (edge - 1, edge))
@@ -104,7 +108,7 @@ def _accumulated(
             above = _log_odds(part | {name: np.full(near.sum(), edges[edge])})
             below = _log_odds(part | {name: np.full(near.sum(), before[edge])})
             over[edge] = np.average(above - below, weights=weights[near])
-    effect = np.cumsum(over) + np.cumsum(within) - within / 2
+    effect = np.cumsum(over) + np.cumsum(within) - within + inside
     return np.concatenate([np.zeros(offset), effect])
 
 

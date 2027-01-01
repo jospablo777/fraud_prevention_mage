@@ -501,6 +501,8 @@ class WhatIf:
             edges = self._edges(payment, feature)
             starts = np.unique(np.concatenate([[low], edges[(edges > low) & (edges < high)]]))
             inside = (starts + np.append(starts[1:], high)) / 2
+            if feature == "amount":
+                inside = inside.round(2)  # Just above €2.00 begins another step.
             if low == 0:  # a new shop or no distance is a value of its own
                 starts, inside = np.insert(starts, 1, 1e-4), np.insert(inside, 0, 0.0)
         can_miss = feature == "minutes_since_last" or (
@@ -514,7 +516,11 @@ class WhatIf:
         return Curve(feature, starts[new], found[new], missing)
 
     def _edges(self, payment: Mapping[str, Any], feature: str) -> np.ndarray:
-        """The values at which the score can jump, on the scale of this detail."""
+        """The values at which the score can jump, on the scale of this detail.
+
+        On a young card the history, the ages and the time since the last payment push each other,
+        so each of them has the steps of the others.
+        """
         edges = [self.cuts[feature]]
         if feature == "amount":
             before = payment["amount"]
@@ -525,13 +531,14 @@ class WhatIf:
                 np.array([SMALL_AMOUNT + 0.005]),  # between two cents, where no amount lies
             ]
         elif feature == "minutes_since_last":
-            edges.append(np.array([HOUR, DAY], dtype=np.float64))
+            edges += [np.array([HOUR, DAY], dtype=np.float64), self.cuts["history_days"] * DAY]
             if payment["travel_kmh"]:
                 hours = max(payment["minutes_since_last"], 1) / HOUR
                 distance = payment["travel_kmh"] * hours
                 edges.append(distance / self.cuts["travel_kmh"][self.cuts["travel_kmh"] > 0] * HOUR)
-        elif feature == "history_days":
-            edges += [self.cuts[name] for name in AGES]
+        elif feature in (*AGES, "history_days"):
+            edges += [self.cuts[name] for name in (*AGES, "history_days")]
+            edges += [self.cuts["minutes_since_last"] / DAY, np.array([HOUR / DAY, 1.0])]
         return np.unique(np.concatenate(edges))
 
     def grid(

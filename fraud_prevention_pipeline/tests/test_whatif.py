@@ -175,16 +175,21 @@ def test_effects_sum_to_the_difference(whatif, abroad) -> None:
     assert alone == pytest.approx(100 * (scored(only) - scored(abroad)))
 
 
+@pytest.mark.parametrize("history_days", [14.0, 9.0, 5.0, 2.0])
 @pytest.mark.parametrize("name", RANGES)
-def test_a_curve_says_what_the_scorecard_says(whatif, abroad, name) -> None:
-    """Between two steps nothing may happen, so random values must agree with the curve."""
+def test_a_curve_says_what_the_scorecard_says(whatif, abroad, name, history_days) -> None:
+    """Between two steps nothing may happen, so random values must agree with the curve.
+
+    On a young card a longer time since the last payment makes the history longer, and so on.
+    """
+    abroad["history_days"] = history_days
     curve, high = whatif.curve(abroad, name), RANGES[name][1]
     low, rng = curve.starts[0], np.random.default_rng(1)
     values = rng.uniform(low, high, 300)
     if low > 0:
         values[150:] = np.exp(rng.uniform(np.log(low), np.log(high), 150))
-    if name in COUNTS:
-        values = np.round(values)
+    if name in COUNTS or name == "amount":
+        values = np.round(values, 2 * (name == "amount"))
     expected = whatif.probability(follow(abroad, {name: values}))
     found = curve.probability[np.searchsorted(curve.starts, values, side="right") - 1]
     np.testing.assert_allclose(found, expected, atol=1e-9)
@@ -197,6 +202,16 @@ def test_a_payment_of_two_euros_lies_on_its_own_step(whatif, abroad) -> None:
     place = np.searchsorted(curve.starts, 2.0, "right") - 1
     assert curve.probability[place] == pytest.approx(scored(payment))
     assert curve.starts[place + 1] == pytest.approx(2.005)
+
+
+def test_the_curves_of_real_payments_are_right_at_round_amounts(whatif) -> None:
+    amounts = np.array([1, 2, 2.01, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 2000])
+    for payment in GOLDEN:
+        others = amounts[np.abs(amounts - payment["amount"]) > 0.02]
+        curve = whatif.curve(payment, "amount")
+        found = curve.probability[np.searchsorted(curve.starts, others, side="right") - 1]
+        expected = whatif.probability(follow(payment, {"amount": others}))
+        np.testing.assert_allclose(found, expected, atol=1e-3, err_msg=str(payment))
 
 
 def test_a_curve_begins_at_the_lowest_value_that_can_be(whatif, by_level) -> None:
