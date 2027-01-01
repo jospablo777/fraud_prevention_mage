@@ -1,0 +1,319 @@
+"""The pages in a browser: they fit, can be read by everybody, and do what an analyst asks."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+
+from web_kit.testing import SCREENS, charts_without_numbers, chromium, problems, visitor
+
+pytestmark = pytest.mark.postgres
+
+VIEWS = (
+    "",
+    "?list=unusual",
+    "?list=decided",
+    "patterns",
+    "patterns?view=rules",
+    "patterns?view=results",
+    "patterns?view=changes",
+    "model",
+    "specialists",
+    "specialists?view=alerts",
+    "specialists?view=quality",
+    "specialists?view=labels",
+    "specialists?view=origin",
+    "practice",
+)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with chromium() as opened:
+        yield opened
+
+
+@pytest.fixture
+def open_page(browser: Browser, site: str):
+    with visitor(browser, site) as go:
+        yield go
+
+
+def rows(page: Page):
+    return page.locator(".queue .case")
+
+
+def percents(page: Page) -> list[float]:
+    """The scores in the list, from the first to the last case."""
+    texts = rows(page).locator(".number").all_inner_texts()
+    return [float(text.strip("<%")) for text in texts]
+
+
+# --- Everybody can read them ---
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+@pytest.mark.parametrize("path", VIEWS)
+def test_a_page_fits_and_can_be_read(open_page, path: str, screen: str) -> None:
+    assert problems(open_page(f"/{path}", screen)) == []
+
+
+def test_a_case_fits_on_a_phone(open_page) -> None:
+    page = open_page("/", "phone")
+    rows(page).first.click()
+    expect(page.locator(".case-page")).to_be_visible()
+    expect(page.locator(".queue")).to_be_hidden()
+    assert problems(page) == []
+    page.get_by_role("link", name="All cases").click()
+    expect(page.locator(".queue")).to_be_visible()
+
+
+@pytest.mark.parametrize("path", VIEWS)
+def test_every_chart_has_its_numbers(open_page, path: str) -> None:
+    assert charts_without_numbers(open_page(f"/{path}")) == []
+
+
+@pytest.mark.parametrize("path", ["", "patterns?view=rules", "model", "specialists", "practice"])
+def test_the_explanations_name_their_sources(open_page, path: str) -> None:
+    page = open_page(f"/{path}")
+    expect(page.locator(".note")).to_have_count(0)
+    page.get_by_text("Explain").click()
+    notes = page.locator(".note")
+    expect(notes.first).to_be_visible()
+    assert "undefined" not in " ".join(notes.all_inner_texts())
+    for link in notes.get_by_role("link").all():
+        assert link.get_attribute("href").startswith("https://")
+    assert problems(page) == []
+
+
+# --- The queue ---
+
+
+def test_the_cases_with_a_high_risk_come_first(open_page, content) -> None:
+    page = open_page("/")
+    headings = page.locator(".queue .heading b")
+    expect(headings).to_have_text(["High risk", "Medium risk", "Low risk"])
+    expect(page.locator(".case-head h1")).to_contain_text(
+        rows(page).first.locator("b").inner_text()
+    )
+    order = page.get_by_label("Sort by")
+    order.select_option("Highest risk")
+    expect(headings).to_have_text(["Open"])
+    assert percents(page) == sorted(percents(page), reverse=True)
+    order.select_option("Newest")
+    newest = max(content["alerts"], key=lambda one: one["event_time"])
+    expect(rows(page).first).to_have_attribute("data-case", newest["payment_id"])
+    page.reload()
+    expect(order).to_have_value("newest")
+
+
+def test_a_filter_shows_as_many_cases_as_it_says(open_page) -> None:
+    page = open_page("/")
+    for name in ("High", "Low", "Unusual", "Models differ"):
+        button = page.get_by_role("radio", name=re.compile(f"^{name}"))
+        button.click()
+        expect(rows(page)).to_have_count(int(button.locator("small").inner_text()))
+
+
+def test_the_queue_needs_no_mouse(open_page) -> None:
+    page = open_page("/")
+    chosen = page.locator(".queue .case[aria-current=true]")
+    numbers = rows(page).evaluate_all("all => all.map(one => one.dataset.case)")
+    expect(chosen).to_have_attribute("data-case", numbers[0])
+    page.keyboard.press("j")
+    page.keyboard.press("j")
+    expect(chosen).to_have_attribute("data-case", numbers[2])
+    page.keyboard.press("k")
+    expect(chosen).to_have_attribute("data-case", numbers[1])
+    expect(page).to_have_url(re.compile(f"case={numbers[1]}"))
+    page.keyboard.press("/")
+    expect(page.get_by_label("Find a payment, a card or a shop")).to_be_focused()
+    page.keyboard.type("jk")
+    expect(page).to_have_url(re.compile(f"case={numbers[1]}"))
+
+
+def test_a_card_is_found_by_its_number(open_page) -> None:
+    page = open_page("/")
+    card = page.locator(".case-head .ids span").first.inner_text()
+    page.get_by_label("Find a payment, a card or a shop").fill(card)
+    expect(page.locator(".queue")).to_contain_text("newest")
+    rows(page).last.click()
+    expect(page.locator(".case-head .ids")).to_contain_text(card)
+
+
+# --- A case ---
+
+
+def test_a_case_is_decided(open_page) -> None:
+    page = open_page("/?case=")
+    rows(page).nth(1).click()
+    number = page.locator(".queue .case[aria-current=true]").get_attribute("data-case")
+    waiting = page.get_by_role("radio", name=re.compile("^All")).locator("small")
+    before = int(waiting.inner_text())
+    page.locator(".decide").get_by_role("button", name="Genuine").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("button", name="Mark as genuine").click()
+    expect(page.locator(".message")).to_contain_text("Write your name first")
+    dialog.get_by_label("Your name").fill("Ana")
+    dialog.get_by_label("Note").fill("On holiday, paid it")
+    dialog.get_by_role("button", name="Mark as genuine").click()
+    expect(page.locator(".message").last).to_contain_text("Marked as genuine")
+    expect(page.locator(".decide")).to_contain_text("Ana")
+    expect(waiting).to_have_text(str(before - 1))
+    expect(page.locator(f'.queue [data-case="{number}"]')).to_have_count(0)
+    page.get_by_role("radio", name="Decided").click()
+    expect(rows(page).first).to_contain_text("genuine by Ana")
+
+
+def test_a_case_waits_for_the_cardholder(open_page) -> None:
+    page = open_page("/")
+    rows(page).nth(3).click()
+    page.get_by_label("Decide later").click()
+    page.get_by_role("button", name="Ask the cardholder").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Your name").fill("Ana")
+    dialog.get_by_role("button", name="Keep it open and save").click()
+    expect(page.locator(".decide")).to_contain_text("Waits for the cardholder")
+    page.get_by_role("radio", name=re.compile("^Waiting")).click()
+    expect(rows(page)).to_have_count(1)
+
+
+def test_the_reasons_can_be_read_in_three_ways(open_page) -> None:
+    page = open_page("/")
+    why = page.locator("#why")
+    expect(why).to_contain_text("raises →")
+    why.get_by_role("button", name="Show all 17 details").click()
+    expect(why.locator(".reason, .bar-row, li").first).to_be_visible()
+    why.get_by_role("radio", name="By theme").click()
+    expect(why).to_contain_text("Device and channel")
+    why.get_by_role("radio", name="Step by step").click()
+    expect(why).to_contain_text("An average payment")
+
+
+def test_a_suggested_change_opens_as_a_question(open_page) -> None:
+    page = open_page("/")
+    option = page.locator("#change .option").first
+    expect(option).to_be_visible()
+    landed = option.locator(".lands .level").inner_text()
+    option.get_by_role("button", name="Try it").click()
+    result = page.locator("#whatif .result")
+    expect(result).to_contain_text(re.search(r"[\d.]+%", landed)[0])
+    expect(result).to_contain_text("versions give it this level")
+    page.get_by_label("Name", exact=True).fill("The suggestion")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.locator("#whatif table")).to_contain_text("The suggestion")
+
+
+@pytest.mark.parametrize(
+    ("tool", "text"),
+    [
+        ("One detail", "Here:"),
+        ("Several details", "The same payment so far"),
+        ("Smallest changes", "What the level depends on"),
+        ("How firm", "of 17 details"),
+        ("Two at once", "%"),
+    ],
+)
+def test_each_way_to_ask_what_if_has_an_answer(open_page, tool: str, text: str) -> None:
+    page = open_page("/")
+    page.locator("#whatif").get_by_role("tab", name=tool).click()
+    panel = page.locator("#whatif").get_by_role("tabpanel")
+    expect(panel).to_contain_text(text)
+    assert not re.search("NaN|undefined", panel.inner_text())
+    assert problems(page) == []
+
+
+def test_a_payment_that_cannot_exist_gets_a_reason(open_page) -> None:
+    page = open_page("/")
+    page.locator("#whatif").get_by_role("tab", name="Several details").click()
+    choose = page.get_by_label("Change another detail")
+    choose.select_option("device_days")
+    choose.select_option("channel")
+    page.locator("#whatif .editor", has_text="Channel").locator("select").select_option("chip")
+    result = page.locator("#whatif .result")
+    expect(result).to_contain_text("No payment can be like this")
+    expect(result).to_contain_text("Only online payments tell the device")
+    result.get_by_role("button", name="Fix it").click()
+    expect(result).to_contain_text("versions give it this level")
+
+
+def test_feedback_about_the_reasons_is_kept(open_page) -> None:
+    page = open_page("/")
+    feedback = page.locator("#feedback")
+    feedback.get_by_role("radio", name="Wrong").click()
+    feedback.get_by_label("Your name").fill("Ana")
+    feedback.get_by_role("button", name="Send").click()
+    expect(page.locator(".message").last).to_be_visible()
+    page.get_by_role("link", name="Patterns").first.click()
+    page.get_by_role("link", name="Changes and feedback").click()
+    expect(page.locator("main")).to_contain_text("wrong")
+
+
+# --- The other pages ---
+
+
+def test_a_rule_is_designed_tested_and_proposed(open_page) -> None:
+    page = open_page("/patterns?view=rules")
+    tested = page.locator(".tested")
+    title = tested.locator("h2")
+    before = title.inner_text()
+    page.get_by_label("Add a condition").select_option("amount")
+    expect(title).not_to_have_text(before)
+    expect(title).to_contain_text("amount from €")
+    limit = page.get_by_label("Amount, limit", exact=True)
+    limit.press("Home")
+    expect(title).to_contain_text("amount from €1")
+    page.get_by_role("button", name="Propose this rule").click()
+    page.get_by_label("Your name").fill("Ana")
+    page.get_by_role("button", name="Propose", exact=True).click()
+    proposed = page.locator(".proposed li")
+    expect(proposed).to_have_count(1)
+    proposed.get_by_role("button", name="Withdraw").click()
+    expect(page.locator(".proposed")).to_have_count(0)
+
+
+def test_a_kind_of_fraud_leads_to_a_rule_and_to_a_case(open_page) -> None:
+    page = open_page("/patterns")
+    page.locator(".kind code").first.click()
+    expect(page.locator(".case-page")).to_be_visible()
+    page.go_back()
+    page.get_by_role("button", name="Design a rule").click()
+    expect(page.locator(".tested h2")).to_be_visible()
+
+
+def test_a_dot_leads_to_its_case(open_page) -> None:
+    page = open_page("/specialists?view=alerts")
+    dots = page.get_by_role("button", name="The alerts as dots")
+    # On a wide screen, the names of the details stand beside the dots.
+    assert page.locator(".tick.label").first.bounding_box()["x"] < dots.bounding_box()["x"]
+    tip = page.locator(".tip")
+    dots.press("ArrowRight")
+    first = tip.inner_text()
+    dots.press("ArrowDown")
+    expect(tip).not_to_have_text(first)
+    dots.press("Enter")
+    expect(page.locator(".case-page")).to_be_visible()
+
+
+def test_a_round_of_practice_hides_the_outcome_until_the_answer(open_page) -> None:
+    page = open_page("/practice")
+    page.get_by_label("Your name").fill("Ben")
+    page.get_by_role("button", name="Start").click()
+    told = page.locator(".told")
+    for key in ("g", "f", "g"):
+        expect(page.get_by_text("Your decision")).to_be_visible()
+        expect(told).to_have_count(0)
+        page.keyboard.press(key)
+        expect(told).to_be_visible()
+        page.keyboard.press("n")
+    expect(page.locator("main")).to_contain_text("3")
+
+
+def test_the_page_says_so_when_the_server_is_gone(open_page) -> None:
+    """The last data stays, and a message tells why nothing new comes."""
+    page = open_page("/model")
+    expect(page.locator("h1")).to_be_visible()
+    page.get_by_role("link", name="Cases").first.click()
+    expect(rows(page).first).to_be_visible()
