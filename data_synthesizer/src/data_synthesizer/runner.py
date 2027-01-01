@@ -11,7 +11,7 @@ from typing import Any
 
 from data_synthesizer.changes import Change
 from data_synthesizer.clock import Clock
-from data_synthesizer.outbox import Outbox
+from data_synthesizer.outbox import Batch, Outbox
 from data_synthesizer.publisher import Publisher
 from data_synthesizer.rhythm import day_of, day_start
 from data_synthesizer.scenario import Scenario
@@ -194,20 +194,19 @@ class Runner:
         until = min(until, limit, day_start(day + 1) - 1)
         if until <= self.position:
             return
-        outbox = await self._outbox(day)
-        rows, reached = outbox.between(self.position, until, LARGEST_BATCH)
+        batch = (await self._outbox(day)).batch(self.position, until, LARGEST_BATCH)
         clock = {
-            "time_ms": reached,
+            "time_ms": batch.until_ms,
             "simulation": self.simulation.parameters,
             "incidents": [asdict(incident) for incident in self.simulation.incidents],
             "changes": [asdict(change) for change in self.simulation.changes],
             "scenario": self.scenario,
         }
-        await self.publisher.publish(outbox, rows, clock)
-        was_live, self.position = self.live, reached
+        await self.publisher.publish(batch.messages, clock)
+        was_live, self.position = self.live, batch.until_ms
         if self.live and not was_live:
-            self.clock.change(time_ms=reached)
-        self._count(outbox, rows)
+            self.clock.change(time_ms=self.position)
+        self._count(batch)
 
     async def _limit(self) -> int:
         """The time up to which payments may go out now.
@@ -224,7 +223,7 @@ class Runner:
         return min(self._read_until + self._lead_ms, self.position + self._lead_ms // 6)
 
     async def _outbox(self, day: int) -> Outbox:
-        """The messages of a day. The next day is prepared in a thread before it begins."""
+        """What a day has to send. The next day is made in a thread before it begins."""
         for number in (day, day + 1):
             if number not in self._days:
                 self._days[number] = asyncio.create_task(
@@ -234,9 +233,10 @@ class Runner:
             del self._days[number]
         return await self._days[day]
 
-    def _count(self, outbox: Outbox, rows: slice) -> None:
-        payments = outbox.topics[rows].count(self.settings.payments_topic)
+    def _count(self, batch: Batch) -> None:
+        topic = self.settings.payments_topic
+        payments = sum(message.topic == topic for message in batch.messages)
         self.totals.payments += payments
-        self.totals.reports += len(outbox.topics[rows]) - payments
-        self.totals.fraud += int(outbox.is_fraud[rows].sum())
+        self.totals.reports += len(batch.messages) - payments
+        self.totals.fraud += batch.fraud
         self.totals.transactions += 1

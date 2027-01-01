@@ -50,7 +50,7 @@ async def test_history_comes_first_and_then_live_payments(settings) -> None:
     assert not runner.live
     runner.start()
     await until(lambda: runner.live)
-    assert {time < day_start(LIVE_DAY) for time, _, _ in publisher.messages} == {True}
+    assert all(message.time_ms < day_start(LIVE_DAY) for message in publisher.messages)
     began = time.monotonic()
     await asyncio.sleep(1.0)
     await runner.stop()

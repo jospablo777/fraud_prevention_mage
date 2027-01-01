@@ -179,7 +179,18 @@ async def test_a_preview_sends_nothing(client, publisher) -> None:
     huge = {"bank": {"cards": 60_000, "payments_per_day": 2.6}}
     answer = await client.post("/preview", json=huge)
     assert answer.status_code == 422
-    assert answer.json()["detail"] == "A preview has 150,000 payments a day at most"
+    assert answer.json()["detail"] == (
+        "A preview of another bank has 150,000 payments a day at most"
+    )
+
+
+async def test_a_large_bank_shows_its_own_days(client, monkeypatch) -> None:
+    """The limit is for other banks. The page of the bank begins with the running one."""
+    monkeypatch.setattr(lab, "LARGEST_PREVIEW", 100)  # the bank of these tests makes 5,000
+    for wanted in ({}, {"changes": {"price_rise": 0.5}}):
+        assert (await client.post("/preview", json=wanted)).status_code == 200
+    other = await client.post("/preview", json={"bank": {"imitation": 0.1}})
+    assert other.status_code == 422
 
 
 async def test_days_are_computed_one_at_a_time(client, monkeypatch) -> None:

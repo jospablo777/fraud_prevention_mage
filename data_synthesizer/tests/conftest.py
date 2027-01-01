@@ -1,4 +1,5 @@
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -6,7 +7,7 @@ import orjson
 import pytest
 from jsonschema import Draft202012Validator
 
-from data_synthesizer.outbox import Outbox
+from data_synthesizer.outbox import Message
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import Simulation
 
@@ -38,7 +39,7 @@ class MemoryPublisher:
     """Stores messages and the clock together, as a Kafka transaction does."""
 
     def __init__(self) -> None:
-        self.messages: list[tuple[int, str, bytes]] = []
+        self.messages: list[Message] = []
         self.clock: dict[str, Any] | None = None
         self.refuse = 0  # calls that fail before anything is stored
         self.lose_answer = 0  # calls that store everything and then fail
@@ -47,13 +48,11 @@ class MemoryPublisher:
     async def start(self) -> dict[str, Any] | None:
         return self.clock
 
-    async def publish(self, outbox: Outbox, rows: slice, clock: dict[str, Any]) -> None:
+    async def publish(self, messages: Sequence[Message], clock: dict[str, Any]) -> None:
         if self.refuse:
             self.refuse -= 1
             raise ConnectionError("no broker")
-        self.messages += zip(
-            outbox.times[rows].tolist(), outbox.topics[rows], outbox.values[rows], strict=True
-        )
+        self.messages += messages
         self.clock = orjson.loads(orjson.dumps(clock))
         if self.lose_answer:
             self.lose_answer -= 1
@@ -67,8 +66,8 @@ class MemoryPublisher:
     @property
     def payment_ids(self) -> list[str]:
         """Of the messages a consumer can read."""
-        ids = []
-        for _, topic, value in self.messages:
-            if topic == "payments":
-                ids.append(orjson.loads(value)["payment_id"])
-        return ids
+        return [
+            orjson.loads(message.value)["payment_id"]
+            for message in self.messages
+            if message.topic == "payments"
+        ]

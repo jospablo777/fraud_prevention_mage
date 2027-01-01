@@ -23,7 +23,9 @@ from data_synthesizer.studio import cardholder, compare, picture, truth
 from data_synthesizer.world import CATEGORIES, CITIES
 
 YAML = "application/yaml"
-LARGEST_PREVIEW = 150_000  # payments of a day. The container has 384 MB
+
+# Payments of a day, for a preview of another bank. It needs its memory next to the running one.
+LARGEST_PREVIEW = 150_000
 
 
 class Preview(BaseModel):
@@ -121,10 +123,10 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
             )
         here = runner.simulation.parameters
         asked = here | wanted.bank.model_dump(exclude_none=True, exclude={"history_days"})
-        if asked["cards"] * asked["payments_per_day"] > LARGEST_PREVIEW:
+        if asked != here and asked["cards"] * asked["payments_per_day"] > LARGEST_PREVIEW:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                f"A preview has {LARGEST_PREVIEW:,} payments a day at most",
+                f"A preview of another bank has {LARGEST_PREVIEW:,} payments a day at most",
             )
         day = day_of(runner.time_ms) if wanted.day is None else wanted.day
 

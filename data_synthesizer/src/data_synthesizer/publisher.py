@@ -5,14 +5,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
 import orjson
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from aiokafka.admin import AIOKafkaAdminClient
 
-from data_synthesizer.outbox import Outbox
+from data_synthesizer.outbox import Message
 from data_synthesizer.settings import Settings
 
 CLOCK = b"clock"
@@ -22,7 +22,7 @@ class Publisher(Protocol):
     async def start(self) -> dict[str, Any] | None:
         """Connect. Returns the clock as last stored, or None before the first message."""
 
-    async def publish(self, outbox: Outbox, rows: slice, clock: dict[str, Any]) -> None:
+    async def publish(self, messages: Sequence[Message], clock: dict[str, Any]) -> None:
         """Store the messages and the clock, all of them or none."""
 
     async def read_until(self) -> int | None:
@@ -102,24 +102,22 @@ class KafkaPublisher:
             self._progress.sent(clock["time_ms"], self._ends)
         return clock
 
-    async def publish(self, outbox: Outbox, rows: slice, clock: dict[str, Any]) -> None:
+    async def publish(self, messages: Sequence[Message], clock: dict[str, Any]) -> None:
         producer = self._producer
         if producer is None:
             raise RuntimeError("The publisher is not started")
         async with producer.transaction():
             sent = [
-                await producer.send(topic, key=key, value=value)
-                for topic, key, value in zip(
-                    outbox.topics[rows], outbox.keys[rows], outbox.values[rows], strict=True
-                )
+                await producer.send(message.topic, key=message.key, value=message.value)
+                for message in messages
             ]
             ends = self._ends | {
-                str(message.partition): message.offset + 1
-                for message in await asyncio.gather(*sent)
-                if message.topic == self._payments_topic
+                str(stored.partition): stored.offset + 1
+                for stored in await asyncio.gather(*sent)
+                if stored.topic == self._payments_topic
             }
-            stored = orjson.dumps(clock | {"ends": ends})
-            await producer.send_and_wait(self._clock_topic, key=CLOCK, value=stored)
+            value = orjson.dumps(clock | {"ends": ends})
+            await producer.send_and_wait(self._clock_topic, key=CLOCK, value=value)
         self._ends = ends
         self._progress.sent(clock["time_ms"], ends)
 
