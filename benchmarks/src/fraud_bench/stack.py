@@ -24,7 +24,8 @@ class Stack:
         token = {"Authorization": f"Bearer {env['SCORING_TOKEN']}"}
         self._scoring = httpx2.Client(base_url=env["SCORING_URL"], headers=token, timeout=10)
         self._lake = duckdb.connect()
-        self._lake.execute("SET TimeZone = 'UTC'; LOAD delta")
+        self._lake.execute("SET TimeZone = 'UTC'; SET threads = 2; SET memory_limit = '150MB'")
+        self._lake.execute("LOAD delta")
 
     def simulator(self, method: str, path: str, **body: Any) -> dict[str, Any]:
         return self._simulator.request(method, path, json=body or None).raise_for_status().json()

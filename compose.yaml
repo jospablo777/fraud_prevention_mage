@@ -14,6 +14,13 @@ x-database: &database
   POSTGRES_USER: fraud
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
 
+# If the computer runs out of memory, Linux ends these containers before Kafka, the streams,
+# PostgreSQL and the simulator. They repeat their work after a restart. The number is added to
+# the score by which Linux chooses, which goes up to 1000:
+# https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html
+x-dispensable: &dispensable
+  oom_score_adj: 500
+
 services:
   broker:
     image: apache/kafka:4.4.0
@@ -147,6 +154,7 @@ services:
   # Compares each day with the days on which the scorecard was tested. It only reads what the
   # scoring stored, so the payments do not wait for it.
   monitoring:
+    <<: *dispensable
     image: jospablo777/fraud-prevention-monitoring:2.1.0
     build:
       context: ./fraud_prevention_pipeline
@@ -182,6 +190,7 @@ services:
     logging: *logging
 
   dashboard:
+    <<: *dispensable
     image: jospablo777/fraud-prevention-dashboard:2.1.0
     build:
       context: ./risk_viewer
@@ -207,6 +216,7 @@ services:
 
   # The pages of the monitoring and of the simulated bank.
   watch:
+    <<: *dispensable
     image: jospablo777/fraud-prevention-watch:2.1.0
     build:
       context: ./model_watch
@@ -229,6 +239,7 @@ services:
     logging: *logging
 
   kafka-ui:
+    <<: *dispensable
     image: ghcr.io/kafbat/kafka-ui:v1.5.1
     environment:
       KAFKA_CLUSTERS_0_NAME: fraud-prevention
@@ -271,6 +282,7 @@ services:
       - ./scenarios:/scenarios:ro
       - ./fraud_prevention_pipeline:/pipeline/fraud_prevention_pipeline:ro
     mem_limit: 1g
+    oom_score_adj: 1000
 
 volumes:
   kafka:

@@ -15,7 +15,7 @@ from typing import Any
 import pyarrow as pa
 
 from data_synthesizer.changes import Change
-from data_synthesizer.rhythm import day_of, day_start
+from data_synthesizer.rhythm import DAY_MS, day_of, day_start
 from data_synthesizer.simulation import LIVE_DAY, Incident, Simulation
 from fraud_bench.stack import Stack
 from fraud_prevention_pipeline.blocks import block
@@ -24,6 +24,9 @@ type Rows = list[dict[str, Any]]
 
 # These come from the clock on the wall.
 NOT_COMPARED = {"published_at", "scored_at"}
+# The check runs next to the whole system. With six hours of payments at a time it needs 0.4 GB,
+# with a day 0.7 GB.
+PART_MS = DAY_MS // 4
 
 
 def check(stack: Stack) -> dict[str, Any]:
@@ -56,24 +59,27 @@ def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
     examples: list[str] = []
     reported: set[str] = set()
     for day in days:
-        rows = expected.score(
-            [
-                message
-                for message in simulation.payments(day).messages(simulation.world)
-                if datetime.fromisoformat(message["event_time"]) < until
-            ]
-        )
         reported |= {
             report["payment_id"]
             for report in simulation.reports(day).messages()
             if datetime.fromisoformat(report["reported_at"]) < until
         }
-        kept = [row for row in rows if row["event_date"] >= first_date]
-        if kept:
-            begin, end = max(_time(day_start(day)), kept_from), _time(day_start(day + 1))
-            found = _compare(stack, kept, begin, min(end, until))
-            examples += found.pop("examples")
-            payments = {name: payments[name] + found[name] for name in payments}
+        made = simulation.payments(day)
+        for start in range(day_start(day), min(day_start(day + 1), _ms(until)), PART_MS):
+            end = min(start + PART_MS, _ms(until))
+            part = made[(made.time_ms >= start) & (made.time_ms < end)]
+            rows = expected.score(list(part.messages(simulation.world)), now=start)
+            kept = [row for row in rows if row["event_date"] >= first_date]
+            if kept:
+                found = _compare(stack, kept, max(_time(start), kept_from), _time(end))
+                examples += found.pop("examples")
+                payments = {name: payments[name] + found[name] for name in payments}
+    # Rows from a time without payments were in none of the periods.
+    [(stored,)] = stack.lake(
+        "SELECT count(*) FROM scored_payments WHERE event_date >= $first", first=first_date
+    ).fetchall()
+    payments["unexpected"] += stored - payments["stored"]
+    payments["stored"] = stored
     alerts = _sets(stack, "alerts", "alert_id", expected.alerts)
     reports = _sets(stack, "fraud_reports", "payment_id", reported)
     problems = [
@@ -131,14 +137,20 @@ class Expected:
         self._rule = block("card_testing")
         self._profiles: dict[str, Any] = {}
         self._devices: dict[str, Any] = {}
+        self._timers: dict[str, int] = {}
         self.alerts: set[str] = set()
 
-    def score(self, payments: Rows) -> Rows:
+    def score(self, payments: Rows, now: int) -> Rows:
+        """`now` is a time before all of these payments and after those of the last call."""
         place = {"partition": 0, "offset": 0, "time": 0}
         messages = [{"data": p, "metadata": {"key": p["card_id"], **place}} for p in payments]
         scored = self._score(self._features(messages, state=self._profiles))
         devices = [message["data"] for message in self._by_device(scored)]
-        found = self._rule(devices, state=self._devices, timers={}, fired=())
+        # The rule asks the engine to wake it when it may forget a device.
+        due = [device for device, time in self._timers.items() if time <= now]
+        for device in due:
+            del self._timers[device]
+        found = self._rule(devices, state=self._devices, timers=self._timers, fired=due)
         rows = [message["data"] for message in scored]
         self.alerts |= {message["data"]["alert_id"] for message in found}
         self.alerts |= {f"model:{row['payment_id']}" for row in rows if row["is_alert"]}

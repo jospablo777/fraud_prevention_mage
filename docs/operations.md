@@ -16,7 +16,7 @@ You need Docker with 4 GB of memory and Compose 2.17 or newer. `make` is a conve
 
 The first start publishes six weeks of payments at once, so that the stream knows its cards. That takes about 90 seconds on a laptop with six processors for Docker. The monitoring then learns what is usual and judges the first two weeks, which it finishes three to four minutes after the start. After that a simulated day passes in 24 minutes.
 
-All containers together used 3.0 GB of memory at most, measured with 4 GB for Docker during a first start and a skip of two weeks.
+All containers together used 3.0 GB of memory at most, measured with 4 GB for Docker during a first start and a skip of two weeks. `make check` takes another 0.4 GB.
 
 ## Settings
 
@@ -113,7 +113,7 @@ docker compose exec postgres psql -U fraud -d fraud -c "DELETE FROM monitoring.d
 | Model watch says "The monitoring itself has a problem" | its service stopped, or a block raised an error | `docker compose logs monitoring` |
 | Model watch still has no verdict after five minutes | with `HISTORY_DAYS` below 5 the days of the test are missing, and the first seven live days take their place | skip a week on the page Changes |
 | The simulator reports "payments of another simulation" | the bank's settings changed, the data did not | `make clean`, or the old settings |
-| A container ends with exit code 137 | Docker ran out of memory | give Docker 4 GB, or set fewer `CARDS` |
+| A container ends with exit code 137 | Docker ran out of memory | give Docker more of it, or set fewer `CARDS`. After a skip of two weeks, wait for the verdicts before `make check` |
 | `scoring` is unhealthy and the log names a block | the code of a block failed, and the stream stopped before the payment | fix it and run `make up`. The stream goes on with the same payment |
 | `refused-payments` fills | a producer breaks the contract | read the reasons in Kafka UI |
 

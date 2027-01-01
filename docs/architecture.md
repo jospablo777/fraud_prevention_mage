@@ -171,6 +171,8 @@ A stack that somebody forgets on a laptop must not fill it. Each topic has a siz
 
 Every container has a memory limit. DuckDB may use 400 MB inside the monitoring, and a run judges at most 14 days, so a long pause does not need more memory than a short one.
 
+If the computer itself runs out of memory, Linux ends one of the processes. [compose.yaml](../compose.yaml) tells it which ones to take first: the check, then the monitoring, the two web apps and Kafka UI. They repeat their work after a restart. Kafka, the streams, PostgreSQL and the simulator come last.
+
 ## Who may do what
 
 All ports listen on 127.0.0.1, so nobody else in the network reaches them. Inside, each part gets what it needs:
@@ -199,4 +201,4 @@ Afterwards `make check` finds every payment, alert and report once.
 
 ## One implementation
 
-The stream, the training, the monitoring, the dashboard and the check import the same three modules: [features.py](../fraud_prevention_pipeline/features.py), [scorecard.py](../fraud_prevention_pipeline/scorecard.py) and [explanations.py](../fraud_prevention_pipeline/explanations.py). With a copy in each place, the copies could drift apart, and the model would score numbers that it was not trained on.
+The stream, the training, the monitoring, the dashboard and the check import the same modules: [features.py](../fraud_prevention_pipeline/features.py), [scorecard.py](../fraud_prevention_pipeline/scorecard.py) and [explanations.py](../fraud_prevention_pipeline/explanations.py). With a copy in each place, the copies could drift apart, and the model would score numbers that it was not trained on. A fourth module, [risk.py](../fraud_prevention_pipeline/risk.py), defines what people see of a score: its level, and the percentage points of each reason.
