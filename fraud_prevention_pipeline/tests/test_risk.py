@@ -11,6 +11,7 @@ from fraud_prevention_pipeline.risk import (
     chance,
     level,
     level_numbers,
+    likely_share,
     percentage_points,
 )
 from fraud_prevention_pipeline.scorecard import current
@@ -49,6 +50,19 @@ def test_levels_go_up() -> None:
     starts = [one.start for one in LEVELS]
     assert starts == sorted(starts)
     assert starts[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("count", "total"), [(0, 1), (0, 10), (1, 29), (5, 10), (81, 263), (10, 10)]
+)
+def test_the_likely_shares_are_those_of_scipy(count: int, total: int) -> None:
+    stats = pytest.importorskip("scipy.stats")
+    expected = stats.binomtest(count, total).proportion_ci(method="wilson")
+    assert likely_share(count, total) == pytest.approx((expected.low, expected.high), abs=1e-6)
+
+
+def test_without_cases_every_share_is_likely() -> None:
+    assert likely_share(0, 0) == (0.0, 1.0)
 
 
 def test_percentage_points_are_the_mean_over_all_orders() -> None:

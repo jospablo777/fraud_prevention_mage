@@ -7,6 +7,7 @@ from fraud_prevention_pipeline.features import CATEGORIES, CHANNELS, FEATURES
 from fraud_prevention_pipeline.usual import (
     NAMES,
     NUMBERS,
+    RANKS,
     RARE,
     Usual,
     forest_arrays,
@@ -46,6 +47,7 @@ def fitted(columns):
     scores = -forest.score_samples(rows)
     arrays = forest_arrays(forest) | {
         "limit": np.quantile(scores, 0.99),
+        "scores": np.quantile(scores, RANKS),
         "usual": np.array([np.nanmedian(columns[name]) for name in NUMBERS]),
     }
     for name in NUMBERS:
@@ -74,6 +76,14 @@ def test_the_arrays_score_as_the_library_does(fitted, columns) -> None:
 def test_one_payment_in_a_hundred_gets_the_label(fitted, columns) -> None:
     usual, _ = fitted
     assert (usual.score(columns) > usual.limit).mean() == pytest.approx(0.01, abs=0.001)
+
+
+def test_a_rank_is_the_part_of_less_unusual_payments(fitted) -> None:
+    usual, scores = fitted
+    assert usual.rank(usual.limit) == pytest.approx(0.99, abs=1e-3)
+    assert usual.rank(float(np.median(scores))) == pytest.approx(0.5, abs=0.01)
+    assert usual.rank(0.0) == 0
+    assert usual.rank(1.0) == pytest.approx(0.9999), "Nobody can say more with so few payments"
 
 
 def test_reasons_name_what_is_rare(fitted, columns) -> None:
