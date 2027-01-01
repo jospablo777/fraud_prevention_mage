@@ -30,7 +30,7 @@ Copy `.env.example` to `.env` and change what you need. The most useful ones:
 | `IMITATION` | 0.35 | how well fraudsters hide, 0 to 1 |
 | `FRAUD_SHARE` | that of the real data | share of the payments that are fraud |
 | `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts. With less than 28, the monitoring has to wait for its reference. Only the first start uses it |
-| `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table |
+| `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table. The monitoring needs 15 or more for its reference |
 | `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes. Only the first start uses it |
 | `ALERT_WEBHOOK_URL` | none | address to which every new alarm of the monitoring goes, as `{"text": "..."}` |
 | `DASHBOARD_PORT` and others | 8501 | ports on your computer. `.env.example` has all of them |
