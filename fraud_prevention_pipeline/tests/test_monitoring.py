@@ -16,7 +16,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fraud_prevention_pipeline.blocks import run_pipeline
+from fraud_prevention_pipeline.blocks import block, run_pipeline
+from fraud_prevention_pipeline.features import MEMORY_DAYS
 
 pytest.importorskip("nannyml", reason="NannyML runs on Python 3.12 and older")
 
@@ -26,11 +27,11 @@ LAST = pd.Timestamp("2026-03-05")
 
 @pytest.fixture(scope="session")
 def past(new_bank, tmp_path_factory) -> Path:
-    """Two calm weeks and the reference that the pipeline takes from them."""
+    """Three calm weeks. The pipeline takes the last two of them as the reference."""
     folder = tmp_path_factory.mktemp("past")
     with pytest.MonkeyPatch.context() as patch:
         bank = new_bank(folder, "monitoring_past", patch.setenv)
-        bank.live(FIRST, LIVE - pd.Timedelta(days=1))
+        bank.live(FIRST - pd.Timedelta(days=7), LIVE - pd.Timedelta(days=1))
         shutil.copytree(folder / "lake", folder / "before")
         # The last of these days is over when payments of the next one have arrived.
         bank.live(LIVE, LIVE)
@@ -44,7 +45,7 @@ def past(new_bank, tmp_path_factory) -> Path:
 
 @pytest.fixture
 def bank(past, new_bank, tmp_path, monkeypatch):
-    """The same two weeks. A test adds what happens afterwards."""
+    """The same three weeks. A test adds what happens afterwards."""
     shutil.copytree(past / "before", tmp_path / "lake")
     shutil.copytree(past / "monitoring", tmp_path / "monitoring")
     return new_bank(tmp_path, "monitoring_now", monkeypatch.setenv, like="monitoring_past")
@@ -89,6 +90,24 @@ PROBLEMS = {
     "reports_missing": {"lost": 0.8},
     "more_alerts": {"change": a_habit_like_fraud},
 }
+
+
+def test_days_that_hardly_know_the_cards_are_no_reference(new_bank, tmp_path, monkeypatch) -> None:
+    """A stream that starts empty on the first test day needs three weeks to know its cards."""
+    bank = new_bank(tmp_path, "monitoring_young", monkeypatch.setenv)
+    days = block("reference_days", "data_loader")
+
+    def young(paid: pd.DataFrame) -> pd.DataFrame:
+        known = (paid.event_time - paid.event_time.min()) / pd.Timedelta(days=1)
+        since_start = (paid.event_time.min().tz_localize(None).normalize() - FIRST).days
+        return paid.assign(history_days=(since_start + known).clip(upper=MEMORY_DAYS))
+
+    known = FIRST + pd.Timedelta(days=21)
+    bank.live(FIRST, known + pd.Timedelta(days=5), young)
+    assert days().empty
+    bank.live(known + pd.Timedelta(days=6), known + pd.Timedelta(days=8), young)
+    found = days().day
+    assert (found.min(), len(found)) == (known, 7)
 
 
 def test_a_calm_bank_has_no_findings(bank) -> None:

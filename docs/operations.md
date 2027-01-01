@@ -29,7 +29,7 @@ Copy `.env.example` to `.env` and change what you need. The most useful ones:
 | `SPEED` | 60 | simulated seconds per second |
 | `IMITATION` | 0.35 | how well fraudsters hide, 0 to 1 |
 | `FRAUD_SHARE` | that of the real data | share of the payments that are fraud |
-| `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts |
+| `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts. With less than 28, the monitoring has to wait for its reference |
 | `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table |
 | `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes |
 | `ALERT_WEBHOOK_URL` | none | address to which every new alarm of the monitoring goes, as `{"text": "..."}` |
@@ -111,7 +111,7 @@ docker compose exec postgres psql -U fraud -d fraud -c "DELETE FROM monitoring.d
 | `make up` stops with "port is already allocated" | another program uses the port | set the port in `.env` |
 | The clock of the simulated bank says "Waits for the scoring" | the scoring service is down or still starting | `docker compose logs scoring` |
 | Model watch says "The monitoring itself has a problem" | its service stopped, or a block raised an error | `docker compose logs monitoring` |
-| Model watch still has no verdict after five minutes | with `HISTORY_DAYS` below 5 the days of the test are missing, and the first seven live days take their place | skip a week on the page Changes |
+| Model watch still has no verdict after five minutes | with `HISTORY_DAYS` below 28 the stream knows the cards too little. The monitoring waits until three weeks are over and takes the seven days after them as its reference | skip a week on the page Changes, up to four times |
 | The simulator reports "payments of another simulation" | the bank's settings changed, the data did not | `make clean`, or the old settings |
 | A container ends with exit code 137 | Docker ran out of memory | give Docker more of it, or set fewer `CARDS`. After a skip of two weeks, wait for the verdicts before `make check` |
 | `scoring` is unhealthy and the log names a block | the code of a block failed, and the stream stopped before the payment | fix it and run `make up`. The stream goes on with the same payment |

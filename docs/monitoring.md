@@ -73,7 +73,7 @@ Each box is a file in [fraud_prevention_pipeline](../fraud_prevention_pipeline).
 
 ### The reference
 
-`set_reference` runs once for each version of the scorecard. It takes the days on which the scorecard was tested (days 42 to 55), because its release rested on the results of these days. It fits the monitors, notes the usual values, and keeps the payments on a volume of its own. If a stack starts with less history, the first seven days take their place.
+`set_reference` runs once for each version of the scorecard. It takes the days on which the scorecard was tested (days 42 to 55), because its release rested on the results of these days. It fits the monitors, notes the usual values, and keeps the payments on a volume of its own. A stream that starts empty needs three weeks to know its cards. Until then the features move from day to day, by up to 0.5 in the second week, 0.15 in the third and less than 0.02 after it. Such days are no reference. If a stack starts with less than four weeks of history, the first seven days after these three weeks take the place of the test days.
 
 ### The data
 

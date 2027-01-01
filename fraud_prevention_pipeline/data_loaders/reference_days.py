@@ -1,7 +1,13 @@
-"""The days with which every later day is compared: those on which the scorecard was tested."""
+"""The days with which every later day is compared: those on which the scorecard was tested.
+
+A stream that starts empty knows no card, so each day looks different from the one before. On
+simulated days the features still move by up to 0.15 two weeks after the start, when most
+profiles are full, and by less than 0.02 a week later. Such young days are no reference.
+"""
 
 import pandas as pd
 
+from fraud_prevention_pipeline.features import MEMORY_DAYS
 from fraud_prevention_pipeline.monitoring import TABLES, known_until
 from fraud_prevention_pipeline.scorecard import current
 from fraud_prevention_pipeline.stores import database, lake, lake_is_ready
@@ -11,14 +17,16 @@ if "data_loader" not in globals():
 if "test" not in globals():
     from mage_ai.data_preparation.decorators import test
 
-# With fewer test days in the table, its first week is the reference.
-FEWEST_DAYS, FIRST_WEEK = 5, 7
+WEEK = 7  # days. Without a weekend in the reference, every weekend would look strange.
 LOCK = 7_001
 
 
 @data_loader
 def reference_days(*args, **kwargs) -> pd.DataFrame:
-    """Empty once the reference of this scorecard is set, and while its days are not over."""
+    """Empty once the reference of this scorecard is set, and while its days are not over.
+
+    If the table has less than a week of the test days, its first week takes their place.
+    """
     nothing = pd.DataFrame({"day": pd.Series(dtype="datetime64[us]"), "payments": []})
     card = current()
     with database() as connection:
@@ -36,12 +44,19 @@ def reference_days(*args, **kwargs) -> pd.DataFrame:
         over = known_until(payments, connection) - pd.Timedelta(hours=28)
     days = days[days.day <= over.tz_localize(None)]
     first, last = (pd.Timestamp(card.tested_on[side]) for side in ("first_day", "last_day"))
-    tested = days[days.day.between(first, last)]
     if days.day.max() < last:
         return nothing
-    if len(tested) >= FEWEST_DAYS:
-        return tested.reset_index(drop=True)
-    return days.head(FIRST_WEEK) if len(days) >= FIRST_WEEK else nothing
+    full = payments.execute(
+        """
+        SELECT day FROM payments($first, $last)
+        GROUP BY day HAVING median(history_days) >= $memory
+        """,
+        {"first": days.day.min().date(), "last": days.day.max().date(), "memory": MEMORY_DAYS},
+    ).df()
+    days = days[(days.day - pd.Timedelta(days=WEEK)).isin(full.day)]
+    tested = days[days.day.between(first, last)]
+    found = tested if len(tested) >= WEEK else days.head(WEEK)
+    return found.reset_index(drop=True) if len(found) >= WEEK else nothing
 
 
 @test

@@ -55,14 +55,15 @@ jobs:
         run: uv run --directory model_watch playwright install --with-deps --only-shell chromium
       - run: make ${{ matrix.tests }}
 
-  # Starts what a visitor starts, scores a week of payments and compares every stored row
-  # with the simulation.
+  # Starts what a visitor starts, scores four weeks of payments and compares every stored row
+  # with the simulation. The stream needs three weeks to know the cards, and the fourth one is
+  # the reference of the monitoring.
   system:
     name: The whole system
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      HISTORY_DAYS: "7"
+      HISTORY_DAYS: "28"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
