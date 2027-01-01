@@ -35,7 +35,7 @@ The row for 3.15 comes from a service that was exported on 3.14 and ran on 3.15.
 
 ## What the tests cover
 
-The [workflow](../.github/workflows/ci.yaml) runs every test on 3.12 and on 3.14. On 3.14 the environments leave NannyML out, and the tests that need it are skipped.
+The [workflow](../.github/workflows/ci.yaml) runs every test on 3.12 and on 3.14. On 3.14 the environments leave NannyML out, and the tests that need it are skipped. A job of its own builds all images but that of the monitoring on 3.14.
 
 ## A difference on Linux
 
@@ -43,14 +43,17 @@ Python starts worker processes on Linux in another way since 3.14. Before that i
 
 ## Use another version
 
-In the folder of a project:
+Each project names its version in `.python-version`. This variable comes first, for all `uv` and `make` commands of the shell:
 
 ```bash
-uv sync --python 3.14
+export UV_PYTHON=3.14
 ```
 
 For an image, except that of the monitoring:
 
 ```bash
 docker compose build --build-arg PYTHON=3.14.11 scoring
+docker compose up --detach --wait
 ```
+
+`make up` would build the image again, with 3.12.

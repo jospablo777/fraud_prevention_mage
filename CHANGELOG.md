@@ -56,6 +56,8 @@ The project
 
 - MageML 0.9.13 replaces 0.9.9.
 - All images run on Python 3.12, because NannyML supports no newer one. The code also runs on 3.13 and 3.14.
+- Dependabot proposes no version of pandas that Evidently cannot use.
+- An app that runs without a container listens on 127.0.0.1, like the ports of the containers. Before, other computers in the network could reach it.
 - `make check` needs 0.5 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
 - All ten containers together need 3.2 GB of memory, so 4 GB for Docker are still enough.
 - New pages: components, decisions, monitoring, the lab, from a score to a decision, CatBoost's tools, and a tutorial in which you decide two cases. Methods, numbers and ideas from elsewhere have a list of sources at the end of a page, and a comment where the code uses them.

@@ -114,7 +114,7 @@ Real payments do not wait for a stream. With them, this rule could miss alerts a
 
 ## Bad messages
 
-A message that some store refuses would stop its stream, and all messages behind it would wait. PostgreSQL, for example, cannot store a text with the character zero, "regardless of the specific character set" [[5](#references)]. So the two blocks that read the bank's topics, `card_features` and `check_reports`, first check each message against its [contract](../contracts). [contracts.py](../fraud_prevention_pipeline/contracts.py) holds the rules for both:
+A message that some store refuses would stop its stream, and all messages behind it would wait. PostgreSQL, for example, cannot store a text with the character zero, "regardless of the specific character set" [[3](#references)]. So the two blocks that read the bank's topics, `card_features` and `check_reports`, first check each message against its [contract](../contracts). [contracts.py](../fraud_prevention_pipeline/contracts.py) holds the rules for both:
 
 - A text has 1 to 200 characters, and every store can hold them.
 - An amount lies between zero and a billion euros, and a place on Earth.
@@ -122,11 +122,11 @@ A message that some store refuses would stop its stream, and all messages behind
 - A payment is at most a day later than its message. The simulated calendar runs ahead of the clock on the wall, so [compose.yaml](../compose.yaml) raises this limit.
 - A payment has at most 100 levels of lists and objects. In a message with more than 127, the engine no longer finds the key that leads to the profile of the card.
 
-Other fields, and categories that nobody knows, get through. Fowler recommends to "be as tolerant as possible when reading data from a service" [[6](#references)], and a new name is a matter for the monitoring.
+Other fields, and categories that nobody knows, get through. Fowler recommends to "be as tolerant as possible when reading data from a service" [[4](#references)], and a new name is a matter for the monitoring.
 
 A broken payment goes to the topic `refused-payments` with the reason, the start of its text, the partition and the offset. A broken report goes to `refused-reports` as it was, with the error in a header. Both streams go on.
 
-[test_contracts.py](../fraud_prevention_pipeline/tests/test_contracts.py) says what holds for every message: it is either scored or refused, nothing raises an error, and a real PostgreSQL stores every alert. Hypothesis [[7](#references)] makes up messages that try to break this. In its first run it found payments that arrive after a newer one of the same card. Their shop had been known for a negative number of days.
+[test_contracts.py](../fraud_prevention_pipeline/tests/test_contracts.py) says what holds for every message: it is either scored or refused, nothing raises an error, and a real PostgreSQL stores every alert. Hypothesis [[5](#references)] makes up messages that try to break this. In its first run it found payments that arrive after a newer one of the same card. Their shop had been known for a negative number of days.
 
 ## When a worker dies
 
@@ -169,7 +169,7 @@ Only the scorecard and the rule against bots raise an alert. Nothing that the ca
 
 ## Two clocks
 
-Simulated time runs 60 times as fast as the clock on the wall, and faster still when somebody skips a week. Every message carries the time of the bank in `event_time`. Akidau and others call these two event time and processing time [[3](#references)].
+Simulated time runs 60 times as fast as the clock on the wall, and faster still when somebody skips a week. Every message carries the time of the bank in `event_time`. Akidau and others call these two event time and processing time [[6](#references)].
 
 | Uses the time of the bank | Uses the clock on the wall |
 | --- | --- |
@@ -206,11 +206,11 @@ A stack that somebody forgets on a laptop must not fill it. Each topic has a siz
 
 Every container has a memory limit. DuckDB may use 400 MB inside the monitoring and inside the case analysis, and writes to disk what does not fit. In the Case desk it may use 300 MB. A run of the monitoring judges at most 14 days and 700,000 payments, so neither a long pause nor a large bank makes it larger. The case analysis learns from samples. They hold all suspicious payments, three of 100, so a bank with three times the cards needs more memory for them: 1.35 GB in place of 760 MB. Such a bank, with 60,000 cards, is the largest one that the simulator makes, because the limits were tested up to there.
 
-If the computer itself runs out of memory, Linux ends one of the processes. [compose.yaml](../compose.yaml) tells it which ones to take first [[4](#references)]: the check, then the monitoring, the case analysis, the three web apps and Kafka UI. They repeat their work after a restart. Kafka, the streams, PostgreSQL and the simulator come last. Two tests on a machine with 4 GB took memory away for half a minute. With 1.7 GB less, Linux ended Kafka UI and the Case desk, and nothing else. With 2.4 GB less, it ended these, the other web apps, the monitoring and the case analysis, and after them the scoring and Kafka. Docker had them back within 15 seconds, apart from the dashboard. Linux had ended it in the middle of a start, and Docker gives up then. `make up` brought it back, and `make check` found every row.
+If the computer itself runs out of memory, Linux ends one of the processes. [compose.yaml](../compose.yaml) tells it which ones to take first [[7](#references)]: the check, then the monitoring, the case analysis, the three web apps and Kafka UI. They repeat their work after a restart. Kafka, the streams, PostgreSQL and the simulator come last. Two tests on a machine with 4 GB took memory away for half a minute. With 1.7 GB less, Linux ended Kafka UI and the Case desk, and nothing else. With 2.4 GB less, it ended these, the other web apps, the monitoring and the case analysis, and after them the scoring and Kafka. Docker had them back within 15 seconds, apart from the dashboard. Linux had ended it in the middle of a start, and Docker gives up then. `make up` brought it back, and `make check` found every row.
 
 ## Who may do what
 
-All ports listen on 127.0.0.1, so nobody else in the network reaches them. Inside, each part gets what it needs:
+All ports listen on 127.0.0.1, so nobody else in the network reaches them. The same goes for an app that runs without a container. Inside, each part gets what it needs:
 
 - The three MageML services ask for a token. One token reads, another one also changes.
 - The Case desk adds decisions to the table `reviews` and keeps everything else in its schema `desk`. Like Model watch, it refuses changes that another web site sends.
@@ -248,9 +248,9 @@ Three more serve the case analysis and the Case desk. [usual.py](../fraud_preven
 
 1. Apache Kafka, ["Design"](https://kafka.apache.org/42/design/design/), section "Message Delivery Semantics".
 2. Delta Lake, ["Delta Transaction Log Protocol"](https://github.com/delta-io/delta/blob/master/PROTOCOL.md#transaction-identifiers), section "Transaction Identifiers".
-3. T. Akidau and others, ["The Dataflow Model"](https://doi.org/10.14778/2824032.2824076), Proceedings of the VLDB Endowment 8(12), 2015.
-4. Linux manual, [proc_pid_oom_score_adj(5)](https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html).
-5. PostgreSQL Global Development Group, ["Character Types"](https://www.postgresql.org/docs/current/datatype-character.html), PostgreSQL Documentation.
-6. M. Fowler, ["Tolerant Reader"](https://martinfowler.com/bliki/TolerantReader.html), 2011.
-7. D. MacIver, Z. Hatfield-Dodds and others, ["Hypothesis: A new approach to property-based testing"](https://doi.org/10.21105/joss.01891), Journal of Open Source Software 4(43), 2019.
+3. PostgreSQL Global Development Group, ["Character Types"](https://www.postgresql.org/docs/current/datatype-character.html), PostgreSQL Documentation.
+4. M. Fowler, ["Tolerant Reader"](https://martinfowler.com/bliki/TolerantReader.html), 2011.
+5. D. MacIver, Z. Hatfield-Dodds and others, ["Hypothesis: A new approach to property-based testing"](https://doi.org/10.21105/joss.01891), Journal of Open Source Software 4(43), 2019.
+6. T. Akidau and others, ["The Dataflow Model"](https://doi.org/10.14778/2824032.2824076), Proceedings of the VLDB Endowment 8(12), 2015.
+7. Linux manual, [proc_pid_oom_score_adj(5)](https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html).
 8. C. Jackson, A. Barth, A. Bortz, W. Shao, D. Boneh, ["Protecting Browsers from DNS Rebinding Attacks"](https://doi.org/10.1145/1315245.1315298), ACM CCS, 2007.

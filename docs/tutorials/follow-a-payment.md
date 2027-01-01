@@ -35,7 +35,10 @@ Open the address that it prints. [Work a case](work-a-case.md) explains what is 
 
 Open the alerts in [Kafka UI](http://127.0.0.1:8080/ui/clusters/fraud-prevention/all-topics/fraud-alerts/messages), paste the id into Search and press Enter. The plus sign opens a message. `reasons` has the sentences for the analyst, and `evidence` the points of every feature.
 
-![The topic fraud-alerts in Kafka UI](../images/screenshots/kafka-ui.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/screenshots/kafka-ui-dark.png">
+  <img alt="The topic fraud-alerts in Kafka UI. A search has found one alert, and the opened message shows the payment, its probability, the reasons and the points." src="../images/screenshots/kafka-ui-light.png">
+</picture>
 
 The other topics show the way of a payment:
 
@@ -93,18 +96,19 @@ The pipeline `explain_cases` wrote this row. It starts every minute, and is done
 
 ## 5. Query the Delta table
 
-The table holds every payment of the last 30 days with its features and its score. DuckDB is in the container of the dashboard. This shows the last payments of the card, with the suspicious one among them:
+The table holds every payment of the last 30 days with its features and its score. DuckDB is in the container of the dashboard. This shows the suspicious payment and the nine others of the card that are closest to it in time:
 
 ```bash
 docker compose exec -T dashboard python - $PAYMENT <<'PYTHON'
 import sys, duckdb
 duckdb.sql("CREATE VIEW payments AS FROM delta_scan('/var/lib/lake/scored_payments')")
 duckdb.sql(f"""
-    SELECT event_time, amount, category, city, round(fraud_probability, 4) AS probability,
-           payment_id = '{sys.argv[1]}' AS this_one
-    FROM payments WHERE card_id = (FROM payments SELECT card_id WHERE payment_id = '{sys.argv[1]}')
-    ORDER BY event_time DESC LIMIT 10
-""").show()
+    SELECT p.event_time, p.amount, p.category, p.city,
+           round(p.fraud_probability, 4) AS probability, p.payment_id = this.payment_id AS this_one
+    FROM payments AS p JOIN payments AS this USING (card_id)
+    WHERE this.payment_id = '{sys.argv[1]}'
+    ORDER BY abs(epoch(p.event_time) - epoch(this.event_time)) LIMIT 10
+""").order("event_time").show()
 PYTHON
 ```
 
@@ -127,6 +131,8 @@ docker compose ps
 docker compose logs --follow scoring
 docker stats
 ```
+
+Ctrl+C ends the last two. Docker Compose 2.39 [needs it twice](https://github.com/docker/compose/issues/13118) to end a log.
 
 ## When you are done
 

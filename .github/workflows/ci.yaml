@@ -55,6 +55,20 @@ jobs:
         run: uv run --directory model_watch playwright install --with-deps --only-shell chromium
       - run: make ${{ matrix.tests }}
 
+  # NannyML does not run on 3.14, so the image of the monitoring is absent. The builds of the
+  # other two services import every block.
+  images:
+    name: Images, Python 3.14
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >
+          docker compose build --build-arg PYTHON=3.14.11
+          scoring analysis simulator dashboard watch desk
+
   # Starts what a visitor starts, scores four weeks of payments and compares every stored row
   # with the simulation. The stream needs three weeks to know the cards, and the fourth one is
   # the reference of the monitoring.

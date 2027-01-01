@@ -118,7 +118,7 @@ A finding has a title, an explanation with its numbers, a piece of advice, and i
 
 ## From hour to hour
 
-The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[11](#references)], so the watch compares that. Then two methods share the work [[9](#references), [10](#references)]:
+The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[9](#references)], so the watch compares that. Then two methods share the work [[10](#references), [11](#references)]:
 
 1. ADWIN from the library River keeps a window of the latest hours. It drops the older part as soon as its mean differs from that of the newer part.
 2. ruptures looks back over the window and finds the hour at which the mean changed.
@@ -208,12 +208,14 @@ A selected day stays selected on all pages, and it is part of the address. "Expl
 
 ## Look into it yourself
 
-The verdicts are rows in PostgreSQL:
+The verdicts are rows in PostgreSQL. This shows the last ten days with the state of the four questions. A calm day has no finding:
 
 ```bash
-docker compose exec postgres psql -U fraud -d fraud -c "
-  SELECT day, one->>'since' AS since, one->>'title' AS finding
-  FROM monitoring.days, jsonb_array_elements(findings) AS one ORDER BY day DESC LIMIT 10"
+docker compose exec postgres psql -U fraud -c "
+  SELECT day, states ->> 'data' AS data, states ->> 'inputs' AS inputs, states ->> 'score' AS score,
+         states ->> 'fraud' AS fraud, one ->> 'title' AS finding, one ->> 'since' AS since
+  FROM monitoring.days LEFT JOIN jsonb_array_elements(findings) AS one ON true
+  ORDER BY day DESC LIMIT 10"
 ```
 
 The service has the API of every MageML service. This judges the days that are waiting, at once:
@@ -226,13 +228,13 @@ curl -X POST -H "Authorization: Bearer local-only" \
 ## References
 
 1. J. Gama, I. Žliobaitė, A. Bifet, M. Pechenizkiy, A. Bouchachia, ["A survey on concept drift adaptation"](https://doi.org/10.1145/2523813), ACM Computing Surveys 46(4), 2014.
-2. J. Lu, A. Liu, F. Dong, F. Gu, J. Gama, G. Zhang, ["Learning under Concept Drift: A Review"](https://arxiv.org/abs/2004.05785), IEEE Transactions on Knowledge and Data Engineering 31(12), 2018.
+2. J. Lu, A. Liu, F. Dong, F. Gu, J. Gama, G. Zhang, ["Learning under Concept Drift: A Review"](https://arxiv.org/abs/2004.05785), IEEE Transactions on Knowledge and Data Engineering 31(12), 2019.
 3. Z. C. Lipton, Y.-X. Wang, A. Smola, ["Detecting and Correcting for Label Shift with Black Box Predictors"](https://arxiv.org/abs/1802.03916), ICML, 2018.
 4. Board of Governors of the Federal Reserve System, FDIC and OCC, ["Supervisory Guidance on Model Risk Management"](https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm), attachment to SR 26-2, 17 April 2026.
 5. A. Dal Pozzolo, G. Boracchi, O. Caelen, C. Alippi, G. Bontempi, ["Credit Card Fraud Detection: A Realistic Modeling and a Novel Learning Strategy"](https://doi.org/10.1109/TNNLS.2017.2736643), IEEE Transactions on Neural Networks and Learning Systems 29(8), 2018.
 6. S. Rabanser, S. Günnemann, Z. C. Lipton, ["Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift"](https://arxiv.org/abs/1810.11953), NeurIPS, 2019.
 7. J. Białek, J. Kivimäki, W. Kuberski, N. Perrakis, ["Estimating Model Performance Under Covariate Shift Without Labels"](https://arxiv.org/abs/2401.08348), 2024.
 8. NannyML, ["Estimation of Performance of the Monitored Model"](https://nannyml.readthedocs.io/en/stable/how_it_works/performance_estimation.html).
-9. A. Bifet, R. Gavaldà, ["Learning from Time-Changing Data with Adaptive Windowing"](https://doi.org/10.1137/1.9781611972771.42), SIAM International Conference on Data Mining, 2007. The implementation is from J. Montiel and others, ["River: machine learning for streaming data in Python"](https://arxiv.org/abs/2012.04740), 2020.
-10. C. Truong, L. Oudre, N. Vayatis, ["Selective review of offline change point detection methods"](https://arxiv.org/abs/1801.00718), Signal Processing 167, 2020.
-11. F. J. Anscombe, ["The Transformation of Poisson, Binomial and Negative-Binomial Data"](https://doi.org/10.1093/biomet/35.3-4.246), Biometrika 35, 1948.
+9. F. J. Anscombe, ["The Transformation of Poisson, Binomial and Negative-Binomial Data"](https://doi.org/10.1093/biomet/35.3-4.246), Biometrika 35, 1948.
+10. A. Bifet, R. Gavaldà, ["Learning from Time-Changing Data with Adaptive Windowing"](https://doi.org/10.1137/1.9781611972771.42), SIAM International Conference on Data Mining, 2007. The implementation is from J. Montiel and others, ["River: machine learning for streaming data in Python"](https://arxiv.org/abs/2012.04740), 2020.
+11. C. Truong, L. Oudre, N. Vayatis, ["Selective review of offline change point detection methods"](https://arxiv.org/abs/1801.00718), Signal Processing 167, 2020.

@@ -190,4 +190,4 @@ The thieves of the lab change when you say so. They do not learn from the paymen
 6. W. D. Heaven, ["Our weird behavior during the pandemic is messing with AI models"](https://www.technologyreview.com/2020/05/11/1001563/covid-pandemic-broken-ai-machine-learning-amazon-retail-fraud-humans-in-the-loop/), MIT Technology Review, 11 May 2020.
 7. E. Breck, N. Polyzotis, S. Roy, S. E. Whang, M. Zinkevich, ["Data Validation for Machine Learning"](https://mlsys.org/Conferences/2019/doc/2019/167.pdf), MLSys, 2019.
 8. S. Schelter, D. Lange, P. Schmidt, M. Celikel, F. Biessmann, A. Grafberger, ["Automating Large-Scale Data Quality Verification"](https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf), Proceedings of the VLDB Endowment 11, 2018.
-9. J. Lu, A. Liu, F. Dong, F. Gu, J. Gama, G. Zhang, ["Learning under Concept Drift: A Review"](https://arxiv.org/abs/2004.05785), IEEE Transactions on Knowledge and Data Engineering 31(12), 2018.
+9. J. Lu, A. Liu, F. Dong, F. Gu, J. Gama, G. Zhang, ["Learning under Concept Drift: A Review"](https://arxiv.org/abs/2004.05785), IEEE Transactions on Knowledge and Data Engineering 31(12), 2019.

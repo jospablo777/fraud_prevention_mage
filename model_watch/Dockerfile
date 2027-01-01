@@ -13,7 +13,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-editable
 
 FROM python:${PYTHON}-slim-trixie
-ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1
+ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1 HOST=0.0.0.0
 RUN useradd --uid 10001 --no-create-home fraud
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv

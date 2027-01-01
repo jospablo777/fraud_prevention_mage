@@ -39,7 +39,10 @@ make editor   # in the root folder
 
 The editor opens at http://localhost:6789. Sign in as `admin@admin.com` with the password `admin`, and change it in the settings. Each pipeline shows its blocks as a graph:
 
-![The pipeline score_payments in the MageML editor, with its blocks as a graph](../docs/images/screenshots/editor.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/screenshots/editor-dark.png">
+  <img alt="The pipeline score_payments in the MageML editor, with its blocks as a graph" src="../docs/images/screenshots/editor-light.png">
+</picture>
 
 [Explore the streaming pipelines](../docs/tutorials/pipelines.md) is a tutorial for the editor. To see the streams at work, start the whole system with `make up` in the root folder.
 

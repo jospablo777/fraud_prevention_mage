@@ -11,7 +11,7 @@ their change ends.
 
 Sources of the families and the shapes:
   Gama et al. (2014), A survey on concept drift adaptation, https://doi.org/10.1145/2523813
-  Lu et al. (2018), Learning under Concept Drift: A Review, https://arxiv.org/abs/2004.05785
+  Lu et al. (2019), Learning under Concept Drift: A Review, https://arxiv.org/abs/2004.05785
   Lipton et al. (2018), Detecting and Correcting for Label Shift with Black Box Predictors,
       https://arxiv.org/abs/1802.03916
 A comment above a kind says where such a change was seen. None of them gives its size, which is

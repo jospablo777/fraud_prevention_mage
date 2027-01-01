@@ -109,23 +109,26 @@ Its pipelines look for work every minute. To see what they did last:
 curl -s -H "Authorization: Bearer local-only-read" "http://127.0.0.1:8091/v1/runs?limit=6" | python3 -m json.tool
 ```
 
-To judge the days again, for example after a change of a limit, delete their verdicts. The next runs write new ones, 14 days at a time. This only works for the 30 days that are still in the Delta table:
+To judge the last week again, for example after a change of a limit, delete its verdicts:
 
 ```bash
-docker compose exec postgres psql -U fraud -d fraud -c "DELETE FROM monitoring.days WHERE day > '2026-03-01'"
+docker compose exec postgres psql -U fraud -c "
+  DELETE FROM monitoring.days WHERE day > (SELECT max(day) FROM monitoring.days) - 7"
 ```
+
+The next run writes new ones, up to 14 days at a time. A problem keeps its first day, so nobody gets a second message about it. Days that have left the Delta table, which holds 30, cannot be judged again.
 
 ## Housekeeping of the case analysis
 
 Its four pipelines look for work every minute, too. The address for their last runs is that of the monitoring with port 8092.
 
-An open case gets new answers once a day, and keeps its first label "unusual". To have all of them made again, for example after a change of the second model, delete the old ones:
+An open case gets new answers once a day, and keeps its first label "unusual". This renews the answers of all cases, for example after a change of the second model:
 
 ```bash
-docker compose exec postgres psql -U fraud -c "DELETE FROM analysis.cases"
+docker compose exec postgres psql -U fraud -c "UPDATE analysis.cases SET compared_until = NULL"
 ```
 
-The next run explains up to 4,000 alerts, the newest first. That took six seconds.
+Each run renews up to 4,000 cases, the newest first, and took six seconds. The pages show the old answers until then. Deleting the rows would lose labels: the service keeps three forests, and none of them knows the days of older cases.
 
 ## When something is wrong
 
