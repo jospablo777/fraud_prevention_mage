@@ -171,7 +171,7 @@ class Bank:
                 partition_by=["event_date"],
                 mode="append",
             )
-            self.alert(scored[scored.is_alert].assign(expected_loss=loss))
+            self.alert(scored.assign(expected_loss=loss)[scored.is_alert])
             told = scored[scored.stolen].reset_index(drop=True)
             told = told[np.arange(len(told)) % 10 >= round(10 * lost)]
             wait = pd.to_timedelta((np.arange(len(told)) * 13) % 97, unit="h")

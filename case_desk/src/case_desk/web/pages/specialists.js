@@ -43,7 +43,7 @@ const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.le
 function Importance() {
   const { data, error } = useData("/api/facts/importance", { every: 300 });
   if (!data) return html`<${Waiting} error=${error} url="/api/facts/importance" />`;
-  if (!data.content) return html`<section class="card"><${NotYet}>The lists come once a day of the bank is over.<//></section>`;
+  if (!data.content) return html`<section class="card"><${NotYet} what="The lists" /></section>`;
   const { details, pairs } = data.content;
   const rows = Object.entries(details).map(([feature, one]) => ({ feature, ...one, middle: median(Object.values(one.places)) }))
     .toSorted((a, b) => a.middle - b.middle || a.places.points - b.places.points);
@@ -122,7 +122,7 @@ function Swarm() {
     return FEATURES.toSorted((a, b) => size(b) - size(a));
   }, [data]);
   if (!data) return html`<div ref=${frame}><${Waiting} error=${error} url="/api/facts/sample" /></div>`;
-  if (!data.content) return html`<section class="card" ref=${frame}><${NotYet}>The dots come once a day of the bank is over.<//></section>`;
+  if (!data.content) return html`<section class="card" ref=${frame}><${NotYet} what="The dots" /></section>`;
   const { points, places, payment_id: ids, is_fraud: isFraud } = data.content;
   const shown = all ? order : order.slice(0, 10);
   const values = shown.flatMap((feature) => points[feature]);
@@ -221,7 +221,7 @@ function Quality() {
 
 /** Scores against what came true, for ten equal parts of the closed alerts. */
 function Reliability({ record }) {
-  if (!record) return html`<section class="card"><h2>Scores against reports</h2><${NotYet}>The chart needs closed alerts.<//></section>`;
+  if (!record) return html`<section class="card"><h2>Scores against reports</h2><${NotYet} what="The ten parts" /></section>`;
   const rows = record.reliability.map((one) => ({ ...one, share: one.fraud / one.alerts, limits: likely(one.fraud, one.alerts) }));
   const low = 0.002;
   return html`

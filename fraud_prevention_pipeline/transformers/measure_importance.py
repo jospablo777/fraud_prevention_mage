@@ -79,6 +79,7 @@ def measure_importance(payments: pd.DataFrame, *args, **kwargs) -> dict:
     return {
         "importance": {
             "average_precision": round(precision, 4),
+            "by_chance": round(float(np.average(fraud, weights=weight)), 4),
             "details": {
                 name: {
                     "sizes": {way: round(float(found[way][name]), 5) for way in found},
@@ -170,6 +171,8 @@ def measures_every_detail(found: dict, *args) -> None:
 
 
 @test
-def the_scorecard_knows_fraud(found: dict, *args) -> None:
-    precision = found["importance"]["average_precision"]
-    assert precision > 0.1, f"Average precision {precision} against the reports"
+def ranks_fraud_better_than_chance(found: dict, *args) -> None:
+    """Chance has the share of fraud as its average precision. Mixed-up columns come near it."""
+    one = found["importance"]
+    precision, chance = one["average_precision"], one["by_chance"]
+    assert precision > chance, f"Average precision {precision}, and {chance} by chance"

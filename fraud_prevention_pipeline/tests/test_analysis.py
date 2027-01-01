@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fraud_prevention_pipeline.blocks import run_pipeline
+from fraud_prevention_pipeline.blocks import block, run_pipeline
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.rules import holds, read
 
@@ -50,6 +50,36 @@ def test_nothing_runs_twice_for_the_same_day() -> None:
     for name in ("learn_usual", "find_patterns", "describe_model"):
         assert "payments_to_learn" not in run_pipeline(name, **SMALL), name
     assert "save_cases" not in run_pipeline("explain_cases")
+
+
+def test_with_few_reports_only_the_forest_learns(bank) -> None:
+    with bank.connect() as connection:
+        connection.execute("DELETE FROM analysis.facts")
+        connection.execute(
+            "DELETE FROM fraud_reports WHERE payment_id NOT IN"
+            " (SELECT payment_id FROM fraud_reports ORDER BY reported_at DESC LIMIT 49)"
+        )
+    assert "save_forest" in run_pipeline("learn_usual", **SMALL)
+    for name in ("find_patterns", "describe_model"):
+        assert list(run_pipeline(name, **SMALL)) == ["days_to_learn"], name
+
+
+def test_the_analysis_goes_on_while_the_bank_changes(bank) -> None:
+    """Cardholders pay large sums, thieves pay like cardholders, and half of them stay unknown."""
+
+    def large_sums(paid: pd.DataFrame) -> pd.DataFrame:
+        some = (paid.index % 20 == 0) & ~paid.stolen
+        return paid.assign(times_usual_amount=paid.times_usual_amount.mask(some, 8))
+
+    [before] = facts(bank, "rules_of_thumb")["rules"]
+    assert before["text"] == "At least 8 times the usual amount"
+    day = pd.Timedelta(days=1)
+    bank.live(LAST + day, LAST + 8 * day, large_sums, quiet=1.0, lost=0.5)
+    for name in ("learn_usual", "find_patterns", "explain_cases", "describe_model"):
+        last = "save_cases" if name == "explain_cases" else "save_facts"
+        assert last in run_pipeline(name, **SMALL), name
+    now = facts(bank, "rules_of_thumb")
+    assert (now["rules"], now["left_out"]) == ([], 1)
 
 
 def test_every_alert_has_all_answers(bank) -> None:
@@ -186,3 +216,25 @@ def test_the_facts_describe_every_detail(bank) -> None:
     assert sum(usual["details"]["amount"]["fraud"]) == usual["fraud"]
     assert facts(bank, "unusual_payments")["day"] == "2026-03-02"
     assert facts(bank, "rules_of_thumb")["rules"]
+
+
+def test_a_rule_of_thumb_that_no_longer_holds_is_left_out() -> None:
+    """New devices get a high score on all days, and many payments in an hour only at first."""
+    days = pd.DataFrame({"day": pd.date_range("2026-03-02", periods=8), "payments": 500})
+    chance, number = np.random.default_rng(0), 500 * len(days)
+    payments = pd.DataFrame(dict.fromkeys(FEATURES, 1.0), index=range(number)).assign(
+        day=days.day.repeat(500).to_numpy(),
+        channel="online",
+        device_days=np.where(chance.random(number) < 0.05, 0.0, 20.0),
+        payments_1h=np.where(chance.random(number) < 0.05, 5, 1),
+        weight=1.0,
+        is_reported=False,
+    )
+    at_first = (payments.payments_1h == 5) & (payments.day < days.day[4])
+    is_high = (payments.device_days == 0) | at_first
+    payments["fraud_probability"] = np.where(is_high, 0.9, 0.01)
+    found = block("find_rules_of_thumb")(days, payments)["rules_of_thumb"]
+    [rule] = found["rules"]
+    assert rule["text"] == "New device"
+    assert rule["high"] == rule["payments"] == found["high"]
+    assert (found["covered"], found["left_out"]) == (1, 1)

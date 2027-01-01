@@ -116,6 +116,16 @@ def new_system(tmp_path: Path) -> Iterator[Settings]:
 
 
 @pytest.fixture(scope="session")
+def new_site(tmp_path_factory) -> Iterator[str]:
+    """The address of the app in the first minute, for a browser."""
+    with new_database("desk_new_site") as name:
+        with connect(name) as connection:
+            connection.execute(definitions())
+        with Server(create_app(settings_for(name, tmp_path_factory.mktemp("empty")))) as url:
+            yield url
+
+
+@pytest.fixture(scope="session")
 def site(example: str, lake: Path) -> Iterator[str]:
     """The address of the whole app, for a browser."""
     with (

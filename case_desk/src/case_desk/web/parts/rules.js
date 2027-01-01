@@ -28,8 +28,7 @@ export function Rules({ start }) {
     <div class="designer">
       <section class="card starts">
         <h2>Start from a rule</h2>
-        <p class="soft">Found in two weeks of payments. The numbers are from the two weeks after them.</p>
-        ${!questions && html`<p class="soft">Suggestions come once the case analysis has seen four weeks.</p>`}
+        <p class="soft">${questions ? "Found in two weeks of payments. The numbers are from the two weeks after them." : `Suggestions ${COME}`}</p>
         ${questions && GROUPS.map(({ name, title, says }) => html`
           <div key=${name}><h3>${title}</h3><p class="soft"><small>${says}</small></p>
             ${questions[name].rules.length
@@ -225,4 +224,5 @@ function Proposed({ onOpen }) {
 }
 
 /** What the page shows before the first facts are there. */
-export const NotYet = ({ children }) => html`<${Empty} icon="clock" title="Not there yet">${children}<//>`;
+export const NotYet = ({ what }) => html`<${Empty} icon="clock" title="Not there yet">${what} ${COME}<//>`;
+const COME = "come with the first results of the case analysis. It needs a full week of payments, and 50 reports of fraud.";

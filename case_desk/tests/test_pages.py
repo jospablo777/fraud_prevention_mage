@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Page, Route, expect
 
 from web_kit.testing import SCREENS, charts_without_numbers, chromium, problems, visitor
 
@@ -49,6 +49,32 @@ def percents(page: Page) -> list[float]:
     """The scores in the list, from the first to the last case."""
     texts = rows(page).locator(".number").all_inner_texts()
     return [float(text.strip("<%")) for text in texts]
+
+
+# --- The first minute, and a bank that changes ---
+
+
+@pytest.mark.parametrize("path", VIEWS)
+def test_a_page_of_a_new_system_says_what_it_waits_for(browser, new_site, path: str) -> None:
+    with visitor(browser, new_site, refused=(404, 503)) as go:
+        page = go(f"/{path}")
+        assert problems(page) == []
+        said = "They come with the first alerts" if path == "" else "a full week of payments"
+        if path in ("", "patterns", "patterns?view=rules", "patterns?view=results", "model"):
+            expect(page.get_by_text(said).first).to_be_visible()
+
+
+def test_a_rule_of_thumb_that_no_longer_holds_is_counted(open_page) -> None:
+    def without_rules(route: Route) -> None:
+        answer = route.fetch()
+        fact = answer.json()
+        fact["content"] |= {"rules": [], "left_out": 2}
+        route.fulfill(response=answer, json=fact)
+
+    page = open_page("/model")
+    page.route("**/api/facts/rules_of_thumb", without_rules)
+    page.reload()
+    expect(page.get_by_text("2 rules fitted the days before and no longer hold.")).to_be_visible()
 
 
 # --- Everybody can read them ---

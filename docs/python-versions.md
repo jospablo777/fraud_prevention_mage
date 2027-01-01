@@ -8,7 +8,7 @@ Version 2.0 of this project ran on 3.14, the newest version that MageML accepts.
 
 | Library | Python | Needed by |
 | --- | --- | --- |
-| MageML 0.9.13 | 3.12 to 3.14 | both services |
+| MageML 0.9.13 | 3.12 to 3.14 | all three services |
 | NannyML 0.13.1 | up to 3.12 | the monitoring |
 | Evidently 0.7.23 | 3.12 to 3.14, with pandas below 3.1 | the monitoring |
 | all others | 3.12 to 3.14 | |

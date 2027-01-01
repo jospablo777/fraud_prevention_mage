@@ -75,7 +75,7 @@ function Kinds({ onDesign }) {
   const { data, error } = useData("/api/facts/patterns", { every: 60 });
   const { data: usual } = useData("/api/facts/usual");
   if (!data || !usual) return html`<${Waiting} error=${error} url="/api/facts/patterns" />`;
-  if (!data.content || !usual.content) return html`<section class="card"><${NotYet}>The case analysis groups the reported fraud of four weeks once a day of the bank is over.<//></section>`;
+  if (!data.content || !usual.content) return html`<section class="card"><${NotYet} what="The kinds of fraud" /></section>`;
   const { groups, fraud } = data.content;
   const open = groups.find((one) => String(one.number) === query.pattern) ?? groups[0];
   return html`
@@ -148,7 +148,7 @@ function Results() {
   const { data, error } = useData("/api/facts/results", { every: 60 });
   const [by, setBy] = useState("count");
   if (!data) return html`<${Waiting} error=${error} url="/api/facts/results" />`;
-  if (!data.content) return html`<section class="card"><${NotYet}>The results of the weeks come once a day of the bank is over.<//></section>`;
+  if (!data.content) return html`<section class="card"><${NotYet} what="The results of the weeks" /></section>`;
   const { weeks, countries } = data.content;
   const [found, missed] = by === "count" ? ["found", "missed"] : ["amount_found", "amount_missed"];
   const say = (value) => (by === "count" ? count(value) : `€${short(value)}`);

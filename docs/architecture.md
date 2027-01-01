@@ -16,7 +16,7 @@ The system does four jobs at four speeds. The scoring service gives every paymen
 | `scoring` | a MageML service: a Rust engine with Python blocks | 8090 |
 | `monitoring` | a second MageML service, with the libraries for drift | 8091 |
 | `analysis` | a third MageML service, with the models that give a second view of an alert | 8092 |
-| `postgres` | alerts, reports, decisions of the analysts, results of the two services | none |
+| `postgres` | alerts, reports, decisions of the analysts, results of the monitoring and the case analysis | none |
 | `desk` | the Case desk, where analysts read a case and decide | 8503 |
 | `dashboard` | the bank live and the queue of alerts, in Streamlit | 8501 |
 | `watch` | Model watch, the pages of the monitoring and of the lab | 8502 |
@@ -121,7 +121,7 @@ Real payments do not wait for a stream. With them, this rule could miss alerts a
 | --- | --- | --- | --- | --- |
 | Kafka | messages on their way | simulator, streams | streams | a day |
 | Delta table | every payment with features and score | `archive_scores` | monitoring, case analysis, Case desk, dashboard, check | 30 days |
-| PostgreSQL, `public` | alerts, reports, decisions | two streams, Case desk, dashboard | both services, all web apps | for good |
+| PostgreSQL, `public` | alerts, reports, decisions | two streams, Case desk, dashboard | monitoring, case analysis, all web apps | for good |
 | PostgreSQL, `monitoring` | verdicts and measurements | monitoring | Model watch, Case desk, dashboard | for good |
 | PostgreSQL, `analysis` | the five views of each alert, and what is known about all | case analysis | Case desk | a row per alert, and the newest facts |
 | PostgreSQL, `desk` | what analysts did with a case, rules they propose, answers of the practice | Case desk | Case desk | for good |
@@ -215,7 +215,7 @@ Afterwards `make check` finds every payment, alert and report once.
 
 ## One implementation
 
-The stream, the training, both services, the web apps for analysts and the check import the same modules: [features.py](../fraud_prevention_pipeline/features.py), [scorecard.py](../fraud_prevention_pipeline/scorecard.py) and [explanations.py](../fraud_prevention_pipeline/explanations.py). With a copy in each place, the copies could drift apart, and the model would score numbers that it was not trained on. A fourth module, [risk.py](../fraud_prevention_pipeline/risk.py), defines what people see of a score: its level, and the percentage points of each reason.
+The stream, the training, the monitoring, the case analysis, the web apps for analysts and the check import the same modules: [features.py](../fraud_prevention_pipeline/features.py), [scorecard.py](../fraud_prevention_pipeline/scorecard.py) and [explanations.py](../fraud_prevention_pipeline/explanations.py). With a copy in each place, the copies could drift apart, and the model would score numbers that it was not trained on. A fourth module, [risk.py](../fraud_prevention_pipeline/risk.py), defines what people see of a score: its level, and the percentage points of each reason.
 
 Three more serve the case analysis and the Case desk. [usual.py](../fraud_prevention_pipeline/usual.py) holds the isolation forest as plain arrays, so the Case desk can ask it about a changed payment without the library that made it. [rules.py](../fraud_prevention_pipeline/rules.py) turns a rule into SQL for the lake and into a test for NumPy. [whatif.py](../fraud_prevention_pipeline/whatif.py) knows which details of a payment depend on each other.
 

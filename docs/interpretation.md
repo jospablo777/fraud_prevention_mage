@@ -204,13 +204,13 @@ Two pages are about all payments. "The model" is for analysts, and "Specialists"
 | What each theme weighs | Which parts of a payment move the scores the most? |
 | What the levels mean | Of 100 closed alerts with this level, how many were fraud? With the range of Wilson [[37](#references)] |
 | What a value does | How much does each value of a detail raise or lower the risk, and how many payments have it? |
-| Rules of thumb | Which short rules are nearly always right about a high score? They follow the idea of anchors [[38](#references)] |
+| Rules of thumb | Which short rules are usually right about a high score? They follow the idea of anchors [[38](#references)] |
 | Scope and limits | What is the score for, and what can it not see? The form is that of a model card [[39](#references)] |
 | Seven ways to rank the details | Do different measures of importance agree? |
 | Quality | Are the scores right, where do the two models disagree, and did a detail drift? |
 | Training data | Which labels were wrong, and how were they found? |
 
-The rules of thumb were right about 88% of the payments that they covered in the week after, and they covered half of the high scores.
+The rules of thumb were right about 88% of the payments that they covered in the week after, and they covered half of the high scores. Thieves change their ways, and then a rule can stop holding. So `describe_model` finds the rules in the first two of the last four weeks and tries them on the other two. It leaves out those that are right only half of the time or less, and the page says how many there were.
 
 Seven measures of importance stand side by side, because they answer different questions [[40](#references)]. Their lists agree with a mean rank correlation of 0.63. The two least alike reach 0.03 to 0.33, depending on the bank. So the choice of the measure would decide what looks important. Two details have about the same place in all seven lists at every bank: the channel, and the days that the card has known the device.
 
@@ -226,9 +226,9 @@ The score and its reasons come with the alert. The Case desk computes them and t
 | Pipeline | When | What it writes | Seconds |
 | --- | --- | --- | ---: |
 | `learn_usual` | After each day of the bank | The isolation forest, how common each value is, and the most unusual payments without an alert | 8 |
-| `find_patterns` | After each day | The patterns and the suggested rules | 3 |
+| `find_patterns` | After each day | The patterns and the suggested rules | 2 |
 | `explain_cases` | When an alert waits | For each alert: the label, the two opinions, the similar cases, the pattern | 5 |
-| `describe_model` | After each day | How the closed alerts ended, importance, effects and rules of thumb | 24 |
+| `describe_model` | After each day | How the closed alerts ended, importance, effects and rules of thumb | 23 |
 
 If this service stops, the Case desk goes on with the queue, the scores, the reasons, the what-ifs and the decisions. [Components](components.md#the-case-analysis) has the details, and [Decisions](decisions.md#the-case-desk) the reasons for this design.
 

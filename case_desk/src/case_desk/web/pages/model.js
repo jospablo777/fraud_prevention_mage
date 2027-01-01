@@ -67,8 +67,8 @@ function Themes() {
   if (!data) return html`<${Waiting} error=${error} url="/api/facts/sample" />`;
   return html`
     <section class="card"><h2>What each theme weighs</h2>
-      <p class="soft">The part of the points of an alert. The line holds the middle half of ${count(data.content?.payment_id.length ?? 0)} alerts.</p>
-      ${!rows.length && html`<${NotYet}>The weights come once a day of the bank is over.<//>`}
+      ${!rows.length && html`<${NotYet} what="The weights" />`}
+      ${rows.length > 0 && html`<p class="soft">The part of the points of an alert. The line holds the middle half of ${count(data.content.payment_id.length)} alerts.</p>`}
       ${rows.length > 0 && html`<div class="ranges blue-ranges with-details"><div class="soft"><small>Theme</small><small class="ends"><span>0%</span><span>50%</span><span>100%</span></small><small class="number">Mean</small></div>
         ${rows.map((one) => html`<div key=${one.theme} tabindex="0" ...${withTip(() => html`<${Tip} title=${one.theme} rows=${[{ tone: "blue", value: share(one.mean, 0), name: "on average" }, { value: `${share(one.low, 0)} to ${share(one.high, 0)}`, name: "in the middle half" }]} />`)}>
           <span>${one.theme}<small>${THEMES[one.theme].map((name, place) => (place ? NAMES[name].toLowerCase() : NAMES[name])).join(", ")}</small></span><span class="range-of"><i style=${{ left: `${100 * one.low}%`, width: `${100 * (one.high - one.low)}%` }} /><b style=${{ left: `${100 * one.mean}%` }} /></span><b class="number">${share(one.mean, 0)}</b></div>`)}</div>`}
@@ -83,8 +83,9 @@ function Levels() {
   const found = Object.fromEntries((data.content?.level ?? []).map((one) => [one.level, one]));
   return html`
     <section class="card"><h2>What the levels mean</h2>
-      <p class="soft">How ${count(data.content?.alerts ?? 0)} closed alerts ended${data.content ? `, ${dayShort(data.content.first_day)} to ${dayShort(data.content.last_day)}` : ""}.</p>
+      ${!data.content && html`<${NotYet} what="The numbers" />`}
       ${data.content && html`
+        <p class="soft">How ${count(data.content.alerts)} closed alerts ended, ${dayShort(data.content.first_day)} to ${dayShort(data.content.last_day)}.</p>
         <div class="level-rows">${LEVELS.toReversed().map((level) => {
           const one = found[level.name];
           if (!one) return null;
@@ -120,7 +121,7 @@ function Effects() {
   const { data, error } = useData("/api/facts/effects", { every: 300 });
   const [feature, setFeature] = useState("device_days");
   if (!data) return html`<${Waiting} error=${error} url="/api/facts/effects" />`;
-  if (!data.content) return html`<section class="card"><${NotYet}>The effects come once a day of the bank is over.<//></section>`;
+  if (!data.content) return html`<section class="card"><${NotYet} what="The effects" /></section>`;
   const one = data.content.details[feature];
   // Without a device or an earlier payment, the two models book the points under other details.
   const isMissing = (place) => place === 0 && data.content.with_missing.includes(feature);
@@ -162,15 +163,16 @@ function Effects() {
 
 function Thumbs() {
   const { data } = useData("/api/facts/rules_of_thumb", { every: 300 });
-  if (!data?.content?.rules.length) return null;
-  const { rules, high, covered } = data.content;
-  const all = covered <= 1 ? covered : covered / high;
+  if (!data?.content) return null;
+  const { rules, covered, left_out: leftOut } = data.content;
+  if (!rules.length && !leftOut) return null;
   return html`
     <section class="card"><h2>Rules of thumb</h2>
-      <p class="soft">Simple conditions that nearly always lead to a high score. Together they describe ${share(all, 0)} of the high scores.</p>
+      <p class="soft">Simple conditions that usually lead to a high score.${rules.length > 0 && ` Together they describe ${share(covered, 0)} of the high scores.`}</p>
       <ul class="thumbs">${rules.map((one) => html`<li key=${one.text}><${Icon} name="bookmark" size="16" /><span>${one.text}.</span>
         <small class="soft">${count(one.high)} of ${count(one.payments)} later payments had a high score, ${count(one.fraud)} were reported as fraud</small></li>`)}</ul>
-      <${Note} sources=${[SOURCES.anchors]}>The rules were found on two weeks of payments, and the counts come from the two weeks after them.<//>
+      ${leftOut > 0 && html`<p class="soft"><small>${many(leftOut, rules.length ? "more rule" : "rule")} fitted the days before and no longer ${leftOut === 1 ? "holds" : "hold"}.</small></p>`}
+      <${Note} sources=${[SOURCES.anchors]}>The last four weeks are cut in two. The rules were found in the first half, and the counts come from the second. Only rules that were right more often than wrong in the second half are shown.<//>
     </section>`;
 }
 

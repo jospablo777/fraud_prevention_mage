@@ -60,7 +60,9 @@ function Open({ chosen }) {
         ${ORDERS.map(({ value, name }) => html`<option key=${value} value=${value}>${name}</option>`)}</select></label>
       <${Note} sources=${[SOURCES.linkedin, SOURCES.meta]}>${WHY[order]}<//>
     </div>
-    ${!rows.length && html`<${Empty} icon="done" title="Nothing here">${data.counts.all ? "No open case fits this filter." : "Every case is decided."}<//>`}
+    ${!rows.length && (data.now
+      ? html`<${Empty} icon="done" title="Nothing here">${data.counts.all ? "No open case fits this filter." : "Every case is decided."}<//>`
+      : html`<${Empty} icon="clock" title="No cases yet">They come with the first alerts, about a minute after a new start.<//>`)}
     <ol class="cases">
       ${rows.map((one, place) => html`
         ${begins(place) && html`<${Heading} key=${`above-${one.level}`} ...${headingOf(one)} />`}

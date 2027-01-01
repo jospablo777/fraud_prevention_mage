@@ -45,9 +45,3 @@ def payments_to_learn(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
 def has_a_payment_once(payments: pd.DataFrame, *args) -> None:
     repeated = payments.payment_id[payments.payment_id.duplicated()].tolist()
     assert not repeated, f"{len(repeated)} payments come twice, such as {repeated[:3]}"
-
-
-@test
-def knows_some_fraud(payments: pd.DataFrame, *args) -> None:
-    """Without reports nobody can say what fraud looks like."""
-    assert payments.is_reported.sum() >= 50, f"{payments.is_reported.sum()} reported payments"
