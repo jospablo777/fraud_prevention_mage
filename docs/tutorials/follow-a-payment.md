@@ -46,9 +46,10 @@ The other topics show the way of a payment:
 | `device-payments` | online payments, sorted by device to find bots |
 | `fraud-alerts` | alerts of the scorecard and of the rule for bots |
 | `fraud-reports` | what cardholders report, hours or days later |
-| `refused-payments` | broken messages, each with a reason |
+| `refused-payments` | broken payments, each with a reason |
+| `refused-reports` | broken reports, with the reason in a header |
 
-`refused-payments` is empty at first. Start the incident "Broken messages" on the [page Changes](http://127.0.0.1:8502/changes) of Model watch to fill it.
+The last two are empty at first. Start the incident "Broken messages" on the [page Changes](http://127.0.0.1:8502/changes) of Model watch to fill `refused-payments`.
 
 The page [Consumers](http://127.0.0.1:8080/ui/clusters/fraud-prevention/consumer-groups) has a group for each stream, with the number of messages that it has not read yet.
 

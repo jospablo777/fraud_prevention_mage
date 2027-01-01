@@ -138,8 +138,8 @@ class Expected:
         self.alerts: set[str] = set()
 
     def score(self, payments: Rows, now: int) -> Rows:
-        """`now` is a time before all of these payments and after those of the last call."""
-        place = {"partition": 0, "offset": 0, "time": 0}
+        """`now` is a time after the payments of the last call and less than a day before these."""
+        place = {"partition": 0, "offset": 0, "time": now}
         messages = [{"data": p, "metadata": {"key": p["card_id"], **place}} for p in payments]
         scored = self._score(self._features(messages, state=self._profiles))
         devices = [message["data"] for message in self._by_device(scored)]

@@ -66,13 +66,38 @@ def test_a_bad_message_is_refused_with_its_reason(
     state = {}
     batch = [message(payment()), message(payload, key), message(payment())]
     results = block("card_features")(batch, state=state)
-    refused = block("refused_payments")(results)
-    assert len(refused) == 1
-    assert reason in refused[0]["reason"]
-    assert refused[0]["offset"] == batch[1]["metadata"]["offset"]
-    contract("refused-payment").validate(refused[0])
+    (refused,) = block("refused_payments")(results)
+    assert refused["metadata"]["key"] == key
+    assert reason in refused["data"]["reason"]
+    assert refused["data"]["offset"] == batch[1]["metadata"]["offset"]
+    contract("refused-payment").validate(refused["data"])
     assert len(block("score_payments")(results)) == 2
     assert set(state) == {"card-00001"}
+
+
+def nested(levels: int) -> list:
+    """Lists in a list. The engine takes more levels than `json.dumps` writes again."""
+    data = []
+    for _ in range(levels):
+        data = [data]
+    return data
+
+
+@pytest.mark.parametrize(
+    ("payload", "key"),
+    [
+        ("not JSON " * 200_000, "card-00001"),
+        ({"city": "x" * 2_000_000}, "k" * 1_000_000),
+        ("half of a pair: \ud800", "card-00001"),
+        (nested(100_000), "card-00001"),
+    ],
+    ids=["long text", "long city and key", "no UTF-8", "deep"],
+)
+def test_a_refusal_fits_into_a_message_whatever_it_refuses(message, contract, payload, key) -> None:
+    results = block("card_features")([message(payload, key)], state={})
+    (refused,) = block("refused_payments")(results)
+    contract("refused-payment").validate(refused["data"])
+    assert len(json.dumps(refused, ensure_ascii=False).encode()) < 10_000
 
 
 def test_a_payment_may_be_a_day_later_than_its_message(message, payment) -> None:

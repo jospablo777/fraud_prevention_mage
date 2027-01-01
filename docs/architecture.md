@@ -74,7 +74,8 @@ Each box in the picture is a file in [fraud_prevention_pipeline](../fraud_preven
 | `scored-payments` | card | `score_payments` | `archive_scores` |
 | `device-payments` | device | `score_payments` | `detect_card_testing` |
 | `fraud-alerts` | card | `score_payments`, `detect_card_testing` | `store_alerts` |
-| `refused-payments` | none | `score_payments` | people, in Kafka UI |
+| `refused-payments` | that of the message | `score_payments` | people, in Kafka UI |
+| `refused-reports` | that of the message | `store_reports` | people, in Kafka UI |
 
 The key decides who sees what. Kafka gives all messages with one key to one consumer, in order. Keyed by card, a payment meets the profile of its card. Keyed by device, the payments of a bot meet each other.
 
@@ -113,7 +114,27 @@ Real payments do not wait for a stream. With them, this rule could miss alerts a
 
 ## Bad messages
 
-`card_features` checks each payment before it touches the profile. A message that breaks the contract goes to `refused-payments` with the reason, the partition and the offset, and the stream goes on. An error in the code stops the stream instead. The service then reports itself as unhealthy, and no payment is skipped.
+A message that some store refuses would stop its stream, and all messages behind it would wait. PostgreSQL, for example, cannot store a text with the character zero, "regardless of the specific character set" [[5](#references)]. So the two blocks that read the bank's topics, `card_features` and `check_reports`, first check each message against its [contract](../contracts). [contracts.py](../fraud_prevention_pipeline/contracts.py) holds the rules for both:
+
+- A text has 1 to 200 characters, and every store can hold them.
+- An amount lies between zero and a billion euros, and a place on Earth.
+- A date is of this century. Programs without a date often send one of the year 1 or of 1970.
+- A payment is at most a day later than its message. The simulated calendar runs ahead of the clock on the wall, so [compose.yaml](../compose.yaml) raises this limit.
+- A payment has at most 100 levels of lists and objects. In a message with more than 127, the engine no longer finds the key that leads to the profile of the card.
+
+Other fields, and categories that nobody knows, get through. Fowler recommends to "be as tolerant as possible when reading data from a service" [[6](#references)], and a new name is a matter for the monitoring.
+
+A broken payment goes to the topic `refused-payments` with the reason, the start of its text, the partition and the offset. A broken report goes to `refused-reports` as it was, with the error in a header. Both streams go on.
+
+[test_contracts.py](../fraud_prevention_pipeline/tests/test_contracts.py) says what holds for every message: it is either scored or refused, nothing raises an error, and a real PostgreSQL stores every alert. Hypothesis [[7](#references)] makes up messages that try to break this. In its first run it found payments that arrive after a newer one of the same card. Their shop had been known for a negative number of days.
+
+## When a worker dies
+
+MageML runs the Python blocks in processes of their own, and Linux ends such a process when the container has no memory left. By default the engine gives a failed batch to a new process a second later. Meanwhile the next batch of the same partition has run. For a stream with a memory that is too late: the profile of a card has then seen the later payments first.
+
+So the two streams with a memory never try again. They stop, nothing after the last commit becomes visible, and the service ends. Docker starts it again, and all streams go on from their last commit. Two settings do this: `retries: 0` in the pipelines and `MAGE_SERVICE_EXIT_ON_STREAM_FAILURE` in [compose.yaml](../compose.yaml).
+
+An error in the code of a block takes the same way. The service then starts again and again at the same payment until somebody repairs the block, and no payment is skipped. [Operations](operations.md#scoring-starts-again-and-again) says what to do.
 
 ## What is stored where
 
@@ -225,3 +246,6 @@ Three more serve the case analysis and the Case desk. [usual.py](../fraud_preven
 2. Delta Lake, ["Delta Transaction Log Protocol"](https://github.com/delta-io/delta/blob/master/PROTOCOL.md#transaction-identifiers), section "Transaction Identifiers".
 3. T. Akidau and others, ["The Dataflow Model"](https://doi.org/10.14778/2824032.2824076), Proceedings of the VLDB Endowment 8(12), 2015.
 4. Linux manual, [proc_pid_oom_score_adj(5)](https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html).
+5. PostgreSQL Global Development Group, ["Character Types"](https://www.postgresql.org/docs/current/datatype-character.html), PostgreSQL Documentation.
+6. M. Fowler, ["Tolerant Reader"](https://martinfowler.com/bliki/TolerantReader.html), 2011.
+7. D. MacIver, Z. Hatfield-Dodds and others, ["Hypothesis: A new approach to property-based testing"](https://doi.org/10.21105/joss.01891), Journal of Open Source Software 4(43), 2019.

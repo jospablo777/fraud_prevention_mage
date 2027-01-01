@@ -25,8 +25,8 @@ COPY --from=build /app/.venv ./.venv
 # `kit` is the folder web_kit and `pipeline` the MageML project. compose.yaml names both.
 COPY --from=kit __init__.py serve.py ./web_kit/
 COPY --from=kit kit ./web_kit/kit
-COPY --from=pipeline __init__.py explanations.py features.py risk.py rules.py scorecard.py \
-    usual.py whatif.py ./fraud_prevention_pipeline/
+COPY --from=pipeline __init__.py contracts.py explanations.py features.py risk.py rules.py \
+    scorecard.py usual.py whatif.py ./fraud_prevention_pipeline/
 COPY --from=pipeline models/checks.json models/scorecard.json models/versions.npz \
     ./fraud_prevention_pipeline/models/
 USER fraud

@@ -42,10 +42,25 @@ def test_every_bad_message_is_refused_with_a_reason(contract) -> None:
     refused = block("refused_payments")(results)
     assert block("score_payments")(results) == []
     assert state == {}
-    assert len(refused) == len(messages)
-    for message in refused:
-        contract("refused-payment").validate(message)
-    assert len({message["reason"] for message in refused}) == len(messages) - 2  # three not JSON
+    refusals = [message["data"] for message in refused]
+    assert len(refusals) == len(messages)
+    for refusal in refusals:
+        contract("refused-payment").validate(refusal)
+    wanted = ["Not a JSON object"] * 3 + ["amount"] * 3 + ["event_time"] * 2 + ["latitude"]
+    wanted += ["category", "merchant_id", "city", "city", "city", "device_id"]
+    wanted += ["The key of the message"] * 2
+    told = [refusal["reason"] for refusal in refusals]
+    assert all(one.startswith(other) for one, other in zip(told, wanted, strict=True)), told
+
+
+def test_a_report_keeps_what_the_database_stores(contract) -> None:
+    messages = sample("store_reports", "reports")
+    reports = block("check_reports")(messages)
+    assert [set(report) for report in reports] == [
+        {"payment_id", "card_id", "amount", "reported_at"}
+    ] * len(messages)
+    for report in reports:
+        contract("fraud-report").validate(report)
 
 
 def test_the_bot_is_the_only_device_with_alerts(contract) -> None:

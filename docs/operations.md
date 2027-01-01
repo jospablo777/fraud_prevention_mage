@@ -137,8 +137,35 @@ The next run explains up to 4,000 alerts, the newest first. That took six second
 | The Case desk has no history of a card | the Delta table does not exist yet, or the payment is older than 30 days | wait until the first payments are stored |
 | The simulator reports "payments of another simulation" | the bank's settings changed, the data did not | `make clean`, or the old settings |
 | A container ends with exit code 137 | Docker ran out of memory | give Docker more of it, or set fewer `CARDS`. After a skip of two weeks, wait for the verdicts before `make check`. Docker starts the container again, except if it ended during a start. Then `make up` does |
-| `scoring` is unhealthy and the log names a block | the code of a block failed, and the stream stopped before the payment | fix it and run `make up`. The stream goes on with the same payment |
-| `refused-payments` fills | a producer breaks the contract | read the reasons in Kafka UI |
+| `scoring` starts again and again | a stream stops at the same message each time | [see below](#scoring-starts-again-and-again) |
+| `refused-payments` or `refused-reports` fills | a producer breaks the contract | read the reasons in Kafka UI. A refused report has its reason in the header `mage-error` |
+
+### Scoring starts again and again
+
+`docker compose logs scoring` names the stream and the error. No payment is lost meanwhile. They wait in Kafka, for a day at most.
+
+If the error comes from the code of a block, fix it and run `make up`. The stream goes on with the same message.
+
+If the log says that the Python process stopped, and the container has memory left, then a message ended the process while it was read. JSON with more than 10,000 levels does this, and so does a number with more than 4,300 digits. No block has seen the message by then, so none could refuse it. Only the bank can write to this topic, so the first question is who sent it. To go on behind it:
+
+1. Stop the service and ask for the position of each partition:
+
+   ```bash
+   docker compose stop scoring
+   docker compose exec broker /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server broker:29092 \
+     --group score-payments --describe
+   ```
+
+2. Open the topic `payments` in Kafka UI, look from that position on for the message, which is much larger than the others, and note its partition and offset.
+3. Set the position to the next offset, here 651354 of partition 0, and start the service. Kafka refuses the first command while it counts the stopped service as a member of the group, which takes up to 45 seconds.
+
+   ```bash
+   docker compose exec broker /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server broker:29092 \
+     --group score-payments --topic payments:0 --reset-offsets --to-offset 651354 --execute
+   docker compose up -d scoring
+   ```
+
+The payments between the old position and the message are skipped as well. `make check` counts them.
 
 ## What a real deployment would need
 

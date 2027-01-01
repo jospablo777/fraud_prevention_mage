@@ -8,3 +8,5 @@ timeout_ms: 500
 # Positions stay in Kafka and move after the rows are stored. A repeated message changes nothing,
 # because the table skips a key it already has.
 delivery: at_least_once
+# With its metadata a message that is not JSON arrives as text, and the block can refuse it alone.
+include_metadata: true

@@ -11,7 +11,8 @@ import os
 
 import orjson
 
-from fraud_prevention_pipeline.features import FIELDS, BrokenPayment, observe, timestamp
+from fraud_prevention_pipeline.contracts import FIELDS, BrokenMessage
+from fraud_prevention_pipeline.features import observe, timestamp
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer
@@ -29,13 +30,13 @@ def card_features(messages: list[dict], *args, **kwargs) -> list[dict]:
         card = metadata["key"]
         try:
             if not isinstance(payment, dict):
-                raise BrokenPayment("Not a JSON object")
+                raise BrokenMessage("Not a JSON object")
             if not isinstance(card, str) or payment.get("card_id") != card:
-                raise BrokenPayment(f"The key {card} is not the card of the payment")
+                raise BrokenMessage("The key of the message is not the card of the payment")
             past = profiles.get(card)
             latest = metadata["time"] + AHEAD_MS
             features, profile = observe(past and orjson.loads(past), payment, latest)
-        except BrokenPayment as error:  # any other error stops the stream
+        except BrokenMessage as error:  # any other error stops the stream
             results.append({"refused": str(error), "message": message})
         else:
             # The state of a card is saved when it is assigned.

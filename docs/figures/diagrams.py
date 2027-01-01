@@ -285,13 +285,13 @@ def streams(theme: Theme) -> Drawing:
         ("detect_card_testing", "remembers the last day of each device", "device-payments", green),
         ("archive_scores", "a commit every 5 seconds", "scored-payments", blue),
         ("store_alerts", "a repeated alert changes nothing", "fraud-alerts", orange),
-        ("store_reports", "from cardholders, hours or days later", "fraud-reports", gray),
+        ("store_reports", "broken ones go to refused-reports", "fraud-reports", gray),
     )
     steps = (
         (192, "robot", orange, "card_testing", "4 cards in an hour"),
         (232, "table", blue, "scored_to_lake", "adds the rows"),
         (232, "bell-ringing", orange, "alerts_to_postgres", "a row per alert"),
-        (242, "phone-call", gray, "reports_to_postgres", "a row per payment"),
+        (222, "phone-call", gray, "check_reports", "takes four fields"),
     )
     for number, (stream, step) in enumerate(zip(streams, steps, strict=True)):
         title, note, topic, color = stream

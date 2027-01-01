@@ -7,5 +7,5 @@ batch_size: 2000
 timeout_ms: 20
 delivery: exactly_once
 # With its metadata a message that is not JSON arrives as text. The first block refuses it
-# with a reason, so bad input never stops the stream.
+# with a reason, and the stream goes on. docs/operations.md has the exception.
 include_metadata: true

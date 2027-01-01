@@ -9,7 +9,8 @@ A [MageML](https://github.com/jospablo777/mage-ml) project with three services. 
 | `score_payments` | compares each payment with the past of its card, scores it and explains the alerts |
 | `detect_card_testing` | finds devices that pay with many cards within an hour |
 | `archive_scores` | appends every scored payment to a Delta table |
-| `store_alerts`, `store_reports` | write alerts and fraud reports to PostgreSQL |
+| `store_alerts` | writes alerts to PostgreSQL |
+| `store_reports` | checks fraud reports and writes them to PostgreSQL |
 | `maintain_lake` | every ten minutes, drops old days and merges small files |
 
 `model-monitoring` compares every day with the days on which the scorecard was tested. It has four pipelines, and three of them look every minute whether there is work to do. [Monitoring](../docs/monitoring.md) explains how they judge a day.
@@ -59,6 +60,7 @@ The Docker build does the same before it exports the service, so an image exists
 | `data_loaders/`, `transformers/`, `data_exporters/` | the blocks of all services |
 | `conditionals/` | the blocks that end a run of the monitoring or the analysis if it has nothing to do |
 | `custom/maintain_lake.py`, `lake.py` | the housekeeping of the Delta table |
+| `contracts.py` | what a payment and a fraud report must look like to get through |
 | `features.py` | the profile of a card and the 17 features |
 | `scorecard.py`, `models/scorecard.json` | the model, and the code that reads it |
 | `explanations.py`, `risk.py` | sentences for the reasons of an alert, and the three levels of a score |
@@ -76,7 +78,7 @@ The Docker build does the same before it exports the service, so an image exists
 uv run pytest
 ```
 
-MageML runs the `@test` functions of the scheduled pipelines after each run. In a stream it runs them on the samples only, and they see nothing but the result of a block. The tests in `tests/` also choose the state, the timers and the order of the messages. `test_samples.py` replays the samples and compares every feature and every probability with those that the training computed.
+MageML runs the `@test` functions of the scheduled pipelines after each run. In a stream it runs them on the samples only, and they see nothing but the result of a block. The tests in `tests/` also choose the state, the timers and the order of the messages. `test_samples.py` replays the samples and compares every feature and every probability with those that the training computed. In `test_contracts.py`, Hypothesis makes up messages and looks for one that stops a stream.
 
 `test_monitoring.py` runs the pipelines of the monitoring on simulated days with a change and reads the verdicts, and `test_analysis.py` those of the case analysis. Both need a PostgreSQL, which `make test-postgres` in the root folder starts.
 

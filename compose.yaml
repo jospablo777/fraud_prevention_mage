@@ -136,6 +136,10 @@ services:
       # a payment from more than a day ahead for a mistake, unless this limit is raised. It allows
       # the 10,000 days that a simulation can last.
       PAYMENT_DAYS_AHEAD: "10000"
+      # A stream that stops on an error ends the service, for example when Linux kills a Python
+      # worker for its memory. Docker starts the service again, and all streams go on from their
+      # last commit.
+      MAGE_SERVICE_EXIT_ON_STREAM_FAILURE: "on"
     volumes:
       - lake:/var/lib/lake
       - scoring:/var/lib/mage-service

@@ -69,10 +69,11 @@ One node in KRaft mode, which needs no ZooKeeper. The container `topics` runs [c
 | `device-payments` | device | 96 MB | `detect_card_testing` |
 | `fraud-alerts` | card | 32 MB | `store_alerts` |
 | `fraud-reports` | card | 32 MB | `store_reports` |
-| `refused-payments` | none | 32 MB | people, in Kafka UI |
+| `refused-payments` | that of the message | 32 MB | people, in Kafka UI |
+| `refused-reports` | that of the message | 32 MB | people, in Kafka UI |
 | `simulator-clock` | `clock` | keeps the newest record | the simulator, after a start |
 
-The first six have three partitions and keep a day of messages, or less if the limit comes first. Together they can fill 2.1 GB. Kafka UI shows them at http://127.0.0.1:8080 and cannot write.
+The first seven have three partitions and keep a day of messages, or less if the limit comes first. Together they can fill 2.2 GB. Kafka UI shows them at http://127.0.0.1:8080 and cannot write.
 
 If the broker stops, simulated time stands still and all streams wait. Nothing else keeps messages, so its volume is the one that must not get lost. The volumes of the other services could be filled again from it for the last day.
 
@@ -90,12 +91,13 @@ The container `scoring` holds a service that MageML exported from [fraud_prevent
 | `score_payments` | `card_features`, `score_payments`, `model_alerts`, `payments_by_device`, `refused_payments` | a profile of 1 kB per card | four topics |
 | `detect_card_testing` | `card_testing` | the payments of each device for a day | alerts |
 | `archive_scores` | none | nothing | the Delta table |
-| `store_alerts`, `store_reports` | none | nothing | PostgreSQL |
+| `store_alerts` | none | nothing | PostgreSQL |
+| `store_reports` | `check_reports` | nothing | PostgreSQL |
 | `maintain_lake`, every ten minutes | `maintain_lake` | nothing | the Delta table |
 
 A batch of `score_payments` has up to 2,000 payments, and the engine waits at most 20 ms for it to fill. This happens to it:
 
-1. [card_features.py](../fraud_prevention_pipeline/transformers/card_features.py) checks each message and compares the payment with the profile of its card. The result is 17 features and a new profile. A broken message becomes a refusal with its reason.
+1. [card_features.py](../fraud_prevention_pipeline/transformers/card_features.py) checks each message and compares the payment with the profile of its card. The result is 17 features and a new profile. [refused_payments.py](../fraud_prevention_pipeline/transformers/refused_payments.py) describes each message that breaks its contract.
 2. [score_payments.py](../fraud_prevention_pipeline/transformers/score_payments.py) looks up the points of all features at once with NumPy, and turns their sum into a probability. An alert follows if the expected loss is higher than the cost of a review.
 3. [model_alerts.py](../fraud_prevention_pipeline/transformers/model_alerts.py) writes the three strongest reasons of each alert as sentences, and adds the points of all features as evidence.
 4. [payments_by_device.py](../fraud_prevention_pipeline/transformers/payments_by_device.py) sends the online payments on with their device as the key.
@@ -103,7 +105,7 @@ A batch of `score_payments` has up to 2,000 payments, and the engine waits at mo
 
 The cost of a review is a broadcast value. The dashboard changes it through the API of the service, and the next batch uses it.
 
-When the service stops, Kafka drops the open transaction. The new process loads the profiles of the last commit and reads the batch again. An error in a block also stops the stream before the commit, so that no payment is skipped. The health check of the container then fails, and `docker compose ps` shows it.
+When the service stops, Kafka drops the open transaction. The new process loads the profiles of the last commit and reads the batch again. If a stream stops, because a block raised an error or Linux ended its Python process, the service ends before the commit and Docker starts it again. [When a worker dies](architecture.md#when-a-worker-dies) has the reasons.
 
 Port 8090 has the API of a MageML service, with a token: `/v1/streams` for state and lag, `/v1/streams/{name}/broadcast` for the values, `/v1/pipelines/{name}/runs` for scheduled pipelines, `/metrics` for Prometheus.
 

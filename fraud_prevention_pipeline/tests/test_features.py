@@ -3,17 +3,12 @@
 import copy
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
-from fraud_prevention_pipeline.features import (
-    FEATURES,
-    FIELDS,
-    MEMORY_DAYS,
-    RECENT,
-    BrokenPayment,
-    observe,
-)
+from fraud_prevention_pipeline.contracts import FIELDS, BrokenMessage
+from fraud_prevention_pipeline.features import FEATURES, MEMORY_DAYS, RECENT, observe
 
 START = datetime(2026, 3, 2, 12, tzinfo=UTC)
 
@@ -80,6 +75,19 @@ def test_travel_compares_places_and_times(story) -> None:
     assert story(ghent, {"event_time": at(hours=2)})["travel_kmh"] == 0
 
 
+def test_a_late_payment_is_compared_with_the_newest(story) -> None:
+    """It was made three hours before the others and arrives after them."""
+    ghent, paris = {}, {"city": "Paris", "latitude": 48.86, "longitude": 2.35, "country": "FR"}
+    late = story(ghent, {"event_time": at(minutes=5)}, {"event_time": at(hours=-3), **paris})
+    assert late["travel_kmh"] == pytest.approx(262 / (3 + 5 / 60), abs=1)
+    assert (late["payments_1h"], late["payments_24h"]) == (1, 3)
+    ages = ("shop_days", "country_days", "history_days")
+    assert [late[name] for name in ages] == [0.0, 0.0, 0.0]
+    steps = ghent, {"event_time": at(hours=-3), **paris}, {"event_time": at(minutes=10)}
+    after = story(*steps)
+    assert (after["minutes_since_last"], after["travel_kmh"]) == (10.0, 0.0)
+
+
 def test_a_relation_ages(story) -> None:
     device = {"channel": "online", "device_id": "phone"}
     first = {"event_time": at(days=-3)} | device
@@ -109,9 +117,14 @@ def test_a_profile_stays_small(payment) -> None:
     assert len(json.dumps(profile)) < 5_000
 
 
-# JSON has no NaN, and a pattern does not know that a year has 12 months.
+# JSON has no NaN, a pattern does not know that a year has 12 months, and the contract describes
+# half of a surrogate pair in words.
 NAN = float("nan")
-BEYOND_THE_SCHEMA = ({"amount": NAN}, {"event_time": "2026-13-02T12:00:00.000Z"})
+BEYOND_THE_SCHEMA = (
+    {"amount": NAN},
+    {"event_time": "2026-13-02T12:00:00.000Z"},
+    {"city": "Gh\ud800ent"},
+)
 
 
 @pytest.mark.parametrize(
@@ -121,22 +134,29 @@ BEYOND_THE_SCHEMA = ({"amount": NAN}, {"event_time": "2026-13-02T12:00:00.000Z"}
         {"amount": "21.50"},
         {"amount": True},
         {"amount": NAN},
+        {"amount": 1e10},  # no room in PostgreSQL
+        {"amount": 10**400},  # no room in a float
         {"event_time": "yesterday"},
         {"event_time": "2026-03-02T12:00:00.000"},
         {"event_time": "2026-13-02T12:00:00.000Z"},
+        {"event_time": "0001-01-01T00:00:00.000Z"},
         {"latitude": 123.4},
         {"longitude": None},
         {"category": None},
         {"channel": 7},
         {"merchant_id": None},
         {"device_id": 7},
+        {"device_id": ""},  # would be one device for all who send no name
+        {"city": "x" * 201},
+        {"city": "Gh\0ent"},
+        {"city": "Gh\ud800ent"},
     ],
 )
 def test_a_broken_payment_is_refused_and_leaves_no_trace(payment, contract, damage) -> None:
     assert damage in BEYOND_THE_SCHEMA or not contract("payment").is_valid(payment(**damage))
     _, profile = observe(None, payment())
     before = copy.deepcopy(profile)
-    with pytest.raises(BrokenPayment, match=next(iter(damage))):
+    with pytest.raises(BrokenMessage, match=next(iter(damage))):
         observe(profile, payment(**damage))
     assert profile == before
 
@@ -154,11 +174,21 @@ def test_a_new_name_is_no_reason_to_refuse_a_payment(payment, contract) -> None:
     assert shares == sorted(shares)
 
 
+def test_a_field_nobody_asked_for_may_hold_much(payment) -> None:
+    """MageML would not find the key of a deeper message, and the card would lose its past."""
+    fine: Any = "text"
+    for _ in range(99):  # the payment itself is the hundredth level
+        fine = {"more": fine}
+    observe(None, payment(extra=fine))
+    with pytest.raises(BrokenMessage, match="levels"):
+        observe(None, payment(extra=[fine]))
+
+
 def test_a_payment_from_the_future_is_refused(payment) -> None:
     noon = datetime(2026, 3, 2, 12, tzinfo=UTC).timestamp() * 1000
     _, profile = observe(None, payment(), noon)
     before = copy.deepcopy(profile)
-    with pytest.raises(BrokenPayment, match="lies in the future"):
+    with pytest.raises(BrokenMessage, match="lies in the future"):
         observe(profile, payment(), noon - 1)
     assert profile == before
 
@@ -167,7 +197,7 @@ def test_a_payment_from_the_future_is_refused(payment) -> None:
 def test_every_field_is_required(payment, name) -> None:
     broken = payment()
     del broken[name]
-    with pytest.raises(BrokenPayment, match=name):
+    with pytest.raises(BrokenMessage, match=name):
         observe(None, broken)
 
 
