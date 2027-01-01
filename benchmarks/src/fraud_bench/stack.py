@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
-import httpx
+import httpx2
 import psycopg
 
 # The stream that fills the lake commits after five seconds at most.
@@ -20,9 +20,9 @@ class Stack:
     def __init__(self) -> None:
         env = os.environ
         self.table = Path(env["LAKE_ROOT"]) / "scored_payments"
-        self._simulator = httpx.Client(base_url=env["SIMULATOR_URL"], timeout=60)
+        self._simulator = httpx2.Client(base_url=env["SIMULATOR_URL"], timeout=60)
         token = {"Authorization": f"Bearer {env['SCORING_TOKEN']}"}
-        self._scoring = httpx.Client(base_url=env["SCORING_URL"], headers=token, timeout=10)
+        self._scoring = httpx2.Client(base_url=env["SCORING_URL"], headers=token, timeout=10)
         self._lake = duckdb.connect()
         self._lake.execute("SET TimeZone = 'UTC'; LOAD delta")
 
@@ -81,7 +81,7 @@ class Stack:
         """What each stream has read and finished, or None while the service starts again."""
         try:
             streams = self._scoring.get("/v1/streams").raise_for_status().json()["streams"]
-        except httpx.HTTPError:
+        except httpx2.HTTPError:
             return None
         names = ("lag", "messages_in", "acknowledged")
         return {stream["pipeline"]: [stream[name] for name in names] for stream in streams}
