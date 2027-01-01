@@ -137,7 +137,7 @@ function Connected({ payment, data }) {
                     ${group.rows.length > 6 && html`<small class="soft">and ${count(group.rows.length - 6)} more</small>`}`
                 : html`<p class="soft">${group.none}</p>`}</div>`)}</div>`}
       <${Note} sources=${[SOURCES.cardTesting]}>
-        Somebody who has the data of many cards often tries them with one device or at one shop. Of the reported frauds in the demo, about 3 in 10 share their device with other cards, and most of those other payments were reported too.
+        Card testers try a large number of stolen cards on the website of one shop. In this bank they also keep their device. Of the reported frauds in the demo, about 3 in 10 share their device with other cards, and most of those other payments were reported too.
         The same amount at the same shop says nothing here, so it is left out.
       <//>
     </section>`;

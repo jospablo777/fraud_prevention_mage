@@ -6,7 +6,8 @@ Six simulated banks live for nine weeks. After the eighth one, the four pipeline
 `case-analysis` run once, as they do every day. The last week shows if their answers hold. Only
 this script asks the simulation which payments are fraud. The pipelines know what was reported.
 
-It needs Docker for a PostgreSQL, 8 GB of memory, 3 GB of disk and 6 minutes on 10 cores.
+It needs Docker for a PostgreSQL, 9 GB of memory, 2 GB of disk and 4 minutes on 10 cores. Two
+runs give the same numbers, apart from the times.
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ from scipy.stats import spearmanr
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import adjusted_rand_score
 
+from data_synthesizer.reports import Reports
 from data_synthesizer.rhythm import day_start
 from data_synthesizer.simulation import LIVE_DAY, Simulation
 from fraud_prevention_pipeline.blocks import load, loaded, run_pipeline
@@ -69,6 +71,7 @@ sys.path.insert(0, str(ROOT / "case_desk/src"))
 
 from case_desk.case import next_level
 from case_desk.questions import Questions
+from case_desk.queue import KEYS
 
 RESULTS = Path(__file__).with_name("results") / "cases.json"
 EXAMPLE = ROOT / "case_desk/tests"
@@ -84,6 +87,8 @@ AT_ONCE = min(3, PROCESSES)  # banks. Each needs up to 2 GB.
 TREES = (100, 1000)
 JUDGED = 100_000  # payments for the comparison of two forests
 ASKED = 100  # alerts for which somebody asks what would change them
+REVIEWS = (20, 60, 100)  # cases that somebody decides per day
+OPEN_DAYS = 7  # as in the view `review_queue`
 NAMED = [one.name for one in LEVELS]
 CASE = (
     *("payment_id", "event_time", "model_version", "unusual", "second_opinion", "versions"),
@@ -169,13 +174,14 @@ def measured(bank: int) -> dict[str, Any]:
             ).fetchall(),
             columns=["payment_id", "similar"],
         )
-    create(f"cases_{bank}", remove=True)
     usual = Usual.read(file)
     sample = outputs["learn_usual"]["payments_to_learn"]
-    return {
+    new_alerts = paid[paid.is_alert & (paid.event_time >= at(FIRST_NEW))]
+    found = {
         "seconds": seconds,
+        "orders": orders(new_alerts, bank),
         "unusual": unusual(week, usual) | {"same_labels": same_labels(sample, week)},
-        "opinions": opinions(paid[paid.is_alert & (paid.event_time >= at(FIRST_NEW))]),
+        "opinions": opinions(new_alerts),
         "similar": similar_cases(similar.merge(paid, on="payment_id")),
         "patterns": patterns(outputs["find_patterns"], facts["patterns"], paid),
         "rules": {
@@ -185,6 +191,52 @@ def measured(bank: int) -> dict[str, Any]:
         "rules_of_thumb": thumbs(facts["rules_of_thumb"]["rules"], week),
         "importance": importance(facts["importance"]["details"]),
         "what_if": what_if(week, usual),
+    }
+    create(f"cases_{bank}", remove=True)
+    return found
+
+
+def orders(alerts: pd.DataFrame, bank: int) -> dict[str, Any]:
+    """What an analyst finds who decides the first cases of the list each evening.
+
+    The alerts of the day join the list. A case leaves it with a decision, with the report of the
+    cardholder, or after a week.
+    """
+    told = Reports.concat([Simulation(seed=bank).reports(day) for day in DAYS])
+    told = {one["payment_id"]: one["reported_at"] for one in told.messages()}
+    reported = pd.to_datetime(alerts.payment_id.map(told), utc=True, format="ISO8601")
+    first = at(FIRST_NEW)
+    begins = (alerts.event_time - first).dt.days.to_numpy()
+    ends = np.minimum(begins + OPEN_DAYS, (reported - first).dt.days.fillna(np.inf).to_numpy())
+    columns = {"probability": alerts.fraud_probability, "expected_loss": alerts.expected_loss}
+    cases = pd.DataFrame({"event_time": alerts.event_time, **columns}).to_dict("records")
+    for one in cases:
+        one["level"] = level(one["probability"]).name
+    is_high = np.array([one["level"] == "high" for one in cases])
+    stolen, amounts = alerts.stolen.to_numpy(), alerts.amount.to_numpy()
+
+    def found(key: Any, most: int) -> dict[str, int]:
+        ranked = np.array(sorted(range(len(cases)), key=lambda place: key(cases[place])))
+        decided = np.zeros(len(cases), bool)
+        for evening in range(DAYS.stop - FIRST_NEW):
+            is_open = (begins <= evening) & (ends > evening) & ~decided
+            decided[ranked[is_open[ranked]][:most]] = True
+        return {
+            "decided": int(decided.sum()),
+            "fraud": int((decided & stolen).sum()),
+            "euros": int(amounts[decided & stolen].sum()),
+            "high": int((decided & is_high).sum()),
+        }
+
+    return {
+        "days": DAYS.stop - FIRST_NEW,
+        "alerts": len(cases),
+        "fraud": int(stolen.sum()),
+        "euros": int(amounts[stolen].sum()),
+        "high": int(is_high.sum()),
+        "reviews": {
+            f"{most}": {name: found(key, most) for name, key in KEYS.items()} for most in REVIEWS
+        },
     }
 
 
@@ -222,7 +274,8 @@ def same_labels(sample: pd.DataFrame, week: pd.DataFrame) -> dict[str, float]:
     for trees in TREES:
         labels = []
         for seed in (1, 2):
-            forest = IsolationForest(trees, max_samples=256, random_state=seed).fit(table)
+            forest = IsolationForest(n_estimators=trees, max_samples=256, random_state=seed)
+            forest.fit(table)
             scores = -forest.score_samples(later)
             labels.append(scores > np.quantile(scores, 1 - LABELLED))
         found[f"{trees}"] = float((labels[0] & labels[1]).sum() / labels[0].sum())

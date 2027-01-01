@@ -1,8 +1,9 @@
 """The most unusual payments of the newest day that the scorecard let pass.
 
 An analyst who looks at a few of them each day sees what nobody asks about. Fraud of a new kind
-has no reports yet, and the scorecard cannot know it. Most of these payments are genuine: in a
-test over 21 days, four of 1,000 unusual payments with a low score were fraud.
+has no reports yet, and the scorecard cannot know it. Most of these payments are genuine: at six
+simulated banks 29 of 8,782 were fraud, nine times the share of the other payments without an
+alert (`unusual` in benchmarks/results/cases.json).
 """
 
 import pandas as pd

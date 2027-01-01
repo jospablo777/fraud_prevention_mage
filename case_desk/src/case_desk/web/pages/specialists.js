@@ -59,7 +59,7 @@ function Importance() {
             ...${withTip(() => html`<${Tip} title=${`${NAMES[one.feature]}, ${title}`} rows=${[{ value: `${one.places[name]}`, name: "place of 17" }, { value: decimal(one.sizes[name]), name: "size" }]} note=${says} />`)}>${one.places[name]}</span></td>`)}
           <td>${one.agree ? html`<span class="pill">all agree</span>` : ""}</td></tr>`)}</tbody></table></div>
       <${Note} sources=${[SOURCES.fstr, SOURCES.breiman, SOURCES.sage, SOURCES.treeshap]}>
-        Each list answers another question. Points and SHAP say what moves the scores, and the lists of the loss say what makes them right. A detail that is high in one list and low in another can move many scores without making them better, such as the amount.
+        Each list answers another question. Points and SHAP say what moves the scores, and the lists of the loss say what makes them right. A detail that is high in one list and low in another can move many scores without making them better.
         Details that carry the same news, such as the amount and its multiple of the usual one, share their places between them.
       <//>
     </section>
@@ -73,7 +73,7 @@ function PairList({ title, rows, text }) {
   const most = Math.max(...rows.map((one) => one.size));
   return html`<section class="card"><h2>${title}</h2><p class="soft">${text}</p>
     <div class="shifts wide">${rows.map((one) => html`<div key=${one.features.join()}><span>${NAMES[one.features[0]]} × ${NAMES[one.features[1]].toLowerCase()}</span><span class="track plain"><i class="blue" style=${{ width: `${(100 * one.size) / most}%` }} /></span><b class="number">${decimal(one.size, 2)}</b></div>`)}</div>
-    <${Note} sources=${[SOURCES.treeshap, SOURCES.ga2m]}>Pairs are rarely as strong as single details. Both models find the device and the history of the card together more telling than each of them alone.<//></section>`;
+    <${Note} sources=${[SOURCES.treeshap, SOURCES.ga2m]}>Pairs are rarely as strong as single details. In the second model, the channel and the time with the device belong together, because only online payments tell the device.<//></section>`;
 }
 
 // --- Every alert as a dot ---
@@ -187,7 +187,7 @@ function Swarm() {
         }}
       <//>
       <div class="row"><${Button} kind="small" action=${() => setAll(!all)}>${all ? "Show the ten strongest" : "Show all 17 details"}<//></div>
-      <${Note} sources=${[SOURCES.treeshap]}>The chart is called a beeswarm. Here the dots are the points of the scorecard itself, so no method had to estimate them. Shades tell where a value lies among all payments, because amounts and ages have no common scale.<//>
+      <${Note} sources=${[SOURCES.beeswarm]}>The chart is called a beeswarm. Here the dots are the points of the scorecard itself, so no method had to estimate them. Shades tell where a value lies among all payments, because amounts and ages have no common scale.<//>
     </section>`;
 }
 
@@ -317,8 +317,8 @@ const LEFT_OUT = [
   ["A range of error from virtual ensembles", "The range held the true probability in only 16 to 18 of 100 payments. A narrow range that is wrong would mislead more than none."],
   ["Shapley interactions per case", "CatBoost needs about 4 seconds for a single case. The pairs of the scorecard say the same for its own score at once."],
   ["Forced directions", "A second model that may only lower the risk with age, and so on, lost 0.06 of its average precision of 0.81."],
-  ["Groups by the reasons", "Groups of fraud by their Shapley values changed from one sample to the next. Groups by the details stayed the same."],
-  ["A probability from similar cases", "The 20 nearest cases were a worse estimate than the score, with a Brier score of 0.106 against 0.068. They are examples to read."],
+  ["Groups by the reasons", "Groups of fraud by their Shapley values changed from one sample to the next. Groups by the details stayed nearly the same."],
+  ["A probability from similar cases", "The 20 nearest cases were a worse estimate than the score, with a Brier score of 0.099 against 0.080 at six simulated banks. They are examples to read."],
   ["Object importance in the daily work", "The plain distance between label and prediction found wrong labels as well, without the 35 seconds."],
 ];
 

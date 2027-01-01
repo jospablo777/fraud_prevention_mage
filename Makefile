@@ -1,19 +1,19 @@
 # The commands of the project. `make` alone lists them.
 
 RUFF := ruff@0.17.8
-PROJECTS := data_synthesizer fraud_prevention_pipeline risk_viewer model_watch ml_and_experimentation
+PROJECTS := data_synthesizer fraud_prevention_pipeline risk_viewer model_watch case_desk \
+	ml_and_experimentation
 # These have tests that need a PostgreSQL. Without one, pytest skips them.
-WITH_POSTGRES := fraud_prevention_pipeline risk_viewer model_watch
+WITH_POSTGRES := fraud_prevention_pipeline risk_viewer model_watch case_desk
 STACK := docker compose --profile bench
 ML := uv run --directory ml_and_experimentation fraud-ml
-MONITOR := uv run --project fraud_prevention_pipeline --with-editable ./data_synthesizer \
-	python benchmarks/monitor.py
+EXPERIMENT := uv run --project fraud_prevention_pipeline --with-editable ./data_synthesizer python
 
 .DEFAULT_GOAL := help
 
 ##@ Run the system
-.PHONY: up down clean logs scenario check bench bench-monitor
-up:  ## build and start everything, then open http://127.0.0.1:8501 and :8502
+.PHONY: up down clean logs scenario check bench bench-monitor bench-cases
+up:  ## build and start everything, then open http://127.0.0.1:8501, :8502 and :8503
 	docker compose up --build --detach --wait
 down:  ## stop it and keep its data
 	$(STACK) down
@@ -30,7 +30,9 @@ check:  ## compare every stored row with the simulation
 bench:  ## measure speed, memory and crashes on a second stack
 	uv run benchmarks/run.py
 bench-monitor:  ## measure how soon the monitoring finds each change (20 minutes)
-	$(MONITOR)
+	$(EXPERIMENT) benchmarks/monitor.py
+bench-cases:  ## measure what the case analysis adds to a score (4 minutes)
+	$(EXPERIMENT) benchmarks/cases.py
 
 ##@ Change the code
 .PHONY: editor lint format test test-postgres test-web $(PROJECTS)
@@ -70,8 +72,9 @@ train:  ## train the scorecard on simulated days (13 minutes)
 	$(ML) example
 study:  ## repeat the test on other banks and harder fraud (an hour)
 	$(ML) study
-example:  ## compute the results that the tests of Model watch show
-	$(MONITOR) --example
+example:  ## compute the results that the tests of both web apps show
+	$(EXPERIMENT) benchmarks/monitor.py --example
+	$(EXPERIMENT) benchmarks/cases.py --example
 figures:  ## draw the charts and diagrams of the documentation
 	uv run docs/figures/charts.py
 	uv run docs/figures/diagrams.py

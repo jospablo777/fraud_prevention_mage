@@ -3,7 +3,7 @@
 Each query sees the newest version of the table. On the 1.4 million payments of 30 days, the
 slowest one here takes 50 ms with two threads, so nothing has to be prepared for it.
 
-Source: DuckDB, Delta extension, https://duckdb.org/docs/stable/core_extensions/delta
+Source: DuckDB, Delta extension, https://duckdb.org/docs/2.0/core_extensions/delta.html
 """
 
 from __future__ import annotations

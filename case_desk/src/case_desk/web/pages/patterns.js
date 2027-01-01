@@ -124,8 +124,8 @@ function Kind({ one, bars, days, onDesign }) {
         <div><h3>Goods</h3>${main(one.categories).map(([name, part]) => html`<p key=${name}>${said(name)} <b>${share(part, 0)}</b></p>`)}</div>
         <div><h3>Examples</h3>${one.examples.map((id) => html`<p key=${id}><${To} href=${address("", { case: id, pattern: null, view: null })}><code>${id}</code><//></p>`)}</div>
       </div>
-      <${Note} sources=${[SOURCES.kmeans, SOURCES.clustering]}>
-        The groups come from the details themselves, scaled by their spread and grouped with k-means. Two halves of the fraud led to nearly the same groups, with an adjusted Rand index of 0.80 to 0.93. Equal groups have 1, and groups by chance have 0.
+      <${Note} sources=${[SOURCES.kmeans, SOURCES.clustering, SOURCES.rand]}>
+        The groups come from the details themselves, scaled by their spread and grouped with k-means. At six simulated banks, two halves of the fraud led to similar groups, with an adjusted Rand index of 0.75 to 0.90. Equal groups have 1, and groups by chance have 0.
         Groups by the reasons of the score were tried first and did not stay the same from one week to the next. "Look alike" counts all payments within the reach of a group, and for small payments at home that is a third of the bank.
       <//>
     </section>`;

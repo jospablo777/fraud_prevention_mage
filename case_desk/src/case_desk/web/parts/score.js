@@ -64,7 +64,7 @@ export function Score({ data }) {
         <p class="bots"><${Icon} name="bot" /><span>The rule for bots flagged it too: its device paid with <b>${many(bots.cards, "card")}</b> within an hour.</span></p>`}
       <${Note} sources=${[SOURCES.hoffrage, SOURCES.radar, SOURCES.wcag]}>
         The score is a probability. Of the payments with a score of 20%, about 20% are fraud, which the tests of the scorecard checked.
-        The three levels have the colors, the order and the limits of the dashboard. Twenty-four physicians understood counts such as "95 of 100" better than percentages.
+        The three levels have the colors, the order and the limits of the dashboard. The dots show counts because they are easier to understand: in a study, 16 of 24 physicians found the right answer from counts, and 1 of 24 from probabilities.
       <//>
     </section>`;
 }

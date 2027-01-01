@@ -64,7 +64,7 @@ function Editor({ rule, bars, onChange }) {
           <option value="">Add a condition …</option><${Options} without=${rule.map((one) => one.feature)} /></select>`}
       <${Note} sources=${[SOURCES.milo]}>
         The charts show where a detail separates reported fraud from other payments, and the shaded part is what the condition lets through.
-        In a study with fraud analysts of a credit card company, suggestions for rules saved about half of the time that it took to refine them.
+        In a study with eight fraud experts, a system that suggested changes cut the time to refine a rule from 4 or 5 minutes to 50 seconds, and the rules made fewer errors.
       <//>
     </section>`;
 }
