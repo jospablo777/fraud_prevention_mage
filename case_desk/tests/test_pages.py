@@ -453,16 +453,23 @@ def test_an_alert_of_an_older_scorecard_says_where_the_changes_start(
 
 
 def test_the_page_says_so_when_the_server_is_gone(browser, site) -> None:
-    """The last data stays, and a message tells why nothing new comes."""
+    """The last data stays, and a message tells why nothing new comes.
+
+    The queue and the case have addresses of their own. One click asks for both again.
+    """
     with visitor(browser, site, is_cut=True) as open_page:
         page = open_page("/")
         page.clock.install()
         page.reload()
-        expect(rows(page).first).to_be_visible()
+        expect(page.locator("#change")).to_be_visible()
         warning = page.get_by_role("alert")
         expect(warning).to_have_count(0)
         page.context.set_offline(True)
-        page.clock.fast_forward(20_000)
+        with (
+            page.expect_event("requestfailed", lambda request: "/api/queue" in request.url),
+            page.expect_event("requestfailed", lambda request: "/api/cases/" in request.url),
+        ):
+            page.clock.fast_forward(20_000)
         expect(warning).to_contain_text("The server of this page does not answer")
         expect(rows(page).first).to_be_visible()
         assert problems(page) == []

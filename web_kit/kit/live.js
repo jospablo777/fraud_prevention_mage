@@ -85,7 +85,14 @@ function entryOf(url) {
   return known.get(url);
 }
 
-/** Loads an address again, for everybody who shows it. Without news nothing is drawn again. */
+/** The addresses on this page whose last request failed. */
+const failing = () => [...known.values()].filter((entry) => entry.error && entry.watchers.size);
+
+/**
+ * Loads an address again, for everybody who shows it. Without news nothing is drawn again.
+ * When an address answers again after a failure, the others that failed are asked as well.
+ * Some of them would wait five minutes for their next turn.
+ */
 export function refresh(url) {
   const entry = entryOf(url);
   const show = () => entry.watchers.forEach((watcher) => watcher());
@@ -96,7 +103,10 @@ export function refresh(url) {
         if (!same) Object.assign(entry, { data: content, tag });
         Object.assign(entry, { error: null, loaded: Date.now() });
         if (!same || failed) show();
-        if (failed) worried.forEach((watcher) => watcher());
+        if (failed) {
+          worried.forEach((watcher) => watcher());
+          failing().forEach((other) => refresh(other.url));
+        }
       },
       (error) => {
         entry.error = error;
@@ -119,7 +129,7 @@ export async function reload(url) {
 /** What a page shows although its last request failed. A part without any data says so itself. */
 export function useTrouble() {
   useWatched(worried);
-  return [...known.values()].find((entry) => entry.error && entry.data !== undefined && entry.watchers.size);
+  return failing().find((entry) => entry.data !== undefined);
 }
 
 /**
