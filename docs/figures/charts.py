@@ -509,6 +509,162 @@ def crash(theme: Theme) -> Figure:
     return figure
 
 
+# The changes of the lab in the order of docs/monitoring-lab.md
+FAMILIES = (
+    (
+        "Data drift",
+        (
+            ("online_shopping", "Shopping moves online"),
+            ("price_rise", "Prices rise"),
+            ("travel_season", "The holidays begin"),
+            ("new_customers", "New customers arrive"),
+        ),
+    ),
+    (
+        "Concept drift",
+        (
+            ("careful_fraudsters", "Fraudsters learn"),
+            ("remote_access", "A new kind of fraud"),
+            ("game_credits", "A new habit"),
+        ),
+    ),
+    ("Label shift", (("fraud_wave", "A wave of fraud"),)),
+    (
+        "Broken data",
+        (("missing_devices", "Devices go missing"), ("amounts_in_cents", "Cents for euros")),
+    ),
+    (
+        "Trouble with the labels",
+        (("slow_reports", "Reports pile up"), ("lost_reports", "Reports get lost")),
+    ),
+)
+
+
+def monitoring_study() -> dict[str, Any]:
+    return json.loads((RESULTS / "monitoring.json").read_text())
+
+
+@chart
+def detection(theme: Theme) -> Figure:
+    """On which day the monitoring named the cause of each change, for six banks."""
+    changes = {
+        (row["kind"], row["shape"], row["strength"]): row["days"]
+        for row in monitoring_study()["changes"]
+    }
+    figure, (left, right) = panels(1, 2, height=7.6, head=0.95, sharey=True, width_ratios=(1, 0.62))
+    never = 16
+    tints = (1.0, 0.6, 0.32) if theme.name == "light" else (1.0, 0.68, 0.46)
+    names, y = [], 0.0
+    for family, kinds in FAMILIES:
+        at = {"transform": left.get_yaxis_transform(), "ha": "right", "va": "center"}
+        left.text(-0.019, y - 0.76, family, weight="bold", size=10, color=theme.soft, **at)
+        for kind, title in kinds:
+            names.append((y, title))
+            for offset, strength, tint in zip(
+                (-0.27, 0, 0.27), (1.0, 0.5, 0.25), tints, strict=True
+            ):
+                _bubbles(theme, left, y + offset, changes[kind, "sudden", strength], tint, never)
+            _bubbles(theme, right, y, changes[kind, "gradual", 1.0], 1.0, never)
+            y += 1
+        y += 0.72
+    for axes, title in ((left, "Starts on one day"), (right, "Grows for 14 days")):
+        axes.set(title=title, xlim=(0.2, 17), ylim=(y - 1.1, -1.05))
+        axes.set_xticks([1, 3, 5, 7, 9, 11, 13, never], [*range(1, 14, 2), "not\nfound"])
+        axes.set_xlabel("Day of the first right verdict", x=0.42)
+        axes.axvline(15, color=theme.axis, lw=1, ls=(0, (2, 3)))
+        axes.grid(visible=False, axis="y")
+    left.set_yticks([place for place, _ in names], [title for _, title in names])
+    left.tick_params(axis="y", labelcolor=theme.ink)
+    handles = [
+        mpl.lines.Line2D(
+            [], [], ls="", marker="o", ms=9, color=theme.blue, alpha=tint, mec="none", label=name
+        )
+        for name, tint in zip(("full strength", "half", "a quarter"), tints, strict=True)
+    ]
+    handles += [
+        mpl.lines.Line2D(
+            [], [], ls="", marker="o", ms=_wide(banks), color=theme.gray, mec="none", label=name
+        )
+        for banks, name in ((1, "one bank"), (6, "six banks"))
+    ]
+    figure.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.2, 1.0),
+        ncols=5,
+        frameon=False,
+        handletextpad=0.3,
+        columnspacing=1.6,
+        labelcolor=theme.ink,
+    )
+    figure.subplots_adjust(left=0.215, wspace=0.08, bottom=0.095)
+    return figure
+
+
+def _wide(banks: int) -> float:
+    """The width of a dot in points. Its area grows with the number of banks."""
+    return 4.6 * banks**0.5
+
+
+def _bubbles(
+    theme: Theme, axes: Axes, y: float, days: Sequence[int | None], tint: float, never: float
+) -> None:
+    for day in set(days):
+        axes.plot(
+            never if day is None else day,
+            y,
+            marker="o",
+            ms=_wide(list(days).count(day)),
+            color=theme.blue,
+            alpha=tint,
+            mec="none",
+        )
+
+
+@chart
+def estimate(theme: Theme) -> Figure:
+    """The recall that the scores promise, the one of the reports and the true one."""
+    study = monitoring_study()
+    rows = [("Nothing changes", study["calm"])]
+    full = {
+        row["kind"]: row
+        for row in study["changes"]
+        if (row["shape"], row["strength"]) == ("sudden", 1)
+    }
+    rows += [(title, full[kind]) for _, kinds in FAMILIES for kind, title in kinds]
+    figure, axes = panels(1, 1, height=5.0, head=0.45)
+    for place, (_, row) in enumerate(rows):
+        truth, promised = row["model"]["recall"], row["seen"]["estimated_recall"]
+        told = row["seen"]["share_with_alert"]
+        axes.plot([truth, promised], [place, place], color=theme.axis, lw=THIN, zorder=1)
+        axes.plot(truth, place, "o", ms=9, color=theme.gray, mec=theme.surface, zorder=2)
+        if row["seen"]["cards_reported"] > 0.2:
+            axes.plot(told, place, "D", ms=7, color=theme.orange, mec=theme.surface, zorder=3)
+        axes.plot(promised, place, "o", ms=9, color=theme.blue, mec=theme.surface, zorder=4)
+    axes.set(xlim=(-0.015, 1), ylim=(len(rows) - 0.4, -0.6))
+    axes.set_yticks(range(len(rows)), [title for title, _ in rows])
+    axes.tick_params(axis="y", labelcolor=theme.ink)
+    axes.xaxis.set_major_formatter(percent)
+    axes.set_xlabel("Share of the fraud that the scorecard finds")
+    axes.grid(visible=False, axis="y")
+    marks = (("true", "o", theme.gray), ("estimated from the scores", "o", theme.blue))
+    marks += (("among the reported cards", "D", theme.orange),)
+    figure.legend(
+        handles=[
+            mpl.lines.Line2D([], [], ls="", marker=mark, ms=8, color=color, mec="none", label=name)
+            for name, mark, color in marks
+        ],
+        loc="upper left",
+        bbox_to_anchor=(0.2, 1.0),
+        ncols=3,
+        frameon=False,
+        handletextpad=0.3,
+        labelcolor=theme.ink,
+    )
+    figure.subplots_adjust(left=0.215)
+    return figure
+
+
 def panels(
     rows: int, columns: int, height: float, head: float = 0.72, **how: Any
 ) -> tuple[Figure, Any]:
