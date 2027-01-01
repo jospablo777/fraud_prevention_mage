@@ -70,7 +70,7 @@ The points are the explanation. Boosted trees need a second method, such as SHAP
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/importance-dark.svg">
-  <img alt="Mean size of the points of the ten strongest parts. Days with the device, the channel and the category lead." src="images/charts/importance-light.svg">
+  <img alt="Mean size of the points of the ten strongest parts. Time with the device, the channel and the category lead." src="images/charts/importance-light.svg">
 </picture>
 
 ### From points to percentage points

@@ -310,8 +310,8 @@ def curves(theme: Theme) -> Figure:
     # A new relation has zero days. The logarithm has no place for them, so they go to the left.
     ages = ([3.6e-5, 1 / 1440, 1 / 24, 1, 14], ["new", "1 min", "1 h", "1 d", "14 d"])
     chosen = (
-        ("device_days", "Days with the device", 2.6e-5, 14, *ages),
-        ("shop_days", "Days with the shop", 2.6e-5, 14, *ages),
+        ("device_days", "Time with the device", 2.6e-5, 14, *ages),
+        ("shop_days", "Time with the shop", 2.6e-5, 14, *ages),
         (
             "hour_share",
             "Share of the time of day",

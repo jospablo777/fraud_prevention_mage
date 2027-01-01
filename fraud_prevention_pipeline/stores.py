@@ -36,12 +36,12 @@ BINS: dict[str, tuple[float, ...]] = {
     "same_amount_1h": (2, 3, 4, 5),
     "minutes_since_last": (1, 5, 15, 60, 360, 1440, 4320, 10080),
     "travel_kmh": (1, 10, 50, 100, 300, 900),
-    "shop_days": (0.001, 1, 3, 7, 14, 21, 30),
-    "device_days": (0.001, 1, 3, 7, 14, 21, 30),
-    "country_days": (0.001, 1, 3, 7, 14, 21, 30),
+    "shop_days": (0.001, 1, 3, 7, 14),
+    "device_days": (0.001, 1, 3, 7, 14),
+    "country_days": (0.001, 1, 3, 7, 14),
     "category_share": (0.05, 0.1, 0.2, 0.3, 0.5),
     "hour_share": (0.05, 0.1, 0.15, 0.2, 0.3),
-    "history_days": (1, 3, 7, 14, 21, 30),
+    "history_days": (1, 3, 7, 14),
     SCORE: (0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3),
 }
 MISSING = ("minutes_since_last", "travel_kmh", "device_days")
