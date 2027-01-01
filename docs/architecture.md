@@ -137,7 +137,7 @@ The Delta table is written in batches and read in large pieces: charts, distribu
 
 A monitor must not slow down or stop what it watches, and neither must a model that only adds a view. Four rules follow for the monitoring and for the case analysis:
 
-- Each has its own container, image and memory limit. If its libraries need 1.2 GB for a moment, the scores do not notice.
+- Each has its own container, image and memory limit. If its libraries need 1 GB for a moment, the scores do not notice.
 - Both read what the stream has stored: the Delta table, mounted read-only, and the alerts and reports in PostgreSQL. No block of the stream calls them or waits for them.
 - Each writes to its own schema only.
 - Both explain a score with the function that made it, because all images contain the same [scorecard.py](../fraud_prevention_pipeline/scorecard.py).

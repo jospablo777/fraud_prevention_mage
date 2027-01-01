@@ -22,8 +22,8 @@ The streams score a payment within milliseconds and must not stop. The monitorin
 
 | Option | For | Against |
 | --- | --- | --- |
-| More pipelines in the scoring service | one container less | One image for both had 2.4 GB in place of 645 MB. An analysis that runs out of memory stops the scores |
-| A second MageML service | own image, own memory limit, own releases | up to 1.2 GB of memory while it fits its monitors |
+| More pipelines in the scoring service | one container less | The image of the scoring would grow from 0.5 to at least 1.6 GB. An analysis that runs out of memory would stop the scores |
+| A second MageML service | own image, own memory limit, own releases | up to 1 GB of memory while it fits its monitors |
 | A program with its own scheduler | free choice of tools | a second way to schedule, log, repeat and test next to MageML |
 
 [pyproject.toml](../fraud_prevention_pipeline/pyproject.toml) has a group of libraries per service, and the [Dockerfile](../fraud_prevention_pipeline/Dockerfile) a target per service. Both services share the modules for features and scores, so the monitoring explains a score with the function that made it. It reads the Delta table and the reports of fraud, writes to a schema of its own, and the scoring never waits for it.
@@ -171,7 +171,7 @@ The dashboard runs on Streamlit. A page for the monitoring could have become ano
 | The pages of Evidently | come with the library | They show the reports of Evidently, and neither reports of fraud nor causes |
 | A web app with a small API | free layout, instant response, 85 kB of scripts in total | The project has to write and test the pages itself |
 
-The server is a FastAPI program that reads tables. It needs no pandas and no library of the monitoring, and takes 253 MB as an image. The pages are JavaScript modules with [Preact](https://preactjs.com), which "fully supports building applications without" a build step [[8](#references)]. The browser loads the files as they are in the folder. Nobody needs Node.js to change them, and there is no bundle to keep in step with its source.
+The server is a FastAPI program that reads tables. It needs no pandas and no library of the monitoring, and its image has 198 MB. The pages are JavaScript modules with [Preact](https://preactjs.com), which "fully supports building applications without" a build step [[8](#references)]. The browser loads the files as they are in the folder. Nobody needs Node.js to change them, and there is no bundle to keep in step with its source.
 
 One app holds the monitor and the lab. Two would show the same timeline twice, and a lesson is about looking from one to the other. In the code they are apart: without the address of a simulator the pages of the lab do not exist.
 
@@ -313,9 +313,9 @@ The Case desk shows more than a score: whether a payment is unusual, what other 
 | Option | For | Against |
 | --- | --- | --- |
 | The stream adds the answers to each alert | They arrive together | Every payment would wait for models that no decision needs |
-| The app computes them on request | nothing to store | Every visitor would wait. The app would carry scikit-learn and CatBoost, which makes 1.58 GB in place of 542 MB |
+| The app computes them on request | nothing to store | Every visitor would wait. The app would carry scikit-learn and CatBoost. The image with them has 1.21 GB, and that of the app 418 MB |
 | More pipelines in the monitoring | one container less | Its pipelines run one after the other, so an alert would wait until the verdicts on a day are finished |
-| A third MageML service | own image, own memory limit, own releases | up to 610 MB of memory. In a test, half of the answers came within 26 seconds of the alert, and the last of 78 after 93 |
+| A third MageML service | own image, own memory limit, own releases | up to 650 MB of memory. In a test, half of the answers came within 26 seconds of the alert, and the last of 78 after 93 |
 
 The service `case-analysis` is exported from the same project as the other two. It needs no queue of tasks. `explain_cases` starts every minute and asks PostgreSQL for alerts without a row in `analysis.cases`, so after a pause it finds what it missed. Without this service the Case desk still has every case with its score, its reasons and its what-ifs, and names the answers that are missing.
 

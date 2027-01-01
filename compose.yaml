@@ -168,8 +168,8 @@ services:
       MAGE_SERVICE_TOKEN: ${SERVICE_TOKEN:-local-only}
       MAGE_SERVICE_READ_TOKEN: ${SERVICE_READ_TOKEN:-local-only-read}
       MAGE_SERVICE_SCHEDULES: "on"
-      # One worker runs the pipelines one after the other. It is replaced after 60 blocks,
-      # which gives back the 0.8 GB that fitting the reference took.
+      # One worker runs the pipelines one after the other. Fitting the reference takes up to
+      # 1 GB. The worker is replaced after 60 blocks, and the new one needs 0.4 GB.
       MAGE_SERVICE_PYTHON_WORKERS: "1"
       MAGE_SERVICE_PYTHON_MAX_BLOCKS: "60"
       MAGE_SERVICE_KEEP_OUTPUTS: "off"
@@ -343,6 +343,9 @@ services:
       - ./data_synthesizer/src:/simulator:ro
       - ./scenarios:/scenarios:ro
       - ./fraud_prevention_pipeline:/pipeline/fraud_prevention_pipeline:ro
+    # The image asks for a page of the dashboard, which does not run here.
+    healthcheck:
+      disable: true
     mem_limit: 1g
     oom_score_adj: 1000
 

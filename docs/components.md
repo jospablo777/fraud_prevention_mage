@@ -6,20 +6,20 @@ The C4 model of Simon Brown describes software on four levels: system context, c
 
 | Component | Built with | Image | Memory, at most | Keeps |
 | --- | --- | ---: | ---: | --- |
-| [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 335 MB | 260 MB | its clock and its changes, in Kafka |
+| [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 269 MB | 300 MB | its clock and its changes, in Kafka |
 | [Kafka](#kafka) | Apache Kafka 4.4 | as published | 580 MB | the messages of a day |
-| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 645 MB | 820 MB | the profile of every card |
-| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 2.07 GB | 670 MB | the days of the test and the fitted monitors |
-| [The case analysis](#the-case-analysis) | MageML, scikit-learn, CatBoost | 1.58 GB | 610 MB | its runs of two days |
-| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 130 MB | alerts, reports, decisions, verdicts |
+| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 498 MB | 870 MB | the profile of every card |
+| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 1.63 GB | 1.03 GB | the days of the test and the fitted monitors |
+| [The case analysis](#the-case-analysis) | MageML, scikit-learn, CatBoost | 1.21 GB | 650 MB | its runs of two days |
+| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 160 MB | alerts, reports, decisions, verdicts |
 | [The table of scored payments](#the-table-of-scored-payments) | Delta Lake | files | | 30 days of payments |
-| [The Case desk](#the-case-desk) | FastAPI, Preact, DuckDB | 542 MB | 300 MB | nothing |
-| [The dashboard](#the-dashboard) | Streamlit, DuckDB | 994 MB | 400 MB | nothing |
-| [Model watch](#model-watch) | FastAPI, Preact | 253 MB | 70 MB | nothing |
+| [The Case desk](#the-case-desk) | FastAPI, Preact, DuckDB | 418 MB | 300 MB | nothing |
+| [The dashboard](#the-dashboard) | Streamlit, DuckDB | 772 MB | 420 MB | nothing |
+| [Model watch](#model-watch) | FastAPI, Preact | 198 MB | 90 MB | nothing |
 | [The training](#the-training) | Polars, InterpretML, CatBoost | none | | files in Git |
 | [The check](#the-check) | the code of the others | that of the dashboard | | nothing |
 
-The memory is the largest amount that Docker measured during two first starts with 28 and 42 days of history, with every page of the three apps opened, and during a skip of two weeks. The peaks do not come together: all containers needed 3.2 GB at the same moment.
+The size of an image is the sum of its layers. `docker images` shows about 30% more if Docker keeps the compressed layers too. The memory is the largest amount in several runs, measured 14 times a second: first starts with up to 42 days of history, every page of the three apps opened, several visitors on the page of the bank, and a skip of two weeks. The peaks do not come together. All containers needed 3.2 GB at the same moment at most, and 2.8 GB once they had caught up.
 
 ## The simulated bank
 
@@ -53,6 +53,8 @@ Everything can be asked and changed over HTTP. http://127.0.0.1:8000/docs docume
 | `/scenarios`, `/scenario` | [files](monitoring-lab.md#change-the-bank-with-a-file) that describe a bank and its changes |
 | `/world`, `/preview`, `/days/{day}`, `/cardholders/{card}` | the bank, a day and a person. They compute and change nothing |
 | `/health`, `/metrics` | Docker and Prometheus |
+
+A preview, a day and a person each need the memory for whole days of payments. They share one thread, so visitors wait for each other. With twelve of them at once the last picture came after 1.9 seconds and the container used 237 of its 384 MB. Before, each request had a thread of its own, and twelve at once ended the container. A preview may have up to 150,000 payments a day, three times as many as the standard bank, which takes 303 MB.
 
 [The simulated bank](simulation.md) explains the people, and [the lab](monitoring-lab.md) the changes.
 
@@ -141,7 +143,7 @@ Six blocks of `judge_days` measure independently of each other: `check_data`, `c
 
 The volume `monitoring` keeps the payments of the test days as a Parquet file and the fitted monitors of NannyML. If it gets lost, `set_reference` makes both again from the lake, as long as the lake still has these days.
 
-One Python process runs all pipelines, one after the other, and MageML replaces it after 60 blocks. That gives back the 0.8 GB that the fitting takes. DuckDB may use 400 MB and two threads.
+One Python process runs all pipelines, one after the other, and MageML replaces it after 60 blocks. The fitting takes up to 1 GB, and a new process needs 0.4 GB. DuckDB may use 400 MB and two threads.
 
 When the monitoring stops, payments and alerts go on. The days without a verdict wait, and the next run judges up to 14 of them. [Model watch](#model-watch) shows that the monitor is late or silent.
 
@@ -158,10 +160,10 @@ The container `analysis` holds a third service from the same project. It prepare
 
 | Pipeline | Starts | Works if | Takes |
 | --- | --- | --- | ---: |
-| `explain_cases` | every minute | an alert has no answers yet, or an open case has those of yesterday | 5.3 s |
+| `explain_cases` | every minute | an alert has no answers yet, or an open case has those of yesterday | 5.2 s |
 | `learn_usual` | every minute | a day is over | 8.1 s |
-| `find_patterns` | every minute | a day is over | 2.5 s |
-| `describe_model` | every minute | a day is over, and the closed cases have their answers | 23.8 s |
+| `find_patterns` | every minute | a day is over, and 50 payments were reported as fraud | 2.4 s |
+| `describe_model` | every minute | the same, and the closed cases have their answers | 23.0 s |
 
 The times are medians of six simulated banks ([cases.json](../benchmarks/results/cases.json)), the first one for the alerts of four weeks. As in the monitoring, a conditional block ends a run that has nothing to do.
 
@@ -196,7 +198,7 @@ One database with four schemas. [schema.sql](../infra/postgres/schema.sql) creat
 | Table | Written by | Read by |
 | --- | --- | --- |
 | `alerts` | `store_alerts` | Case desk, dashboard, case analysis, lab |
-| `fraud_reports` | `store_reports` | Case desk, dashboard, both services, lab |
+| `fraud_reports` | `store_reports` | Case desk, dashboard, monitoring, case analysis, lab |
 | `reviews` | the analysts, through the Case desk or the dashboard | Case desk, dashboard, case analysis |
 | `review_queue`, a view | | dashboard, check |
 | the seven tables of `monitoring` | the monitoring service | Model watch, Case desk, dashboard |
@@ -324,7 +326,7 @@ The same container has two more tests. `docker compose run --rm bench lesson 03-
 | --- | --- | --- |
 | [features.py](../fraud_prevention_pipeline/features.py) | stream, training, case analysis, Case desk, check | a feature has one definition |
 | [scorecard.py](../fraud_prevention_pipeline/scorecard.py) | everything that reads a score | a score means the same everywhere |
-| [explanations.py](../fraud_prevention_pipeline/explanations.py) | stream, both services, Case desk, dashboard | a reason has one wording |
+| [explanations.py](../fraud_prevention_pipeline/explanations.py) | stream, monitoring, case analysis, Case desk, dashboard | a reason has one wording |
 | [risk.py](../fraud_prevention_pipeline/risk.py) | Case desk, dashboard, case analysis, training | a level has the same edges everywhere, and a reason the same size |
 | [stores.py](../fraud_prevention_pipeline/stores.py) | monitoring, case analysis | a day of the bank has the same hours in both |
 | [usual.py](../fraud_prevention_pipeline/usual.py) | case analysis, Case desk | a changed payment is judged by the same forest |
