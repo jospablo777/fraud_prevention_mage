@@ -5,8 +5,9 @@ This project measures the real payments for the simulator, trains the scorecard 
 | Command | What it does | Result |
 | --- | --- | --- |
 | `make calibrate` | downloads the [ULB data set](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud), measures it, and compares simulated payments with it | the simulator's `calibration.json`, three reports |
-| `make train` | simulates 56 days, reviews the labels and trains the models | the scorecard, `model.json`, `example.json`, samples for the pipeline's tests |
+| `make train` | simulates 56 days, reviews the labels and trains the models | the scorecard and its eight versions, the second model, `model.json`, `example.json`, samples for the pipeline's tests |
 | `make study` | repeats the test at other banks, with harder fraud, fewer features and an empty stream | `study.json` |
+| `make tools` | measures what CatBoost's tools for interpretation cost, and compares what they say ([results](../docs/catboost.md)) | `catboost.json` |
 | `make figures` | draws the charts of the documentation from the reports | `docs/images` |
 
 ## Start with the notebook
@@ -28,6 +29,8 @@ uv run --group notebook jupyter lab
 | `recipes.py` | the three candidate models |
 | `costs.py`, `evaluate.py` | the alert rule, and metrics with intervals |
 | `train.py`, `export.py` | the training, and the scorecard as a JSON file |
+| `checks.py` | the eight versions of the scorecard and the second model, and what their answers are worth |
+| `tools.py` | CatBoost's tools for interpretation, compared on the second model |
 | `study.py`, `example.py` | the experiments, and one card step by step |
 | `reports/` | the results, as JSON. Every number in the documentation comes from here |
 | `experiments/original_generator.py` | the measurement of version 1's synthesizer, which needs SDV |

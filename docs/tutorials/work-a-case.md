@@ -78,6 +78,8 @@ Here a card from Rotterdam bought electronics for €1,531 in San José. The sco
 
 The history is the lower chart. Two minutes after the swipe, the card paid €6.30 for transport in San José, and this time with its chip. A day later it bought groceries there. So the card itself is in San José, in the hands of its owner. Mark the payment as genuine, and leave a note for the next analyst.
 
+Travellers are a weak spot of this scorecard. Of their genuine payments in shops abroad 1.1% raise an alert, and 0.03% of the payments in shops at home ([Model card](../model-card.md#limits)).
+
 ## 8. Ask for the truth
 
 A bank would have to wait for a call. The simulator knows every fraud and its scheme. It counts days from 5 January 2026, so the two payments are from day 54 and day 52:

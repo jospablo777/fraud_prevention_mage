@@ -1,16 +1,16 @@
 # Dashboard
 
-A Streamlit app for the analysts. It reads the Delta table with DuckDB, the alerts from PostgreSQL, and the state of the streams from the scoring service. It has what a bank has, and no connection to the simulator. [Model watch](../model_watch) has the controls of the simulated bank, and says what is wrong with the model if something is.
+A Streamlit app that shows the bank live. It reads the Delta table with DuckDB, the alerts from PostgreSQL, and the state of the streams from the scoring service. It has what a bank has, and no connection to the simulator. Two other apps go deeper: the [Case desk](../case_desk) into one alert, and [Model watch](../model_watch) into the state of the model. Model watch also has the controls of the simulated bank.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/images/screenshots/review-dark.png">
-  <img alt="The review queue. An online payment of 3,002.35 euros in Cape Town has a probability of fraud of 98.0%, shown in red on a traffic light. Bars show how many percentage points each reason raised or lowered it." src="../docs/images/screenshots/review-light.png">
+  <img alt="The review queue, with the red cases first. An online payment of 1,014.66 euros in Mexico City has a probability of fraud of 99.9%, shown in red on a traffic light. Bars show how many percentage points each reason raised or lowered it." src="../docs/images/screenshots/review-light.png">
 </picture>
 
 | Page | What it answers |
 | --- | --- |
 | Overview | how many payments and alerts there are, and where |
-| Review queue | which cases cost the most, why they were flagged, and what the card did before |
+| Review queue | which cases come first, why they were flagged, and what the card did before |
 | How it decides | what the model has learned, and what it would say about a payment that you invent |
 | Model health | what the monitoring says, how the reports of the last weeks compare with the test, and what another review cost would change |
 | Streams | whether the streams keep up |

@@ -1,19 +1,21 @@
 # Web kit
 
-What the web apps of this project share: colors, type, controls, charts, and a few helpers for data and time. [Model watch](../model_watch) uses it.
+What the two web apps of this project share: colors, type, controls, charts, the server around the pages, and the checks of their tests. [Model watch](../model_watch) and the [Case desk](../case_desk) use it.
 
 A browser loads these files as they are. There is no build step, so an image needs no Node.js, and the file in the browser's debugger is the one in this folder. [Decisions](../docs/decisions.md#model-watch-is-a-web-app-of-its-own) has the reasons.
 
 | File | What it holds |
 | --- | --- |
 | `kit/base.css` | the colors of the light and the dark theme, type, cards, tables, controls |
-| `kit/ui.js` | the frame of a page, cards, figures with a legend and a table, buttons, sliders, dialogs, messages |
+| `kit/ui.js` | the frame of a page (wide or `compact`), cards, figures with a legend and a table, buttons, sliders, dialogs, messages, and notes with sources |
 | `kit/plot.js` | charts in SVG: axes, lines, areas, bars, dots, limits, events, and a cursor with a tip |
 | `kit/scales.js` | the way from data to pixels, and round numbers for an axis |
 | `kit/format.js` | numbers, money and times as people read them |
 | `kit/live.js` | the address of a page as its state, requests, and data that comes again every few seconds |
 | `kit/dom.js` | Preact with `htm`, which writes HTML inside JavaScript |
 | `kit/icons.js`, `kit/vendor/` | files of other people. `vendor.py` fetches them and checks their hashes |
+| `serve.py` | the server: settings, the connection to PostgreSQL, answers with a hash, headers that protect the pages |
+| `testing.py` | the tests: a database with tables from an example, a browser, and the search for what is wrong on a page |
 
 An image takes the folder as a second build context, which [compose.yaml](../compose.yaml) names `kit`. During development the apps read it from here.
 
@@ -21,6 +23,7 @@ An image takes the folder as a second build context, which [compose.yaml](../com
 
 - A chart has one vertical axis. Two measures with different units get two charts.
 - Gray means usual. The states "changed" and "needs attention" have a color, an icon and a word, and no series of a chart uses those colors.
+- Green, amber and red are the levels of risk, and red and green bars raise or lower it. Violet belongs to "unusual", always with a diamond and the word. Blue is for payments and for what is selected, orange for alerts and fraud.
 - Two colors next to each other differ for people with color blindness, in both themes. A script measured their distance.
 - Every chart has a table with its numbers, a name for screen readers, and a cursor that the arrow keys move.
 - A chart with two or more series has a legend.
@@ -42,4 +45,4 @@ The licenses are in `kit/vendor/licenses`. To update a file, change its version 
 make test-web
 ```
 
-Node.js 22 or newer runs the tests of the scales and formats. The tests of the apps open every page in a browser.
+Node.js 22 or newer runs the tests of the scales and formats, and checks the names in every script of both apps. The tests of the apps open every page in a browser.

@@ -14,9 +14,9 @@ You need Docker with 4 GB of memory and Compose 2.17 or newer. `make` is a conve
 | `make logs` | follows the logs |
 | `make check` | compares every stored row with the simulation |
 
-The first start publishes six weeks of payments at once, so that the stream knows its cards. That takes about 90 seconds on a laptop with six processors for Docker. The monitoring then learns what is usual and judges the first two weeks, which it finishes three to four minutes after the start. After that a simulated day passes in 24 minutes.
+The first start publishes six weeks of payments at once, so that the stream knows its cards. That takes about 90 seconds on a laptop with six processors for Docker. The monitoring then learns what is usual and judges the first two weeks, which it finishes three to four minutes after the start. The case analysis has its answers about all alerts after three minutes. From then on a simulated day passes in 24 minutes.
 
-All containers together used 3.0 GB of memory at most, measured with 4 GB for Docker during a first start and a skip of two weeks. `make check` takes another 0.4 GB.
+All containers together used 3.2 GB of memory at most, measured with 4 GB for Docker during a first start, with every page of the apps opened, and during a skip of two weeks. `make check` takes another 0.4 GB.
 
 ## Settings
 
@@ -33,7 +33,7 @@ Copy `.env.example` to `.env` and change what you need. The most useful ones:
 | `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table |
 | `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes |
 | `ALERT_WEBHOOK_URL` | none | address to which every new alarm of the monitoring goes, as `{"text": "..."}` |
-| `DASHBOARD_PORT` and others | 8501 | ports on your computer |
+| `DASHBOARD_PORT` and others | 8501 | ports on your computer. `.env.example` has all of them |
 
 A bank is fixed once its first payment is out. If you change its seed, cards or fraud later, the simulator refuses to go on and says so. Run `make clean` first.
 
@@ -43,17 +43,20 @@ Every port listens on 127.0.0.1 only.
 
 | Where | What you find |
 | --- | --- |
-| http://127.0.0.1:8501 | the dashboard of the analysts |
+| http://127.0.0.1:8501 | the dashboard with the live numbers of the bank |
 | http://127.0.0.1:8502 | Model watch: the [monitoring](monitoring.md) and the [lab](monitoring-lab.md) |
+| http://127.0.0.1:8503 | the [Case desk](interpretation.md), where analysts decide about alerts |
 | http://127.0.0.1:8080 | Kafka UI: topics, messages, consumer groups |
 | http://127.0.0.1:8000/docs | the API of the simulator, to try in the browser |
 | http://127.0.0.1:8000/metrics | counters of the simulator for Prometheus |
 | http://127.0.0.1:8090/metrics | those of the streams |
 | http://127.0.0.1:8091/metrics | those of the monitoring |
+| http://127.0.0.1:8092/metrics | those of the case analysis |
 | http://localhost:6789 | the MageML editor, after `make editor`. Sign in as `admin@admin.com` with the password `admin` |
 
-Two tutorials show how to use them:
+Three tutorials show how to use them:
 
+- [Work a case](tutorials/work-a-case.md) as an analyst, from the list to the decision.
 - [Explore the streaming pipelines](tutorials/pipelines.md) in the editor.
 - [Follow a payment through the system](tutorials/follow-a-payment.md), with the commands for the streams, PostgreSQL and the Delta table.
 
@@ -72,7 +75,7 @@ curl -X PUT http://127.0.0.1:8090/v1/streams/score_payments/broadcast/review_cos
 ## Release a new scorecard
 
 1. Raise `VERSION` in [train.py](../ml_and_experimentation/src/fraud_ml/train.py). The monitoring sets a new reference for each version.
-2. Run `make train`. It writes the scorecard, its report and the samples for the tests.
+2. Run `make train`. It writes the scorecard with its eight versions, the second model, their reports and the samples for the tests.
 3. Compare the results in [model.json](../ml_and_experimentation/reports/model.json) with the committed ones: `git diff ml_and_experimentation/reports`.
 4. Run `make test`.
 5. Run `make up`. It builds the images again and replaces the containers that changed.
@@ -104,6 +107,18 @@ To judge the days again, for example after a change of a limit, delete their ver
 docker compose exec postgres psql -U fraud -d fraud -c "DELETE FROM monitoring.days WHERE day > '2026-03-01'"
 ```
 
+## Housekeeping of the case analysis
+
+Its four pipelines look for work every minute, too. The address for their last runs is that of the monitoring with port 8092.
+
+An open case gets new answers once a day, and keeps its first label "unusual". To have all of them made again, for example after a change of the second model, delete the old ones:
+
+```bash
+docker compose exec postgres psql -U fraud -c "DELETE FROM analysis.cases"
+```
+
+The next run explains up to 4,000 alerts, the open ones first. That took six seconds.
+
 ## When something is wrong
 
 | What you see | Why | What to do |
@@ -112,8 +127,10 @@ docker compose exec postgres psql -U fraud -d fraud -c "DELETE FROM monitoring.d
 | The clock of the simulated bank says "Waits for the scoring" | the scoring service is down or still starting | `docker compose logs scoring` |
 | Model watch says "The monitoring itself has a problem" | its service stopped, or a block raised an error | `docker compose logs monitoring` |
 | Model watch still has no verdict after five minutes | with `HISTORY_DAYS` below 28 the stream knows the cards too little. The monitoring waits until three weeks are over and takes the seven days after them as its reference | skip a week on the page Changes, up to four times |
+| The Case desk says that an answer is not there yet | the case analysis is still at work, or it stopped | wait a minute, then `docker compose logs analysis` |
+| The Case desk has no history of a card | the Delta table does not exist yet, or the payment is older than 30 days | wait until the first payments are stored |
 | The simulator reports "payments of another simulation" | the bank's settings changed, the data did not | `make clean`, or the old settings |
-| A container ends with exit code 137 | Docker ran out of memory | give Docker more of it, or set fewer `CARDS`. After a skip of two weeks, wait for the verdicts before `make check` |
+| A container ends with exit code 137 | Docker ran out of memory | give Docker more of it, or set fewer `CARDS`. After a skip of two weeks, wait for the verdicts before `make check`. Docker starts the container again, except if it ended during a start. Then `make up` does |
 | `scoring` is unhealthy and the log names a block | the code of a block failed, and the stream stopped before the payment | fix it and run `make up`. The stream goes on with the same payment |
 | `refused-payments` fills | a producer breaks the contract | read the reasons in Kafka UI |
 

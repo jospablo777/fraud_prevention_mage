@@ -6,12 +6,12 @@ The C4 model of Simon Brown describes software on four levels: system context, c
 
 | Component | Built with | Image | Memory, at most | Keeps |
 | --- | --- | ---: | ---: | --- |
-| [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 335 MB | 250 MB | its clock and its changes, in Kafka |
-| [Kafka](#kafka) | Apache Kafka 4.4 | as published | 500 MB | the messages of a day |
-| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 645 MB | 800 MB | the profile of every card |
+| [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 335 MB | 260 MB | its clock and its changes, in Kafka |
+| [Kafka](#kafka) | Apache Kafka 4.4 | as published | 580 MB | the messages of a day |
+| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 645 MB | 820 MB | the profile of every card |
 | [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 2.07 GB | 670 MB | the days of the test and the fitted monitors |
 | [The case analysis](#the-case-analysis) | MageML, scikit-learn, CatBoost | 1.58 GB | 610 MB | its runs of two days |
-| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 120 MB | alerts, reports, decisions, verdicts |
+| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 130 MB | alerts, reports, decisions, verdicts |
 | [The table of scored payments](#the-table-of-scored-payments) | Delta Lake | files | | 30 days of payments |
 | [The Case desk](#the-case-desk) | FastAPI, Preact, DuckDB | 542 MB | 300 MB | nothing |
 | [The dashboard](#the-dashboard) | Streamlit, DuckDB | 994 MB | 400 MB | nothing |
@@ -19,7 +19,7 @@ The C4 model of Simon Brown describes software on four levels: system context, c
 | [The training](#the-training) | Polars, InterpretML, CatBoost | none | | files in Git |
 | [The check](#the-check) | the code of the others | that of the dashboard | | nothing |
 
-The memory is the largest amount that Docker measured during two first starts with 28 and 42 days of history, with every page of the three apps opened. The peaks do not come together: all containers needed 3.0 GB at the same moment.
+The memory is the largest amount that Docker measured during two first starts with 28 and 42 days of history, with every page of the three apps opened, and during a skip of two weeks. The peaks do not come together: all containers needed 3.2 GB at the same moment.
 
 ## The simulated bank
 

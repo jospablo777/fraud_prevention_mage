@@ -45,7 +45,7 @@ Styles, controls and charts come from the [web kit](../web_kit).
 | `POSTGRES_HOST`, `_PORT`, `_DB`, `_USER`, `_PASSWORD` | the database of `compose.yaml` | where the results are |
 | `MONITORING_URL`, `MONITORING_TOKEN` | `http://127.0.0.1:8091` | the service that computes them, for its state and for a report of Evidently |
 | `SIMULATOR_URL` | empty | the simulated bank |
-| `DASHBOARD_PORT` | 8501 | for the link to the dashboard |
+| `DASHBOARD_PORT`, `DESK_PORT` | 8501, 8503 | for the links to the other apps |
 
 ## Develop
 

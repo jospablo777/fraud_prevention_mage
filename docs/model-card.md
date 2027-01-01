@@ -13,7 +13,7 @@ Mitchell and others proposed such pages [[3](#references)]. They say what a mode
 
 ## Use
 
-The scorecard sorts payments for people who review them. It blocks nothing by itself. An analyst sees the probability, the expected loss and the reasons, and decides.
+The scorecard sorts payments for people who review them. It blocks nothing by itself. An analyst sees the probability, the expected loss and the reasons, and decides. [Work a case](tutorials/work-a-case.md) shows how.
 
 Do not use its tables on real payments. They describe the habits of simulated people. The code that makes them can be trained on other data, if that data has cards, shops and devices.
 
@@ -70,6 +70,18 @@ A seed gives another bank with other people, shops and attacks. The same scoreca
 | 2 | 0.800 | 163 | 78% |
 | 3 | 0.815 | 162 | 79% |
 | 4 | 0.787 | 166 | 80% |
+
+### The opinions beside it
+
+The [Case desk](interpretation.md#second-opinions) shows two more opinions about each alert. Neither of them raises one.
+
+| | Average precision on the test days |
+| --- | ---: |
+| The scorecard | 0.802 (0.769 to 0.834) |
+| Its eight versions, one by one | 0.796 to 0.801 |
+| The second model | 0.807 (0.775 to 0.837) |
+
+The second model is made of boosted trees like the candidate above, with one setting changed so that its reasons are easier to read. [CatBoost's tools](catboost.md) looks inside it, and [checks.json](../fraud_prevention_pipeline/models/checks.json) has its results.
 
 ## Labels
 
@@ -135,7 +147,7 @@ The page Model health of the dashboard shows the latest verdict, and next to it
 
 ## Train it again
 
-`make train` simulates the 56 days, reviews the labels, trains the three models and writes the scorecard, the report and the samples that the pipeline's tests replay. It takes 13 minutes on an Apple M4 Pro and gives the same files each time. If the features of the stream and those of the training differ in one digit, these tests fail.
+`make train` simulates the 56 days, reviews the labels, trains the models and writes the scorecard with its versions, the second model, their reports and the samples that the pipeline's tests replay. It takes 13 minutes on an Apple M4 Pro and gives the same files each time. If the features of the stream and those of the training differ in one digit, these tests fail.
 
 ## References
 
