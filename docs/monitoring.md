@@ -208,12 +208,14 @@ A selected day stays selected on all pages, and it is part of the address. "Expl
 
 ## Look into it yourself
 
-The verdicts are rows in PostgreSQL:
+The verdicts are rows in PostgreSQL. This shows the last ten days with the state of the four questions. A calm day has no finding:
 
 ```bash
-docker compose exec postgres psql -U fraud -d fraud -c "
-  SELECT day, one->>'since' AS since, one->>'title' AS finding
-  FROM monitoring.days, jsonb_array_elements(findings) AS one ORDER BY day DESC LIMIT 10"
+docker compose exec postgres psql -U fraud -c "
+  SELECT day, states ->> 'data' AS data, states ->> 'inputs' AS inputs, states ->> 'score' AS score,
+         states ->> 'fraud' AS fraud, one ->> 'title' AS finding, one ->> 'since' AS since
+  FROM monitoring.days LEFT JOIN jsonb_array_elements(findings) AS one ON true
+  ORDER BY day DESC LIMIT 10"
 ```
 
 The service has the API of every MageML service. This judges the days that are waiting, at once:

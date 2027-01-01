@@ -262,6 +262,22 @@ def test_a_case_that_closed_before_the_patterns_knew_its_day_is_compared_again(b
     assert "save_cases" not in run_pipeline("explain_cases")
 
 
+def test_all_answers_can_be_renewed_without_losing_a_label(bank) -> None:
+    """With the command in `docs/operations.md`, also for days that no forest knows any more."""
+    rows = (
+        "SELECT payment_id, unusual, second_opinion, versions, similar_cases, pattern,"
+        " compared_until FROM analysis.cases ORDER BY 1"
+    )
+    before = bank.rows(rows)
+    with bank.connect() as connection:
+        connection.execute("UPDATE analysis.forests SET first_day = last_day")
+        connection.execute("UPDATE analysis.cases SET second_opinion = '{}', versions = '{}'")
+        connection.execute("UPDATE analysis.cases SET compared_until = NULL")
+    assert len(run_pipeline("explain_cases")["alerts_to_explain"]) == len(before) > 300
+    assert bank.rows(rows) == before
+    assert "save_cases" not in run_pipeline("explain_cases")
+
+
 def test_suggested_rules_find_the_loud_thefts(bank) -> None:
     rules = facts(bank, "rules")
     [first, *_] = rules["questions"]["review"]["rules"]

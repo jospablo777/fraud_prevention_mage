@@ -1,4 +1,5 @@
 import dataclasses
+import re
 from pathlib import Path
 
 import numpy as np
@@ -51,6 +52,13 @@ def test_every_lesson_fits_the_contract_and_explains_itself(name, contract) -> N
     assert lesson.task
     assert lesson.answer
     assert not lesson.bank.model_dump(exclude_none=True), "a lesson must run on any bank"
+
+
+def test_the_example_in_the_documentation_fits_the_contract(contract) -> None:
+    page = (FOLDER.parent / "docs/monitoring-lab.md").read_text()
+    [example] = re.findall(r"```yaml\n(.*?)```", page, re.DOTALL)
+    contract("scenario").validate(yaml.safe_load(example))
+    assert len(Scenario.read(example).changes) == 2
 
 
 def test_days_and_hours_become_those_of_the_simulation() -> None:
