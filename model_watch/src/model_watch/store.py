@@ -9,10 +9,8 @@ from datetime import date, datetime, timedelta
 from math import exp, isfinite
 from typing import Any
 
-from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
-
 from model_watch.settings import Settings
+from web_kit.serve import connections
 
 MOST_DAYS = 120
 DAY_STARTS_AT = 4  # a day of the bank goes from 04:00 to 04:00 UTC
@@ -23,23 +21,7 @@ NUMBERS = ("value", "usual", "low", "high")
 
 class Store:
     def __init__(self, settings: Settings) -> None:
-        self.pool = ConnectionPool(
-            kwargs={
-                "host": settings.postgres_host,
-                "port": settings.postgres_port,
-                "dbname": settings.postgres_db,
-                "user": settings.postgres_user,
-                "password": settings.postgres_password,
-                # The pages never write.
-                "options": "-c timezone=UTC -c default_transaction_read_only=on",
-                "row_factory": dict_row,
-            },
-            min_size=1,
-            max_size=4,
-            timeout=5,
-            check=ConnectionPool.check_connection,
-            open=False,
-        )
+        self.pool = connections(settings, read_only=True)
 
     def monitor(self) -> dict[str, Any]:
         """Everything about the days except the details, as one list per measurement.

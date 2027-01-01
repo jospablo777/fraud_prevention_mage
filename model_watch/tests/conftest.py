@@ -26,8 +26,9 @@ from psycopg.types.json import Jsonb
 from data_synthesizer.api import create_app as create_simulator
 from data_synthesizer.settings import Settings as SimulatorSettings
 from model_watch.app import create_app
-from model_watch.settings import REPOSITORY, Settings
+from model_watch.settings import Settings
 
+REPOSITORY = Path(__file__).resolve().parents[2]
 DAYS = range(42, 76)  # of the simulation, from 16 February to 21 March 2026
 FOUND_BY = {"stolen_number": "model", "card_testing": "card_testing"}
 SERVER = {

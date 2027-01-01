@@ -13,12 +13,13 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-editable
 
 FROM python:${PYTHON}-slim-trixie
-ENV PATH=/app/.venv/bin:$PATH KIT_FOLDER=/app/kit PYTHONUNBUFFERED=1
+ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1
 RUN useradd --uid 10001 --no-create-home fraud
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 # `kit` is the folder web_kit, a build context of its own. compose.yaml names it.
-COPY --from=kit kit ./kit
+COPY --from=kit __init__.py serve.py ./web_kit/
+COPY --from=kit kit ./web_kit/kit
 USER fraud
 EXPOSE 8502
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \
