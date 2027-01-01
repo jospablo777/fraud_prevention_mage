@@ -313,21 +313,52 @@ def test_the_hourly_watch_names_the_hours(bank, lasts) -> None:
     assert second[1].startswith(f"The change ended around {end:%d %B, %H:%M} UTC.")
 
 
-@pytest.mark.parametrize("seed", range(6))
-def test_a_change_that_lasts_is_not_called_over(seed) -> None:
-    """At night the bank has a tenth of the payments, so their share online varies more."""
-    chance = np.random.default_rng(seed)
-    hour = pd.date_range("2026-02-16T04:00", periods=24 * 28, freq="h")
+def watched(moved: np.ndarray, chance: np.random.Generator) -> pd.DataFrame:
+    """The hours after two calm weeks, with the share of payments online moved by so much.
+
+    At night the bank has a tenth of the payments, so this share varies more.
+    """
+    hour = pd.date_range("2026-02-16T04:00", periods=24 * 14 + len(moved), freq="h")
     payments = chance.poisson(1650 - 1350 * np.cos((hour.hour - 3) * np.pi / 12))
-    started = pd.Timestamp("2026-03-04T12:00")
-    online = chance.binomial(payments, np.where(hour >= started, 0.37, 0.33)) / payments
-    hours = pd.DataFrame({"hour": hour, "payments": payments, "online": online})
+    online = 0.33 + np.concatenate([np.zeros(24 * 14), moved])
+    hours = pd.DataFrame({"hour": hour, "payments": payments.astype(float)})
+    hours["online"] = chance.binomial(payments, online) / payments
     for name in ("without_device", "amount", "score", "alerts"):
         hours[name] = chance.normal(10, 0.01, len(hour))
-    hours["is_reference"] = hours.hour < "2026-03-02T04:00"
+    return hours.assign(is_reference=hour < "2026-03-02T04:00")
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_change_that_lasts_is_not_called_over(seed) -> None:
+    moved = np.where(np.arange(24 * 14) < 56, 0, 0.04)
+    hours = watched(moved, np.random.default_rng(seed))
     [shift] = block("find_shifts", "transformer")(hours).itertuples()
     assert (shift.signal, shift.is_back) == ("online", False)
-    assert abs(shift.started_at - started) <= pd.Timedelta(hours=3)
+    assert abs(shift.started_at - pd.Timestamp("2026-03-04T12:00")) <= pd.Timedelta(hours=3)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_each_change_ends_once(seed) -> None:
+    """Three changes that fade, turn around or follow each other, and hours without payments."""
+    chance = np.random.default_rng(seed)
+    moved, begin = np.zeros(24 * 20), chance.integers(5, 30)
+    for _ in range(3):
+        lasts, size = (
+            chance.choice([4, 8, 24, 72]),
+            chance.choice([-1, 1]) * chance.uniform(0.03, 0.15),
+        )
+        moved[begin : begin + lasts] = size
+        moved[begin + lasts // 3 : begin + lasts] *= chance.uniform(0.3, 1)
+        begin += lasts + chance.choice([0, 3, 12, 48])
+    hours = watched(moved, chance)
+    silent = 24 * 14 + chance.integers(0, begin)
+    hours.loc[silent : silent + 5, "online"] = np.nan
+    shifts = block("find_shifts", "transformer")(hours)
+    assert shifts.started_at.is_monotonic_increasing
+    assert shifts["value"].notna().all()
+    ends = shifts.is_back
+    assert ends.empty or (ends.iloc[-1] and not ends.iloc[0])
+    assert not (ends & ends.shift(fill_value=False)).any()
 
 
 def test_evidently_writes_a_report_of_a_day(bank) -> None:
