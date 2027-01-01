@@ -251,15 +251,16 @@ function Messages() {
 
 /**
  * `groups` lists the pages: [{name, items: [{page, name, icon, state}]}]. `kept` names what
- * stays in the address when somebody goes to another page.
+ * stays in the address when somebody goes to another page. `compact` leaves more of the
+ * window to the page.
  */
-export function Shell({ title, logo, groups, kept = [], links = [], children }) {
+export function Shell({ title, logo, groups, kept = [], links = [], compact, children }) {
   const { page, query } = useRoute();
   const [open, setOpen] = useState(false);
   const forget = Object.fromEntries(Object.keys(query).filter((name) => !kept.includes(name)).map((name) => [name, null]));
   useEffect(() => setOpen(false), [page]);
   return html`
-    <div class="shell">
+    <div class=${`shell ${compact ? "compact" : ""}`}>
       <a class="jump" href="#content">Skip to the content</a>
       <nav class=${`side ${open ? "is-open" : ""}`} aria-label="Pages">
         <div class="brand">
@@ -281,7 +282,7 @@ export function Shell({ title, logo, groups, kept = [], links = [], children }) 
           <div class="foot">
             ${links.map(({ name, href }) => html`
               <a key=${name} href=${href} target="_blank" rel="noreferrer"><${Icon} name="link" size="16" /><span>${name}</span></a>`)}
-            <${Preferences} />
+            <${Preferences} compact=${compact} />
           </div>
         </div>
       </nav>
@@ -290,7 +291,7 @@ export function Shell({ title, logo, groups, kept = [], links = [], children }) 
     </div>`;
 }
 
-function Preferences() {
+function Preferences({ compact }) {
   const [theme, setTheme] = useChoice("theme", "auto");
   const [explain, setExplain] = useChoice("explain", false);
   useEffect(() => {
@@ -299,7 +300,7 @@ function Preferences() {
   return html`
     <label class="switch" title="Shows under each chart how it is measured, and the sources">
       <input type="checkbox" role="switch" checked=${explain} onChange=${(event) => setExplain(event.target.checked)} />
-      <i /><span>Explain the charts</span>
+      ${compact && html`<${Icon} name="lightbulb" />`}<i /><span>${compact ? "Explain" : "Explain the charts"}</span>
     </label>
     <${Choice} label="Colors" value=${theme} onChange=${setTheme}
       items=${[{ value: "light", icon: "sun", title: "Light" }, { value: "auto", name: "Auto", title: "As the system" }, { value: "dark", icon: "moon", title: "Dark" }]} />`;

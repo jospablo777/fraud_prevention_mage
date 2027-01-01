@@ -1,7 +1,8 @@
 /* The look of both apps.
 
    A calm page is gray. Color means something: blue is what was measured now, orange is fraud,
-   green is what the cardholder's bank knows to be good, and red and amber are kept for states.
+   and violet is unusual, which is not the same. Green, amber and red are the three levels of
+   risk, and amber and red also mark a state that needs somebody.
    Each set of colors was checked against its background for contrast and color blindness.
 
    Sources:
@@ -49,6 +50,10 @@
   --watch-ink: #8a5c00;
   --watch-soft: #fdf4e0;
   --watch-line: #efd9a6;
+  --violet: #7c2fb0;
+  --violet-soft: #f5ecfb;
+  --violet-ink: #6b2599;
+  --violet-line: #dcc3ee;
   --action: #2370cd;
   --on-color: #ffffff;
   --shadow: 0 1px 2px rgb(23 27 33 / 0.05);
@@ -71,6 +76,7 @@
     --gray: #68727f; --gray-soft: #262d37;
     --alarm: #ef5556; --alarm-soft: #331a1d; --alarm-line: #5f2a2e;
     --watch: #dfa01d; --watch-ink: #e9b94f; --watch-soft: #2c2413; --watch-line: #554318;
+    --violet: #9341bd; --violet-soft: #291a35; --violet-ink: #cfa4ea; --violet-line: #4f2f66;
     --shadow: none; --shadow-high: 0 16px 48px rgb(0 0 0 / 0.6);
   }
 }
@@ -83,6 +89,7 @@
   --gray: #68727f; --gray-soft: #262d37;
   --alarm: #ef5556; --alarm-soft: #331a1d; --alarm-line: #5f2a2e;
   --watch: #dfa01d; --watch-ink: #e9b94f; --watch-soft: #2c2413; --watch-line: #554318;
+  --violet: #9341bd; --violet-soft: #291a35; --violet-ink: #cfa4ea; --violet-line: #4f2f66;
   --shadow: none; --shadow-high: 0 16px 48px rgb(0 0 0 / 0.6);
 }
 
@@ -137,6 +144,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .switch input:checked + i { background: var(--blue); }
 .switch input:checked + i::after { transform: translateX(12px); }
 .switch input:focus-visible + i { outline: 2px solid var(--blue); outline-offset: 2px; }
+/* A narrow frame for an app whose pages need the width. The names stand below the icons. */
+@media (min-width: 901px) {
+  .shell.compact { grid-template-columns: 84px minmax(0, 1fr); }
+  .compact .brand { justify-content: center; padding: 16px 0 14px; }
+  .compact .brand b, .compact .group h2, .compact .foot .switch i { display: none; }
+  .compact .pages { padding: 0 8px 12px; }
+  .compact .pages a, .compact .foot .switch { flex-direction: column; gap: 3px; padding: 8px 2px 7px; font-size: 11px; line-height: 1.2; text-align: center; }
+  .compact .pages a .state { position: absolute; margin: -2px 0 0 26px; }
+  .compact .foot .switch { border-radius: 8px; }
+  .compact .foot .switch:hover { background: var(--hover); color: var(--ink); }
+  .compact .foot .switch:has(:checked) { background: var(--blue-soft); color: var(--blue-ink); }
+  .compact .foot .switch:focus-within { outline: 2px solid var(--blue); }
+  .compact .foot .choice { flex-direction: column; margin: 6px 4px 0; }
+}
 main { padding: 24px 28px 64px; outline: none; min-width: 0; }
 main > .page { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
@@ -176,6 +197,7 @@ main > .page { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
 .pill.alarm { background: var(--alarm-soft); color: var(--alarm); }
 .pill.watch { background: var(--watch-soft); color: var(--watch-ink); }
 .pill.blue { background: var(--blue-soft); color: var(--blue-ink); }
+.pill.violet { background: var(--violet-soft); color: var(--violet-ink); }
 
 /* --- Controls --- */
 
@@ -263,6 +285,7 @@ pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--sunk
 .gray, .ok { --tone: var(--gray); }
 .alarm { --tone: var(--alarm); }
 .watch { --tone: var(--watch); }
+.violet { --tone: var(--violet); }
 .ink { --tone: var(--soft); }
 .none { --tone: transparent; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--soft); }
