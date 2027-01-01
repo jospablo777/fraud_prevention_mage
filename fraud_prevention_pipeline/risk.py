@@ -63,19 +63,28 @@ def percentage_points(base: float, points: Mapping[str, float]) -> dict[str, flo
     A scorecard needs no sample of them. The probability for a set of features follows from the
     sum of their points, so all 131,072 sets of 17 features take 3 ms.
     """
-    sums, sizes = np.array([base], dtype=np.float64), np.zeros(1, dtype=np.intp)
+    sums = np.array([base], dtype=np.float64)
     for value in points.values():
         sums = np.concatenate([sums, sums + value])
+    return dict(zip(points, shapley_values(chance(sums)), strict=True))
+
+
+def shapley_values(worth: np.ndarray) -> list[float]:
+    """The mean step that each of some players adds, over all orders in which they can come.
+
+    `worth` has a value for each set of players. Bit `place` of its index says if the set has
+    the player at that place.
+    """
+    count, sizes = len(worth).bit_length() - 1, np.zeros(1, dtype=np.intp)
+    for _ in range(count):
         sizes = np.concatenate([sizes, sizes + 1])
-    chances, count = chance(sums), len(points)
-    # The share of all orders in which exactly `size` features come before this one.
+    # The share of all orders in which exactly `size` players come before this one.
     shares = np.array(
         [factorial(size) * factorial(count - 1 - size) / factorial(count) for size in range(count)]
     )
-    parts = {}
-    for place, name in enumerate(points):
-        # Bit `place` of an index says if the set has the feature.
-        pairs = chances.reshape(-1, 2, 1 << place)
+    values = []
+    for place in range(count):
+        pairs = worth.reshape(-1, 2, 1 << place)
         before = sizes.reshape(-1, 2, 1 << place)[:, 0]
-        parts[name] = float(((pairs[:, 1] - pairs[:, 0]) * shares[before]).sum())
-    return parts
+        values.append(float(((pairs[:, 1] - pairs[:, 0]) * shares[before]).sum()))
+    return values

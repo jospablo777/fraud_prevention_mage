@@ -85,6 +85,12 @@ class Scorecard:
             Term(tuple(map(_axis, term["axes"])), np.array(term["points"]))
             for term in card["terms"]
         )
+        # The part of the payments in each place of a feature's own table, for `up_to`.
+        self._shares = {
+            term["axes"][0]["feature"]: (own.axes[0], np.array(term["axes"][0].get("shares", ())))
+            for term, own in zip(card["terms"], self.terms, strict=True)
+            if len(own.axes) == 1
+        }
         # A pair gives half of its points to each of its features.
         self._share = np.array(
             [
@@ -120,6 +126,11 @@ class Scorecard:
     def probability(self, points: np.ndarray) -> np.ndarray:
         """Of fraud. The points are log-odds that add up to those of the payment."""
         return 1 / (1 + np.exp(-(self.base + points.sum(axis=1))))
+
+    def up_to(self, feature: str, values: np.ndarray) -> np.ndarray:
+        """The part of the usual payments whose value is in the range of this one, or lower."""
+        axis, shares = self._shares[feature]
+        return np.cumsum(shares)[axis.places(values)]
 
     def by_feature(self, points: np.ndarray) -> np.ndarray:
         """The same points per feature. Each row keeps its sum."""

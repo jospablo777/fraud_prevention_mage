@@ -5,7 +5,7 @@ description = "MageML streams that score payments, find card testing and keep th
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.15"
-# What the blocks of both services import. An image has these and the group of its service.
+# What the blocks of all services import. An image has these and the group of its service.
 dependencies = [
     "numpy>=2.5.5",
     "orjson>=3.13.0",
@@ -23,6 +23,13 @@ monitoring = [
     "river>=0.28.0",
     "ruptures>=1.1.10",
 ]
+analysis = [
+    "catboost>=1.2.10",
+    "duckdb>=2.0.1",
+    "pandas>=3.0.0",
+    "psycopg[binary]>=3.3.11",
+    "scikit-learn>=1.10.0",
+]
 # The editor, the tests on samples and the export. Used to build the images, absent from them.
 mageml = [
     "mage-ml[services]>=0.9.13",
@@ -36,7 +43,7 @@ dev = [
 
 [tool.uv]
 package = false
-default-groups = ["scoring", "monitoring", "mageml", "dev"]
+default-groups = ["scoring", "monitoring", "analysis", "mageml", "dev"]
 constraint-dependencies = ["pandas<3.1"]  # Evidently 0.7.23 cannot be imported with 3.1
 # NannyML brings a browser that saves plots as images (270 MB) and, on Linux, a library that
 # connects graphics cards (300 MB). Nothing here uses them.

@@ -4,7 +4,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from fraud_prevention_pipeline.explanations import sentence
+from fraud_prevention_pipeline.explanations import (
+    THEME,
+    THEMES,
+    sentence,
+    usual_amount,
+    value_text,
+)
 from fraud_prevention_pipeline.features import FEATURES, observe
 from fraud_prevention_pipeline.scorecard import Scorecard, Versions, current
 
@@ -113,3 +119,31 @@ def test_every_feature_has_a_sentence(payment) -> None:
     assert sentence("minutes_since_last", first) == "First payment of the card"
     assert sentence("payments_1h", second) == "2 payments in the last hour"
     assert sentence("amount", second | {"amount": 1223.71}) == "Amount of €1,223.71"
+
+
+def test_every_feature_has_one_theme() -> None:
+    assert sorted(name for names in THEMES.values() for name in names) == sorted(FEATURES)
+    assert THEME["travel_kmh"] == "Place"
+
+
+def test_every_value_has_a_short_text(payment) -> None:
+    first, profile = observe(None, payment())
+    second, _ = observe(profile, payment(channel="online", device_id="phone", amount=1250.0))
+    for features in (first, second):
+        for name in FEATURES:
+            assert value_text(name, features[name]).strip()
+    assert value_text("amount", second["amount"]) == "€1,250"
+    assert value_text("device_days", first["device_days"]) == "no device"
+    assert value_text("minutes_since_last", None) == "first payment"
+    assert value_text("minutes_since_last", 20160) == "14 days"
+    assert value_text("shop_days", 14.0) == "14 days or more"
+    assert value_text("times_usual_amount", 0.031) == "0.031 times"
+
+
+def test_the_usual_amount_is_what_the_feature_compares_with(payment) -> None:
+    profile = None
+    for day in range(10, 20):
+        _, profile = observe(profile, payment(event_time=f"2026-03-{day}T12:00:00.000Z", amount=50))
+    features, _ = observe(profile, payment(event_time="2026-03-20T12:00:00.000Z", amount=500))
+    # Ten payments of 50 and three of 22, which every new card starts with.
+    assert usual_amount(features) == pytest.approx(51 ** (10 / 13) * 23 ** (3 / 13) - 1, rel=1e-3)
