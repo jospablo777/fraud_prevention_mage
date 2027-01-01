@@ -25,7 +25,8 @@ def analysed(new_bank, tmp_path_factory) -> Path:
     with pytest.MonkeyPatch.context() as patch:
         bank = new_bank(folder, "analysis_past", patch.setenv)
         bank.live(FIRST, LAST)
-        assert "save_facts" not in run_pipeline("describe_model", **SMALL)  # no case is explained
+        waits = run_pipeline("describe_model", **SMALL)  # for the answers about the closed cases
+        assert list(waits) == ["days_to_learn"]
         assert "save_forest" in run_pipeline("learn_usual", **SMALL)
         assert "suggest_rules" in run_pipeline("find_patterns", **SMALL)
         assert "save_cases" in run_pipeline("explain_cases")

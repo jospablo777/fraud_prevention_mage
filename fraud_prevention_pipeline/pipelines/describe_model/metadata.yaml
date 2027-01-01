@@ -33,4 +33,4 @@ conditionals:
     name: cases_are_explained
     type: conditional
     language: python
-    upstream_blocks: [track_record]
+    upstream_blocks: [payments_to_learn, closed_cases, weekly_results]
