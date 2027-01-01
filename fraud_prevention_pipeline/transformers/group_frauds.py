@@ -15,7 +15,7 @@ from sklearn.cluster import KMeans
 
 from fraud_prevention_pipeline.analysis import fact
 from fraud_prevention_pipeline.features import FEATURES
-from fraud_prevention_pipeline.patterns import nearest, numbers, points
+from fraud_prevention_pipeline.patterns import match, nearest, numbers, points
 from fraud_prevention_pipeline.stores import NUMBERS, database
 
 if "transformer" not in globals():
@@ -31,8 +31,10 @@ EXAMPLES = 4
 
 
 @transformer
-def group_frauds(days: pd.DataFrame, payments: pd.DataFrame, *args, **kwargs) -> dict:
-    """Six groups, each with what sets it apart, its trend and some examples.
+def group_frauds(
+    days: pd.DataFrame, payments: pd.DataFrame, closed: pd.DataFrame, *args, **kwargs
+) -> dict:
+    """Six groups, each with what sets it apart, its trend, its closed alerts and some examples.
 
     The groups are found anew every day. Each keeps the number of the earlier group that is the
     closest to it, so the pattern of a case stays the same one.
@@ -73,14 +75,14 @@ def group_frauds(days: pd.DataFrame, payments: pd.DataFrame, *args, **kwargs) ->
         )
     _tell_apart(groups)
     groups.sort(key=lambda one: -one["payments"])
-    return {
-        "patterns": {
-            "fraud": len(fraud),
-            "mean": mean.round(5).tolist(),
-            "deviation": deviation.round(5).tolist(),
-            "groups": groups,
-        }
+    patterns = {
+        "fraud": len(fraud),
+        "mean": mean.round(5).tolist(),
+        "deviation": deviation.round(5).tolist(),
+        "groups": groups,
     }
+    _count_closed(closed, patterns)
+    return {"patterns": patterns}
 
 
 def _columns(rows: pd.DataFrame) -> dict[str, np.ndarray]:
@@ -137,6 +139,15 @@ def _trend(rows: pd.DataFrame, last_day: pd.Timestamp) -> dict:
         "week_before": round(before, 1),
         "is_growing": bool(surprising and now >= 1.5 * before),
     }
+
+
+def _count_closed(closed: pd.DataFrame, patterns: dict) -> None:
+    """How many closed alerts each group has, and how many of them were fraud."""
+    pattern, is_close = match(_columns(closed), patterns)
+    for one in patterns["groups"]:
+        alike = closed[is_close & (pattern == one["number"])]
+        one["closed_alerts"] = len(alike)
+        one["closed_fraud"] = int(alike.is_fraud.sum())
 
 
 def _tell_apart(groups: list[dict]) -> None:

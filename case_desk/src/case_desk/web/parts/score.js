@@ -131,6 +131,7 @@ function Check({ icon, name, children, tone = "", basis, to }) {
 
 export function Checks({ data }) {
   const { score, unusual, second, versions, similar, pattern, record } = data;
+  const compared = Boolean(data.compared_until);
   const agree = versions.filter((one) => levelOf(one).name === score.level).length;
   const wait = html`<small class="soft">Comes with the case analysis, which needs up to a minute after an alert.</small>`;
   return html`
@@ -157,8 +158,8 @@ export function Checks({ data }) {
           ${similar && `${similar.fraud} of ${similar.count} were fraud`}
         <//>
         <${Check} icon="pattern" name="Pattern" to=${pattern ? "#past" : undefined}
-          basis=${pattern ? html`<${Ended} record=${record.pattern} like="alerts of this kind" />` : html`<small class="soft">${second ? "No group of reported fraud is close" : ""}</small>`}>
-          ${pattern ? html`${pattern.name}${pattern.is_growing && html` <span class="pill alarm">Growing</span>`}` : second ? "None fits" : ""}
+          basis=${pattern ? html`<${Ended} record=${pattern.record} like="alerts of this kind" />` : second && html`<small class="soft">${compared ? "No group of reported fraud is close" : "The groups need a week and 50 reports of fraud."}</small>`}>
+          ${pattern ? html`${pattern.name}${pattern.is_growing && html` <span class="pill alarm">Growing</span>`}` : second && (compared ? "None fits" : "Not compared yet")}
         <//>
       </ul>
       <${Note} sources=${[SOURCES.forest, SOURCES.catboost, SOURCES.marx, SOURCES.wilson]}>

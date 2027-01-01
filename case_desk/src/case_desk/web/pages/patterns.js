@@ -104,9 +104,11 @@ function Kind({ one, bars, days, onDesign }) {
       <div class="facts">
         <${Fact} name="Stolen" value=${euros(Math.round(one.amount))} sub=${`${euros(one.amount / one.payments)} per payment`} />
         <${Fact} name="Had an alert" value=${share(found, 0)} sub=${`${count(one.with_alert)} of ${count(one.payments)}`} />
+        <${Fact} name="Alerts that were right" value=${one.closed_alerts ? share(one.closed_fraud / one.closed_alerts, 0) : "–"}
+          sub=${one.closed_alerts ? `${count(one.closed_fraud)} of ${count(one.closed_alerts)} closed ones` : "None has closed yet"} />
         <${Fact} name="Last week" value=${count(one.last_week)} sub=${`${decimal(one.week_before, 0)} in the week before`} />
-        <${Fact} name="Payments that look alike" value=${short(one.alike)} sub=${`${count(one.fraud_alike)} of them were fraud, ${share(one.fraud_alike / Math.max(1, one.alike))}`} />
       </div>
+      <p class="soft">About ${count(Number(one.alike.toPrecision(2)))} payments of these weeks look alike. ${count(one.fraud_alike)} of them were reported as fraud, which is ${share(one.fraud_alike / Math.max(1, one.alike))}.</p>
       <h3>What sets them apart</h3>
       <div class="marks">
         <div class="soft"><small>Detail</small><small>All payments, from the lowest to the highest value</small><small class="number">Typical here</small><small class="number">Usual</small></div>

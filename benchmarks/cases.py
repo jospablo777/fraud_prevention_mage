@@ -336,7 +336,13 @@ def patterns(outputs: dict[str, Any], facts: dict[str, Any], paid: pd.DataFrame)
     halves = [
         match(columns(fraud), found["patterns"])[0]
         for half in (odd, ~odd)
-        for found in [group(outputs["days_to_learn"], payments[half | ~payments.is_reported])]
+        for found in [
+            group(
+                outputs["days_to_learn"],
+                payments[half | ~payments.is_reported],
+                outputs["closed_cases"],
+            )
+        ]
     ]
     return {
         "like_the_schemes": float(

@@ -61,9 +61,10 @@ def lake() -> duckdb.DuckDBPyConnection:
     release, those of the days before get a new score, alert and cost of a review. The expected
     loss is left out, because it still has the old score in it.
 
-    `bank_clock()` is the time at the bank, and `full_days()` counts the payments of the days
-    that are over. The table loses its oldest date at some point, and with it the first hours of
-    a day of the bank. That day no longer counts as a full one.
+    `bank_clock()` is the time at the bank, `first_date()` the oldest date in the table, and
+    `full_days()` counts the payments of the days that are over. The table loses its oldest date
+    at some point, and with it the first hours of a day of the bank. That day no longer counts
+    as a full one.
     """
     table, card = f"delta_scan('{os.environ['LAKE_ROOT']}/scored_payments')", current()
     # What does not fit into the limit goes to disk. The default folder is the one in which the
@@ -112,11 +113,12 @@ def lake() -> duckdb.DuckDBPyConnection:
                 GROUP BY date_trunc('hour', event_time) HAVING count(*) >= {FEWEST_IN_AN_HOUR}
             )
         );
+        CREATE MACRO first_date() AS (SELECT min(event_date)::DATE FROM {table});
         CREATE MACRO full_days() AS TABLE
             SELECT bank_day(event_time) AS day, count(*)::INTEGER AS payments
             FROM {table}
             GROUP BY ALL
-            HAVING day >= (SELECT min(event_date)::DATE FROM {table})
+            HAVING day >= first_date()
                AND day + INTERVAL {24 + DAY_STARTS_AT + HOURS_LATE} HOUR
                    <= bank_clock()::TIMESTAMP;
     """)

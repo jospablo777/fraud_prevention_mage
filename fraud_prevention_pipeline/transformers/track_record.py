@@ -31,7 +31,7 @@ def track_record(closed: pd.DataFrame, *args, **kwargs) -> dict:
         answers = query(
             connection,
             """
-            SELECT payment_id, (unusual ->> 'label')::boolean AS unusual, pattern, versions,
+            SELECT payment_id, (unusual ->> 'label')::boolean AS unusual, versions,
                 (second_opinion ->> 'probability')::float8 AS second
             FROM analysis.cases
             WHERE payment_id = ANY(%(ids)s)
@@ -59,7 +59,6 @@ def track_record(closed: pd.DataFrame, *args, **kwargs) -> dict:
             "versions": _counts(cases, ["level", "agree"]),
             "unusual": _counts(cases, ["level", "unusual"]),
             "theme": _counts(cases, ["theme"]),
-            "pattern": _counts(cases, ["pattern"]),
             "reliability": _counts(cases, ["part"]),
         }
     }
@@ -74,7 +73,7 @@ def _strongest_theme(cases: pd.DataFrame) -> pd.Series:
 
 
 def _counts(cases: pd.DataFrame, names: list[str]) -> list[dict]:
-    """A row per group. Cases without an answer, such as a pattern, are in none of them."""
+    """A row per group. Cases without an answer, such as a label, are in none of them."""
     groups = cases.dropna(subset=names).groupby(names, sort=True)
     table = groups.agg(
         alerts=("is_fraud", "size"), fraud=("is_fraud", "sum"), probability=("probability", "mean")

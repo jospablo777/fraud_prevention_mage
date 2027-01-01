@@ -189,7 +189,7 @@ The other three pipelines learn from whole days. Each takes a sample of 60,000 o
 
 Both trained models come as files in the image, next to the scorecard: [second_opinion.cbm](../fraud_prevention_pipeline/models/second_opinion.cbm) and [versions.npz](../fraud_prevention_pipeline/models/versions.npz). `make train` writes all three, so they come from the same payments.
 
-One Python process runs all pipelines, and MageML replaces it after 60 blocks. When the service stops, new alerts wait without the five answers. The next run takes up to 4,000 of them, the newest first. If its tables get lost, the next runs make them again from the lake and the alerts.
+One Python process runs all pipelines, and MageML replaces it after 60 blocks. When the service stops, new alerts wait without the five answers. The next run takes up to 4,000 of them, the newest first. At the first start, many alerts come before the first forest and the first patterns. They get these two answers as soon as both know their day. If its tables get lost, the next runs make them again from the lake and the alerts.
 
 [From a score to a decision](interpretation.md) explains the methods, the research behind them and how well they work.
 

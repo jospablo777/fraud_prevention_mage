@@ -1,4 +1,7 @@
-"""Waits until `explain_cases` has asked the other models about each closed case."""
+"""Waits until `explain_cases` has asked the other models about each closed case.
+
+A case from before the first forest gets its label later, if the forest knows its day.
+"""
 
 import pandas as pd
 
@@ -15,7 +18,10 @@ def cases_are_explained(days: pd.DataFrame, *args, **kwargs) -> bool:
     with database() as connection:
         closed, without_answer = connection.execute(
             """
-            SELECT count(*), count(*) FILTER (WHERE c.payment_id IS NULL)
+            SELECT count(*), count(*) FILTER (WHERE c.payment_id IS NULL OR (
+                c.unusual IS NULL
+                AND a.event_time >= (SELECT max(first_day) FROM analysis.forests)
+            ))
             FROM alerts AS a
             LEFT JOIN analysis.cases AS c USING (payment_id)
             WHERE a.detector = 'model'

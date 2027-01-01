@@ -28,7 +28,7 @@ A [MageML](https://github.com/jospablo777/mage-ml) project with three services. 
 | --- | --- |
 | `explain_cases` | asks the other models and the closed cases about each new alert |
 | `learn_usual` | learns after each day which payments are usual and which are rare |
-| `find_patterns` | groups the reported fraud of the last four weeks and suggests rules that find it |
+| `find_patterns` | groups the reported fraud of the last four weeks, counts how alerts of each group ended, and suggests rules that find it |
 | `describe_model` | counts how the closed alerts ended and measures what the scorecard relies on |
 
 ## Open it in the MageML editor

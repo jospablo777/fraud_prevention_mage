@@ -23,9 +23,9 @@ ANALYST = "the check"
 def visit(stack: Stack, seconds: float) -> dict[str, Any]:
     """`problems` is empty if the Case desk says what the lake and PostgreSQL hold.
 
-    Waits for the service `case-analysis` to answer for every open case. It stops the bank
-    before, because a large one has new cases faster than they are counted. The last case of
-    the queue gets a decision, because a case that is decided must leave the queue.
+    Waits for the service `case-analysis` to answer for every case. It stops the bank before,
+    because a large one has new cases faster than they are counted. The last case of the queue
+    gets a decision, because a case that is decided must leave the queue.
     """
     began = time.monotonic()
     _wait_for(partial(_missing_facts, stack), began + seconds)
@@ -52,11 +52,29 @@ def _missing_facts(stack: Stack) -> list[str]:
 
 
 def _cases_without_answer(stack: Stack) -> list[str]:
-    [[cases]] = stack.database(
-        "SELECT count(*) FROM review_queue AS q WHERE is_open AND NOT EXISTS"
-        " (SELECT FROM analysis.cases AS c WHERE c.payment_id = q.payment_id)"
+    """Alerts that wait for answers, and cases compared with patterns from before their own day.
+
+    At the start, six weeks of cases arrive before the first patterns or soon after them. All of
+    them must get their answers in the end, except those whose payment has left the lake.
+    """
+    [[first]] = stack.lake("SELECT min(event_date)::DATE FROM scored_payments").fetchall()
+    [[unexplained, early]] = stack.database(
+        """
+        WITH cases AS (
+            SELECT compared_until, (event_time - interval '4 hours')::date AS day
+            FROM analysis.cases
+        )
+        SELECT
+            (SELECT count(DISTINCT payment_id) FROM alerts AS a
+             WHERE event_time >= %s AND NOT EXISTS
+                (SELECT FROM analysis.cases AS c WHERE c.payment_id = a.payment_id)),
+            (SELECT count(*) FROM cases WHERE coalesce(compared_until < day, true)
+                AND day <= (SELECT last_day FROM analysis.facts WHERE name = 'patterns'))
+        """,
+        first,
     )
-    return [f"{cases} cases"] if cases else []
+    waiting = {"cases without answers": unexplained, "comparisons with the patterns": early}
+    return [f"{number} {name}" for name, number in waiting.items() if number]
 
 
 def _compare(stack: Stack, desk: httpx2.Client) -> dict[str, Any]:

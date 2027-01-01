@@ -2,7 +2,7 @@
 
 In this tutorial you are a fraud analyst of the simulated bank. Two payments wait for your decision, and the scorecard sees nearly the same in both. One of them is a theft. The other was made by a customer on a journey. The Case desk has what you need to tell them apart, and the tour takes about 15 minutes.
 
-Start the system with `make up` in the root folder. About three minutes later, http://127.0.0.1:8503 has all its answers about the open cases. The bank is the same on every computer as long as `SEED` is 1, so you find the two payments of this page. A few counts can differ from the text, because cardholders go on reporting fraud.
+Start the system with `make up` in the root folder. Four minutes later, http://127.0.0.1:8503 has all its answers about the open cases. The bank is the same on every computer as long as `SEED` is 1, so you find the two payments of this page. A few counts can differ from the text, because cardholders go on reporting fraud.
 
 ## 1. Choose a case
 
@@ -23,7 +23,7 @@ The light is red. Of 100 payments with this score, about 82 are fraud. The row b
 
 | Answer | What it says about this payment |
 | --- | --- |
-| Unusual | About 1 in 2,800 payments is as rare as this one. Most rare payments are genuine, so the label is a reason to look closer. It does not change the score |
+| Unusual | The payment has this label, which 1 in 200 payments gets. Most rare payments are genuine, so it is a reason to look closer. It does not change the score |
 | Second model | Another model, trained on the same payments, says 98% |
 | Eight versions | The scorecard is the mean of eight models. All of them say high |
 | Similar cases | Of the 20 closed alerts with the most similar reasons, 12 or 13 were fraud |
@@ -97,7 +97,7 @@ One line comes back, the payment in Mumbai. Its scheme is `cloned_card`, a copy 
 
 The page Patterns shows what the reported fraud of four weeks has in common. Click on "Large payments in a new country" and then on "Design a rule". You get a rule from the two clearest details of this group: the card has known the country for less than 3 days, and it traveled there at 50 km/h or more. The page tests it on all stored payments.
 
-The rule finds more than a quarter of the reported fraud, and its reviews are worth about €70,000. The line with the bell says why the bank still does without it. Nearly all of this fraud had an alert already. Of the 1,959 payments without one, 17 were fraud, and the reviews would cost €8,358 more than they save.
+The rule finds more than a quarter of the reported fraud, and its reviews are worth about €70,000. The line with the bell says why the bank still does without it. Nearly all of this fraud had an alert already. Of the 1,900 or so payments without one, 17 were fraud, and the reviews would cost about €8,000 more than they save.
 
 Move the limits, or add a condition, and look for a rule that pays on that line. In a study with six banks, 3 of 40 did ([Kinds of fraud, and rules](../interpretation.md#kinds-of-fraud-and-rules)). "Propose this rule" puts it on a list for the team. Nothing on the page can switch a rule on.
 

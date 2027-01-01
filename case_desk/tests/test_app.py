@@ -206,6 +206,26 @@ def test_a_case_has_the_answers_of_all_models(client, content) -> None:
     assert {"level", "second_opinion", "versions"} <= set(case["record"])
 
 
+def test_a_case_says_how_the_alerts_of_its_pattern_ended(client, content) -> None:
+    facts = {one["name"]: one["content"] for one in content["analysis.facts"]}
+    groups = {one["number"]: one for one in facts["patterns"]["groups"]}
+    shown = 0
+    for row in content["analysis.cases"]:
+        case = client.get(f"/api/cases/{row['payment_id']}").json()
+        assert case["compared_until"] == row["compared_until"] is not None
+        if row["pattern"] is None:
+            assert case["pattern"] is None
+            continue
+        group, record = groups[row["pattern"]], case["pattern"]["record"]
+        assert case["pattern"]["name"] == group["name"]
+        assert record["alerts"] == group["closed_alerts"]
+        assert record["fraud"] == group["closed_fraud"]
+        low, high = record["range"]
+        assert 0 < low < record["fraud"] / record["alerts"] < high < 1
+        shown += 1
+    assert shown > 50
+
+
 def test_similar_cases_are_closed_and_say_where_they_differ(client) -> None:
     similar = a_case(client)["similar"]
     assert similar["closest"]

@@ -187,7 +187,7 @@ The count still has a meaning. With no fraud among the 20 cases, 3 of 100 alerts
   <img alt="The page Patterns. Six groups of reported fraud with their number of payments and their trend, and one of them opened with what sets it apart." src="images/screenshots/desk-patterns-light.png">
 </picture>
 
-Each day, `find_patterns` sorts the reported fraud of the last four weeks into six groups with k-means [[34](#references)]. Their names come from their median payment, such as "Many tiny payments in a new country". A group shows what sets it apart, how it grows or shrinks, and how many of its payments had no alert.
+Each day, `find_patterns` sorts the reported fraud of the last four weeks into six groups with k-means [[34](#references)]. Their names come from their median payment, such as "Many tiny payments in a new country". A group shows what sets it apart, how it grows or shrinks, and how many of its payments had an alert. It also counts the closed alerts that resemble it, and how many of them were fraud.
 
 Such groups can be an accident of the method. Groups found with one half of the cards and groups found with the other half put the payments together in nearly the same way: the adjusted Rand index, which is 1 for equal groups and 0 for chance [[35](#references)], was 0.75 to 0.90. They are not the schemes of the thieves, though. Compared with those of the simulator, the index is 0.15. So the page speaks of payments that look alike.
 

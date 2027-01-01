@@ -285,7 +285,6 @@ def record(
         same += [
             ("second_opinion", {"level": subject.level, "second": second}),
             ("versions", {"level": subject.level, "agree": agree}),
-            ("pattern", {"pattern": analysis["pattern"]}),
         ]
         if analysis["unusual"]:
             word = "unusual" if analysis["unusual"]["label"] else "not unusual"
@@ -294,9 +293,12 @@ def record(
     for name, wanted in same:
         row = next((one for one in counts[name] if wanted.items() <= one.items()), None)
         if row:
-            low, high = likely_share(row["fraud"], row["alerts"])
-            found[name] = {"alerts": row["alerts"], "fraud": row["fraud"], "range": [low, high]}
+            found[name] = _ended(row["alerts"], row["fraud"])
     return found
+
+
+def _ended(alerts: int, fraud: int) -> dict[str, Any]:
+    return {"alerts": alerts, "fraud": fraud, "range": list(likely_share(fraud, alerts))}
 
 
 def past(
@@ -366,12 +368,15 @@ def rule_of_thumb(subject: Subject, facts: Mapping[str, Any] | None) -> dict[str
 
 
 def pattern(number: int | None, facts: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """The group of reported frauds that a payment resembles the most."""
+    """The group of reported frauds that a payment resembles, and how its closed alerts ended."""
     groups = facts["groups"] if facts and number is not None else []
     for one in groups:
         if one["number"] == number:
             names = ("number", "name", "payments", "cards", "is_growing", "last_week")
-            return {name: one[name] for name in names}
+            closed = one["closed_alerts"]
+            return {name: one[name] for name in names} | {
+                "record": _ended(closed, one["closed_fraud"]) if closed else None
+            }
     return None
 
 

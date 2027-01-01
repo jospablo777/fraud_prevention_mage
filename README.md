@@ -36,7 +36,7 @@ Then open one of its three apps:
 | http://127.0.0.1:8503 | the Case desk: one alert after the other, with everything that helps to decide |
 | http://127.0.0.1:8502 | Model watch: is the model still right, and a lab to make it wrong |
 
-The first start publishes six weeks of payments, so that the system knows its cards. After about 90 seconds the live payments begin, and a day passes in 24 minutes. The other two apps have their first results two minutes later.
+The first start publishes six weeks of payments, so that the system knows its cards. After about 90 seconds the live payments begin, and a day passes in 24 minutes. The other two apps have their first results two to three minutes later.
 
 Things to try:
 

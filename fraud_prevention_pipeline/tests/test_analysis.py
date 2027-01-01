@@ -10,7 +10,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 import pytest
-from deltalake import write_deltalake
+from deltalake import DeltaTable, write_deltalake
 
 from fraud_prevention_pipeline import second_opinion
 from fraud_prevention_pipeline.blocks import block, load, run_pipeline
@@ -153,10 +153,11 @@ def test_a_label_stays_when_the_case_is_compared_again(bank) -> None:
     assert compared == 1
 
 
-def test_an_alert_of_the_rule_against_bots_gets_its_details_from_the_lake(bank) -> None:
+@pytest.mark.parametrize("which", ["first", "last"])
+def test_an_alert_of_the_rule_against_bots_gets_its_details_from_the_lake(bank, which) -> None:
     [[payment, time, card, values]] = bank.rows(
         "SELECT payment_id, event_time, card_id, evidence -> 'values' FROM alerts"
-        " ORDER BY event_time DESC LIMIT 1"
+        f" ORDER BY event_time {'ASC' if which == 'first' else 'DESC'} LIMIT 1"
     )
     with bank.connect() as connection:
         connection.execute("DELETE FROM analysis.cases WHERE payment_id = %s", [payment])
@@ -172,6 +173,10 @@ def test_an_alert_of_the_rule_against_bots_gets_its_details_from_the_lake(bank) 
     [details] = found[list(FEATURES)].astype(object).replace(np.nan, None).to_dict("records")
     assert details == pytest.approx(values)
     assert "save_cases" not in run_pipeline("explain_cases")
+    with bank.connect() as connection:
+        connection.execute("DELETE FROM analysis.cases WHERE payment_id = %s", [payment])
+    DeltaTable(lake).delete(f"event_date <= '{time.date()}'")
+    assert "save_cases" not in run_pipeline("explain_cases")  # The lake has dropped its date.
 
 
 def test_patterns_keep_their_numbers(bank) -> None:
@@ -182,6 +187,37 @@ def test_patterns_keep_their_numbers(bank) -> None:
     largest = max(before.values(), key=lambda one: one["payments"])
     moved = np.abs(np.subtract(after[largest["number"]]["center"], largest["center"]))
     assert moved.max() < 1
+
+
+def test_a_group_counts_all_closed_alerts_that_resemble_it(bank) -> None:
+    """The cases were compared with the same groups, one by one."""
+    expected = bank.rows(
+        "SELECT c.pattern, count(*), count(r.payment_id) FROM alerts AS a"
+        " JOIN analysis.cases AS c USING (payment_id)"
+        " LEFT JOIN fraud_reports AS r USING (payment_id)"
+        " WHERE a.detector = 'model' AND c.pattern IS NOT NULL"
+        " AND a.event_time < (SELECT max(event_time) FROM alerts) - interval '7 days'"
+        " GROUP BY c.pattern ORDER BY c.pattern"
+    )
+    assert sum(alerts for _, alerts, _ in expected) > 100
+    groups = sorted(facts(bank, "patterns")["groups"], key=lambda one: one["number"])
+    counted = [(one["number"], one["closed_alerts"], one["closed_fraud"]) for one in groups]
+    assert [one for one in counted if one[1]] == expected
+
+
+def test_a_case_that_closed_before_the_patterns_knew_its_day_is_compared_again(bank) -> None:
+    """At the start, six weeks of cases close before the first patterns or soon after them."""
+    compared = "SELECT payment_id, pattern, compared_until FROM analysis.cases ORDER BY 1"
+    before = bank.rows(compared)
+    with bank.connect() as connection:
+        changed = connection.execute(
+            "UPDATE analysis.cases SET pattern = NULL, compared_until = CASE"
+            " WHEN payment_id < '20260218' THEN NULL ELSE event_time::date - 2 END"
+            " WHERE event_time < (SELECT max(event_time) FROM alerts) - interval '7 days'"
+        ).rowcount
+    assert len(run_pipeline("explain_cases")["alerts_to_explain"]) == changed > 100
+    assert bank.rows(compared) == before
+    assert "save_cases" not in run_pipeline("explain_cases")
 
 
 def test_suggested_rules_find_the_loud_thefts(bank) -> None:
@@ -210,6 +246,22 @@ def test_the_track_record_counts_the_closed_alerts(bank) -> None:
     assert (record["alerts"], record["fraud"]) == (alerts, fraud)
     high = next(one for one in record["level"] if one["level"] == "high")
     assert high["fraud"] > 0.9 * high["alerts"]
+
+
+def test_the_track_record_waits_for_the_labels(bank) -> None:
+    """Cases from before the first forest get their label with the next run."""
+    before = facts(bank, "track_record")
+    with bank.connect() as connection:
+        connection.execute("DELETE FROM analysis.facts WHERE name = 'track_record'")
+        connection.execute(
+            "UPDATE analysis.cases SET unusual = NULL WHERE payment_id IN"
+            " (SELECT payment_id FROM analysis.cases, analysis.forests"
+            " WHERE event_time >= first_day ORDER BY event_time LIMIT 20)"
+        )
+    assert list(run_pipeline("describe_model", **SMALL)) == ["days_to_learn"]
+    assert len(run_pipeline("explain_cases")["alerts_to_explain"]) == 20
+    assert "save_facts" in run_pipeline("describe_model", **SMALL)
+    assert facts(bank, "track_record") == before
 
 
 def test_the_facts_describe_every_detail(bank) -> None:

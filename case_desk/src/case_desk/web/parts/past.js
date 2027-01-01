@@ -13,7 +13,7 @@ const TOLD = {
 };
 
 export function Past({ data }) {
-  const { similar, pattern, thumb, record } = data;
+  const { similar, pattern, thumb } = data;
   return html`
     <section class="card" id="past">
       <header><h2>Past cases like this</h2>
@@ -33,7 +33,7 @@ export function Past({ data }) {
         <div class="belongs">
           ${pattern && html`
             <p><${Icon} name="pattern" size="16" /><span>Resembles the pattern <${To} href=${address("patterns", { pattern: pattern.number })}><b>${pattern.name}</b><//>, which has ${many(pattern.payments, "reported payment")} on ${many(pattern.cards, "card")} in four weeks${pattern.is_growing ? ", and it grows" : ""}.
-              ${record.pattern && html` Of ${count(record.pattern.alerts)} closed alerts of this kind, ${count(record.pattern.fraud)} were fraud.`}</span></p>`}
+              ${pattern.record && html` Of ${count(pattern.record.alerts)} closed alerts of this kind, ${count(pattern.record.fraud)} were fraud.`}</span></p>`}
           ${thumb && html`
             <p><${Icon} name="bookmark" size="16" /><span>Rule of thumb: <b>${thumb.text}.</b> On later days, ${count(thumb.high)} of ${count(thumb.payments)} such payments had a high score.</span></p>`}
         </div>`}

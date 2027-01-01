@@ -145,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if analysis
             else desk.versions.probability([about.values])[0].tolist(),
             "pattern": case.pattern(analysis and analysis["pattern"], facts["patterns"]),
+            "compared_until": analysis and analysis["compared_until"],
             "similar": case.past(
                 similar, store.past([one["payment_id"] for one in rows]), about, desk
             )

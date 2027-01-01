@@ -4,7 +4,14 @@ import pandas as pd
 
 from fraud_prevention_pipeline.analysis import TABLES
 from fraud_prevention_pipeline.features import FEATURES
-from fraud_prevention_pipeline.stores import NUMBERS, database, lake, lake_is_ready, query
+from fraud_prevention_pipeline.stores import (
+    DAY_STARTS_AT,
+    NUMBERS,
+    database,
+    lake,
+    lake_is_ready,
+    query,
+)
 
 if "data_loader" not in globals():
     from mage_ai.data_preparation.decorators import data_loader
@@ -20,8 +27,14 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
     """The newest ones first, `most_cases` of them at once.
 
     An open case comes again once a day, when other cases have closed and the patterns are new.
-    So does a case that no forest has judged, as soon as one has learned from its days.
+    A case that no forest has judged comes again as soon as one has learned from its days, and
+    one that closed before the patterns knew its day as soon as they do. At the start the
+    simulator sends six weeks in two minutes, so there are many of both.
+
+    Only the scorecard's alerts carry the details of the payment. The others need the lake and
+    stay out once it has dropped their date.
     """
+    [stored_from] = lake().execute("SELECT first_date()").fetchone() if lake_is_ready() else [None]
     with database() as connection:
         connection.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK])
         connection.execute(TABLES)
@@ -34,17 +47,20 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
                 SELECT payment_id, min(event_time) AS event_time, min(card_id) AS card_id,
                     max(fraud_probability) AS probability,
                     jsonb_object_agg(detector, evidence) -> 'model' -> 'values' AS values,
-                    min(event_time) > (SELECT time FROM newest) - interval '7 days' AS is_recent
+                    min(event_time) > (SELECT time FROM newest) - interval '7 days' AS is_recent,
+                    (min(event_time) - make_interval(hours => %(starts)s))::date AS day
                 FROM alerts
                 GROUP BY payment_id
             )
             SELECT payment_id, flagged.event_time, card_id, probability, values
             FROM flagged
+            CROSS JOIN learned
             LEFT JOIN analysis.cases AS known USING (payment_id)
-            WHERE (values IS NOT NULL OR is_recent)
+            WHERE (values IS NOT NULL OR flagged.event_time >= %(stored_from)s)
               AND (
                 known.payment_id IS NULL
-                OR (is_recent AND compared_until IS DISTINCT FROM (SELECT day FROM learned))
+                OR (is_recent AND compared_until IS DISTINCT FROM learned.day)
+                OR (flagged.day <= learned.day AND coalesce(compared_until < flagged.day, true))
                 OR (unusual IS NULL AND flagged.event_time >= (
                     SELECT max(first_day) FROM analysis.forests
                 ))
@@ -52,7 +68,11 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
             ORDER BY flagged.event_time DESC
             LIMIT %(most)s
             """,
-            {"most": int(kwargs["most_cases"])},
+            {
+                "most": int(kwargs["most_cases"]),
+                "starts": DAY_STARTS_AT,
+                "stored_from": stored_from,
+            },
         )
     values = pd.DataFrame(found.pop("values").map(lambda one: one or {}).tolist())
     found = pd.concat([found, values.reindex(columns=FEATURES)], axis=1)
@@ -67,7 +87,7 @@ def _from_the_lake(found: pd.DataFrame) -> pd.DataFrame:
     the next run asks again.
     """
     bare = found[found.channel.isna()]
-    if bare.empty or not lake_is_ready():
+    if bare.empty:
         return found
     days = bare.event_time.dt.tz_convert("UTC").dt.date
     payments = lake()

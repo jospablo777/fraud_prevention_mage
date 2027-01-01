@@ -12,7 +12,8 @@ variable_types:
 blocks:
   - {uuid: days_to_learn, name: days_to_learn, type: data_loader, language: python, upstream_blocks: []}
   - {uuid: payments_to_learn, name: payments_to_learn, type: data_loader, language: python, upstream_blocks: [days_to_learn]}
-  - {uuid: group_frauds, name: group_frauds, type: transformer, language: python, upstream_blocks: [days_to_learn, payments_to_learn]}
+  - {uuid: closed_cases, name: closed_cases, type: data_loader, language: python, upstream_blocks: [days_to_learn]}
+  - {uuid: group_frauds, name: group_frauds, type: transformer, language: python, upstream_blocks: [days_to_learn, payments_to_learn, closed_cases]}
   - {uuid: suggest_rules, name: suggest_rules, type: transformer, language: python, upstream_blocks: [days_to_learn, payments_to_learn]}
   - {uuid: save_facts, name: save_facts, type: data_exporter, language: python, upstream_blocks: [days_to_learn, group_frauds, suggest_rules]}
 conditionals:
@@ -20,9 +21,9 @@ conditionals:
     name: a_day_is_over
     type: conditional
     language: python
-    upstream_blocks: [payments_to_learn]
+    upstream_blocks: [payments_to_learn, closed_cases]
   - uuid: fraud_is_known
     name: fraud_is_known
     type: conditional
     language: python
-    upstream_blocks: [payments_to_learn]
+    upstream_blocks: [payments_to_learn, closed_cases]

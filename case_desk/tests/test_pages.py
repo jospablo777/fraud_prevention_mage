@@ -84,6 +84,23 @@ def test_a_rule_of_thumb_that_no_longer_holds_is_counted(open_page) -> None:
     expect(page.get_by_text("2 rules fitted the days before and no longer hold.")).to_be_visible()
 
 
+@pytest.mark.parametrize(
+    ("compared_until", "said"), [(None, "Not compared yet"), ("2026-03-01", "None fits")]
+)
+def test_a_case_without_a_pattern_says_if_it_was_compared(
+    open_page, compared_until: str | None, said: str
+) -> None:
+    def without_pattern(route: Route) -> None:
+        answer = route.fetch()
+        changed = {"pattern": None, "compared_until": compared_until}
+        route.fulfill(response=answer, json=answer.json() | changed)
+
+    page = open_page("")
+    page.route(re.compile(r"/api/cases/\w+$"), without_pattern)
+    page.reload()
+    expect(page.locator(".check", has_text="Pattern")).to_contain_text(said)
+
+
 # --- Everybody can read them ---
 
 
