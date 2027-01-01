@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-This will be version 2.1.0. A running system of version 2.0 keeps its data with `make up`, and the monitoring judges the days that it finds.
+This will be version 2.1.0. A running system of version 2.0 keeps its data with `make up`. The monitoring then judges the days that it finds, and the case analysis explains the open alerts.
 
 The monitoring
 
@@ -21,8 +21,17 @@ The lab
 - The page of the bank shows how a day is made, and what a change would do to it before it starts.
 - What became of every theft stands next to what the monitoring said.
 
+The Case desk
+
+- A web app for analysts at http://127.0.0.1:8503 shows which case comes first, why it was flagged and what would change the score. The decision keeps what the analyst saw.
+- A third MageML service answers five more questions about each alert: whether it is unusual (an isolation forest), what a second model says, what the eight versions of the scorecard say, how similar cases ended, and which kind of fraud it resembles.
+- "What if" has five tools. Details that depend on a changed one move along, so each payment that it asks about could exist.
+- More pages show the kinds of fraud, test a rule on all stored payments, explain the model, and measure on closed cases whether the reasons help.
+- `make bench-cases` measures at six banks what this adds to a score, and `make tools` what CatBoost's tools for interpretation cost and say.
+
 The dashboard
 
+- The review queue begins with the red cases, and inside a color with the largest expected loss. Three other orders are one click away.
 - The probability of fraud has the colors of a traffic light. Next to it stands what became of the 100 payments closest to it.
 - Reasons are bars in percentage points. Red ones raise the probability, green ones lower it, and all of them add up to it. They replace a chart on a scale of log-odds.
 - Its page Simulator moved to Model watch. Model health begins with the verdict of the monitoring.
@@ -32,7 +41,8 @@ The project
 - MageML 0.9.13 replaces 0.9.9.
 - All images run on Python 3.12, because NannyML supports no newer one. The code also runs on 3.13 and 3.14.
 - `make check` needs 0.4 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
-- New pages: components, decisions, monitoring and the lab. Methods, numbers and ideas from elsewhere have a list of sources at the end of a page, and a comment where the code uses them.
+- All ten containers together need 3.2 GB of memory, so 4 GB for Docker are still enough.
+- New pages: components, decisions, monitoring, the lab, from a score to a decision, CatBoost's tools, and a tutorial in which you decide two cases. Methods, numbers and ideas from elsewhere have a list of sources at the end of a page, and a comment where the code uses them.
 
 ## 2.0.2 (December 2026)
 

@@ -245,7 +245,7 @@ services:
   # decisions.
   analysis:
     <<: *dispensable
-    image: jospablo777/fraud-prevention-analysis:2.2.0
+    image: jospablo777/fraud-prevention-analysis:2.1.0
     build:
       context: ./fraud_prevention_pipeline
       target: analysis
@@ -276,7 +276,7 @@ services:
   # decision.
   desk:
     <<: *dispensable
-    image: jospablo777/fraud-prevention-desk:2.2.0
+    image: jospablo777/fraud-prevention-desk:2.1.0
     build:
       context: ./case_desk
       additional_contexts:

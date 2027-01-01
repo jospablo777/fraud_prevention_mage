@@ -53,7 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         store.pool.close()
 
-    app = FastAPI(title="Case desk", version="2.2.0", lifespan=lifespan)
+    app = FastAPI(title="Case desk", version="2.1.0", lifespan=lifespan)
     app.state.store = store
 
     def stored(payment_id: str) -> dict[str, Any] | None:
