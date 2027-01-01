@@ -5,6 +5,7 @@ updates:
       - /data_synthesizer
       - /fraud_prevention_pipeline
       - /risk_viewer
+      - /model_watch
       - /ml_and_experimentation
     schedule:
       interval: monthly
@@ -21,6 +22,7 @@ updates:
       - /data_synthesizer
       - /fraud_prevention_pipeline
       - /risk_viewer
+      - /model_watch
     schedule:
       interval: monthly
     groups:

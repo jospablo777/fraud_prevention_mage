@@ -26,6 +26,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: make lint
+      - run: make test-web
 
   test:
     name: ${{ matrix.tests }}, Python ${{ matrix.python }}
@@ -38,7 +39,7 @@ jobs:
           - data_synthesizer
           - fraud_prevention_pipeline
           - ml_and_experimentation
-          - test-postgres  # the dashboard
+          - test-postgres  # the dashboard, the monitoring and its pages
         python: ["3.12", "3.14"]
     env:
       UV_PYTHON: ${{ matrix.python }}
@@ -50,6 +51,8 @@ jobs:
         with:
           cache-dependency-glob: "**/uv.lock"
           cache-suffix: ${{ matrix.tests }}
+      - if: matrix.tests == 'test-postgres'
+        run: uv run --directory model_watch playwright install --with-deps --only-shell chromium
       - run: make ${{ matrix.tests }}
 
   # Starts what a visitor starts, scores a week of payments and compares every stored row
@@ -67,6 +70,8 @@ jobs:
       - run: make up
       - run: docker compose run --rm bench wait
       - run: make check
+      - run: docker compose run --rm bench lesson 03-devices-go-missing silent_shops
+      - run: make check  # also of the changed payments
       - if: failure()
         run: docker compose logs --no-color > stack.log
       - if: failure()

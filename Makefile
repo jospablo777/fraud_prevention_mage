@@ -1,15 +1,19 @@
 # The commands of the project. `make` alone lists them.
 
 RUFF := ruff@0.17.8
-PROJECTS := data_synthesizer fraud_prevention_pipeline risk_viewer ml_and_experimentation
+PROJECTS := data_synthesizer fraud_prevention_pipeline risk_viewer model_watch ml_and_experimentation
+# These have tests that need a PostgreSQL. Without one, pytest skips them.
+WITH_POSTGRES := fraud_prevention_pipeline risk_viewer model_watch
 STACK := docker compose --profile bench
 ML := uv run --directory ml_and_experimentation fraud-ml
+MONITOR := uv run --project fraud_prevention_pipeline --with-editable ./data_synthesizer \
+	python benchmarks/monitor.py
 
 .DEFAULT_GOAL := help
 
 ##@ Run the system
-.PHONY: up down clean logs check bench
-up:  ## build and start everything, then open http://127.0.0.1:8501
+.PHONY: up down clean logs scenario check bench bench-monitor
+up:  ## build and start everything, then open http://127.0.0.1:8501 and :8502
 	docker compose up --build --detach --wait
 down:  ## stop it and keep its data
 	$(STACK) down
@@ -17,13 +21,19 @@ clean:  ## stop it and delete its data and images
 	$(STACK) down --volumes --rmi all --remove-orphans
 logs:  ## follow the logs
 	docker compose logs --follow --tail 20
+scenario:  ## change the running bank: make scenario FILE=scenarios/02-prices-rise.yaml
+	@curl --silent --show-error --fail-with-body --data-binary @$(FILE) \
+		--header "Content-Type: application/yaml" http://$$(docker compose port simulator 8000)/scenario
+	@echo
 check:  ## compare every stored row with the simulation
 	docker compose run --rm bench check
 bench:  ## measure speed, memory and crashes on a second stack
 	uv run benchmarks/run.py
+bench-monitor:  ## measure how soon the monitoring finds each change (20 minutes)
+	$(MONITOR)
 
 ##@ Change the code
-.PHONY: editor lint format test test-postgres $(PROJECTS)
+.PHONY: editor lint format test test-postgres test-web $(PROJECTS)
 editor:  ## open the pipelines in the MageML editor at http://localhost:6789
 	uv run --project fraud_prevention_pipeline mage start fraud_prevention_pipeline
 lint:  ## check style and configuration
@@ -33,19 +43,22 @@ lint:  ## check style and configuration
 format:  ## fix what the linter can fix
 	uvx $(RUFF) check --fix .
 	uvx $(RUFF) format .
-test: $(PROJECTS)  ## run the tests of the four projects
+test: $(PROJECTS) test-web  ## run the tests of all projects
 $(PROJECTS):
 	uv run --directory $@ pytest
-test-postgres:  ## run the dashboard's tests, those with a PostgreSQL in Docker included
+test-web:  ## run the tests of the shared scripts, with Node.js
+	node --test web_kit/tests/*.mjs
+test-postgres:  ## run the tests that need a PostgreSQL, with one in Docker
 	docker run --detach --rm --name fraud-test-postgres --publish 127.0.0.1:15433:5432 \
 		--tmpfs /var/lib/postgresql --env POSTGRES_DB=fraud --env POSTGRES_USER=fraud \
 		--env POSTGRES_PASSWORD=local-only postgres:19.0-alpine
 	until docker exec fraud-test-postgres pg_isready -h 127.0.0.1 -U fraud; do sleep 1; done
-	TEST_POSTGRES_PORT=15433 uv run --directory risk_viewer pytest; \
-		status=$$?; docker stop fraud-test-postgres; exit $$status
+	status=0; for project in $(WITH_POSTGRES); do \
+		TEST_POSTGRES_PORT=15433 uv run --directory $$project pytest || status=1; done; \
+		docker stop fraud-test-postgres; exit $$status
 
 ##@ Change the model and the figures
-.PHONY: data calibrate train study figures
+.PHONY: data calibrate train study example figures
 data:  ## download the real payments (151 MB)
 	$(ML) download
 calibrate: data  ## measure them for the simulator, and compare both
@@ -57,6 +70,8 @@ train:  ## train the scorecard on simulated days (13 minutes)
 	$(ML) example
 study:  ## repeat the test on other banks and harder fraud (an hour)
 	$(ML) study
+example:  ## compute the results that the tests of Model watch show
+	$(MONITOR) --example
 figures:  ## draw the charts and diagrams of the documentation
 	uv run docs/figures/charts.py
 	uv run docs/figures/diagrams.py
