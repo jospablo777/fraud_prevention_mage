@@ -24,7 +24,7 @@ WORKDIR /app
 COPY --from=build --chown=fraud /app /app
 COPY --chown=fraud .streamlit ./.streamlit
 # `pipeline` is the MageML project, a build context of its own. compose.yaml names it.
-COPY --from=pipeline --chown=fraud __init__.py features.py scorecard.py explanations.py \
+COPY --from=pipeline --chown=fraud __init__.py features.py scorecard.py explanations.py risk.py \
     ./pipeline/fraud_prevention_pipeline/
 COPY --from=pipeline --chown=fraud models/scorecard.json \
     ./pipeline/fraud_prevention_pipeline/models/

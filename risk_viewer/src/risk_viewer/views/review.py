@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+import pandas as pd
 import streamlit as st
 
+from fraud_prevention_pipeline import risk
 from fraud_prevention_pipeline.explanations import plain
-from risk_viewer import cases, charts, shared
+from risk_viewer import cases, charts, panels, shared
 
 DETECTORS = {"Any": "", "Model": "model", "Card testing rule": "card_testing"}
 HISTORY = 40
@@ -25,7 +27,7 @@ def table_columns() -> dict[str, Any]:
     return {
         "event_time": column.DatetimeColumn("Time", format="ddd D MMM, HH:mm", timezone="UTC"),
         "amount": column.NumberColumn("Amount", format="euro"),
-        "fraud_probability": column.ProgressColumn("Probability of fraud", format="percent"),
+        "fraud_probability": column.NumberColumn("Probability of fraud"),
         "expected_loss": column.NumberColumn("Expected loss", format="euro"),
         "reasons": column.TextColumn("Why", width="large"),
         "category": "Shop sells",
@@ -33,6 +35,22 @@ def table_columns() -> dict[str, Any]:
         "city": "City",
         "card_id": "Card",
     }
+
+
+def case_table(rows: list[dict[str, Any]], columns: dict[str, Any], **options: Any) -> Any:
+    """Cases, with each probability in the color of its level and the name of the level."""
+    palette = charts.colors()
+
+    def paint(probability: float) -> str:
+        return f"background-color: {palette.tint(risk.level(probability), panels.CELL)}"
+
+    def words(probability: float) -> str:
+        return f"{panels.percent(probability)} {risk.level(probability).name}"
+
+    named = [row | {"category": plain(row["category"])} for row in rows]
+    table = pd.DataFrame(named, columns=list(columns)).style
+    table = table.map(paint, subset=["fraud_probability"]).format({"fraud_probability": words})
+    return st.dataframe(table, width="stretch", hide_index=True, column_config=columns, **options)
 
 
 @shared.guarded
@@ -54,13 +72,11 @@ def render() -> None:
         st.info("No cases match.")
         return
     columns = table_columns() | ({} if status == "Open" else {"state": "State"})
-    picked = st.dataframe(
-        [row | {"state": state(row), "category": plain(row["category"])} for row in queue],
-        width="stretch",
+    st.html(panels.levels(shared.fraud_by_level(), charts.colors()))
+    picked = case_table(
+        [row | {"state": state(row)} for row in queue],
+        columns,
         height=320,
-        hide_index=True,
-        column_config=columns,
-        column_order=list(columns),
         on_select="rerun",
         selection_mode="single-row",
         key="queue",
@@ -83,6 +99,7 @@ def state(payment: dict[str, Any]) -> str:
 def case(payment: dict[str, Any], analyst: str) -> None:
     """One payment with its evidence, its card, its device and the two decisions."""
     with st.container(border=True):
+        shared.probability(payment["fraud_probability"], payment["expected_loss"])
         facts, evidence = st.columns([2, 5], gap="large")
         with facts:
             describe(payment)
@@ -105,10 +122,6 @@ def describe(payment: dict[str, Any]) -> None:
         f"{shared.moment(payment['event_time'])}  \n"
         f"{payment['card_id']}"
     )
-    numbers, loss = st.columns(2), payment["expected_loss"]
-    numbers[0].metric("Probability of fraud", f"{payment['fraud_probability']:.1%}")
-    # Large amounts without cents, which have no room beside the other number.
-    numbers[1].metric("Expected loss", f"€{loss:,.0f}" if loss >= 100 else shared.money(loss))
 
 
 def decide(payment: dict[str, Any], analyst: str) -> None:
@@ -147,11 +160,7 @@ def reasons(payment: dict[str, Any]) -> None:
         evidence = None if stored is None else shared.explain(stored)
     if evidence is None:
         return
-    st.caption(
-        "Points move the score to the right, towards fraud, or to the left. The start is the "
-        "score of an average payment."
-    )
-    shared.waterfall(evidence, shared.review_cost())
+    shared.reasons(evidence, payment["fraud_probability"], shared.review_cost())
 
 
 def history(field: str, payment: dict[str, Any]) -> list[dict[str, Any]]:

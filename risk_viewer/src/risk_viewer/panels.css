@@ -1,0 +1,65 @@
+/* Panels that no widget of Streamlit shows. The colors come from `charts.Colors`. */
+
+.panel { color: var(--ink); font-variant-numeric: tabular-nums; }
+.panel table { width: 100%; border-collapse: collapse; margin: 0; }
+.panel th, .panel td { border: 0; padding: 0; font-weight: 400; text-align: left; }
+.panel small { font-size: 0.8125rem; color: var(--muted); }
+
+/* --- A traffic light, which tells the level by the place of the lamp as well --- */
+
+.light { display: inline-grid; gap: 3px; padding: 4px; border-radius: 9px; background: var(--housing); flex: none; }
+.light i { width: 11px; height: 11px; border-radius: 50%; background: var(--off); }
+.light i.on { background: var(--level); box-shadow: 0 0 0 2px color-mix(in srgb, var(--level) 35%, transparent), 0 0 10px var(--level); }
+
+/* --- The probability of a payment --- */
+
+.risk { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 0 16px;
+  padding: 14px 18px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--edge); }
+.risk .number { font-size: 2.25rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
+.risk .words b { display: block; font-weight: 600; }
+.risk .words, .risk .loss { line-height: 1.35; }
+.risk .loss { text-align: right; }
+.risk .loss b { display: block; font-size: 1.25rem; font-weight: 600; }
+.risk .scale { grid-column: 1 / -1; position: relative; margin: 20px 0 20px; display: flex; gap: 3px; height: 8px; }
+.risk .scale span { height: 100%; }
+.risk .scale span:first-child { border-radius: 4px 0 0 4px; }
+.risk .scale span:nth-child(3) { border-radius: 0 4px 4px 0; }
+.risk .scale em { position: absolute; top: 12px; font-size: 0.75rem; font-style: normal; color: var(--muted); transform: translateX(-50%); }
+.risk .scale em:first-of-type { transform: none; }
+.risk .scale em:last-of-type { transform: translateX(-100%); }
+.risk .scale .here { position: absolute; top: -7px; width: 3px; height: 17px; margin-left: -1.5px; border-radius: 2px;
+  background: var(--ink); box-shadow: 0 0 0 2px var(--soft); }
+.risk .scale .here::before { content: ""; position: absolute; left: 50%; top: -6px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--ink); transform: translateX(-50%); }
+
+/* --- What each feature adds to it --- */
+
+.reasons td, .reasons th { height: 32px; vertical-align: middle; }
+.reasons thead th { height: 26px; font-size: 0.8125rem; color: var(--muted); }
+.reasons tbody tr:hover { background: var(--hover); }
+.reasons tbody th { width: 47%; padding: 5px 16px 5px 0; line-height: 1.3; }
+.reasons .number { width: 1%; padding-left: 12px; text-align: right; white-space: nowrap; }
+.reasons .track { position: relative; min-width: 120px; }
+.reasons .track::before { content: ""; position: absolute; left: var(--zero); top: 0; bottom: 0; width: 1px; background: var(--axis); }
+.reasons .track i { position: absolute; top: 50%; height: 16px; margin-top: -8px; left: var(--from); width: var(--size); min-width: 2px; }
+.reasons .raises i { background: var(--raises); border-radius: 0 4px 4px 0; }
+.reasons .lowers i { background: var(--lowers); border-radius: 4px 0 0 4px; }
+.reasons .rest th, .reasons .rest .number { color: var(--muted); }
+.reasons .rest i { opacity: 0.55; }
+.reasons .sides { position: relative; height: 1.3em; line-height: 1.3; }
+.reasons .sides span { position: absolute; top: 0; white-space: nowrap; }
+.reasons .sides .more { left: calc(var(--zero) + 8px); }
+.reasons .sides .less { right: calc(100% - var(--zero) + 8px); }
+
+.sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid); }
+.sum b { font-weight: 600; }
+.sum i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+.sum .up { background: var(--raises); }
+.sum .down { background: var(--lowers); }
+
+/* --- The levels, with what came true of each --- */
+
+.levels { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; }
+.levels span { display: inline-flex; align-items: center; gap: 7px; }
+.levels i { width: 10px; height: 10px; border-radius: 50%; background: var(--level); }
+.levels b { font-weight: 600; }

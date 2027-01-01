@@ -3,20 +3,24 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import psycopg
+import pyarrow as pa
 import pytest
 from conftest import NOW, scored_payment
 from streamlit.testing.v1 import AppTest
 
 import risk_viewer
+from fraud_prevention_pipeline import risk
 from fraud_prevention_pipeline.scorecard import current
-from risk_viewer import cases, shared, tables
+from risk_viewer import cases, charts, shared, tables
 from risk_viewer.lake import Lake
+from risk_viewer.panels import CELL
 from risk_viewer.services import ScoringService
 
 RULE = {"cards": 6, "payments": 6, "device_id": "device-1", "first_at": "2026-03-02T11:00:00.000Z"}
@@ -65,7 +69,8 @@ def world(monkeypatch, lake, reports, scoring_server) -> dict[str, Any]:
     monkeypatch.setattr(shared, "lake", lambda: lake)
     scoring = ScoringService("http://test", "secret", scoring_server.transport)
     monkeypatch.setattr(shared, "scoring_service", lambda: scoring)
-    shared.review_cost.clear()
+    for cached in (shared.review_cost, shared.fraud_by_level, shared.closest):
+        cached.clear()
     return {"scoring": scoring_server, "decisions": decisions}
 
 
@@ -87,6 +92,14 @@ def metrics(app: AppTest) -> dict[str, str]:
 
 def words(app: AppTest) -> str:
     return " ".join(part.value for part in [*app.markdown, *app.caption])
+
+
+def panels(app: AppTest) -> str:
+    """The text of the panels, without the style sheet."""
+    html = " ".join(part.proto.body for part in app.get("html"))
+    return " ".join(
+        re.sub(r"<[^>]+>", " ", re.sub(r"<style>.*?</style>", "", html, flags=re.S)).split()
+    )
 
 
 def button(app: AppTest, label: str):
@@ -127,6 +140,36 @@ def test_the_queue_shows_open_cases_first() -> None:
     ]
     app.segmented_control[1].set_value("Card testing rule").run()
     assert app.dataframe[0].value["expected_loss"].tolist() == [62.5, 2.1]
+
+
+@pytest.mark.usefixtures("world")
+def test_a_case_shows_its_probability_and_where_it_comes_from() -> None:
+    """The points of an alert are rounded. Their sum is the stored probability all the same."""
+    said = panels(open_page("review"))
+    assert "60.0% High probability of fraud" in said
+    assert "Of the 100 payments with the closest probability, 50 were reported as fraud" in said
+    assert "← lowers raises → Percentage points" in said
+
+
+def test_the_points_of_an_alert_sum_to_its_probability(monkeypatch) -> None:
+    """An alert keeps three decimals of each point, and 17 of them can miss the last digit."""
+    shown: list[str] = []
+    monkeypatch.setattr(shared.st, "html", shown.append)
+    monkeypatch.setattr(shared.st, "caption", lambda _: None)
+    evidence = shared.explain(scored_payment(0))
+    exact = risk.chance(evidence["base"] + sum(evidence["points"].values())) / 100
+    rough = evidence | {"points": {name: round(p, 3) for name, p in evidence["points"].items()}}
+    shared.reasons(rough, exact, 5.0)
+    shared.reasons(evidence, exact, 5.0)
+    assert shown[0].split("= <b>")[1] == shown[1].split("= <b>")[1]
+
+
+@pytest.mark.usefixtures("world")
+def test_the_queue_names_and_colors_each_probability() -> None:
+    styler = open_page("review").dataframe[0].proto.arrow_data.styler
+    assert styler.styles.count(charts.LIGHT.tint(risk.level(0.6), CELL)) == 1
+    shown = pa.ipc.open_stream(styler.display_values).read_all().to_pylist()
+    assert [row["fraud_probability"] for row in shown] == ["60.0% high", "0.04% low"]
 
 
 @pytest.mark.usefixtures("world")
@@ -175,10 +218,12 @@ def test_a_device_seen_once_needs_no_chart(monkeypatch) -> None:
 @pytest.mark.usefixtures("world")
 def test_scenarios_fill_the_form() -> None:
     app = open_page("scorecard")
-    assert app.success[0].value == "No alert"
+    assert "No alert: a review costs" in words(app)
+    assert "Low probability of fraud" in panels(app)
     app.pills[0].set_value("Stolen number").run()
     assert not app.exception
-    assert app.error[0].value == "Alert"
+    assert "Alert: the expected loss is higher" in words(app)
+    assert "High probability of fraud" in panels(app)
     assert app.number_input[0].value == 349
 
 

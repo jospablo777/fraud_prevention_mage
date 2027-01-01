@@ -1,0 +1,76 @@
+"""What a probability of fraud means to the people who read it.
+
+The scorecard adds points on the scale of log-odds, where a step from 0.1% to 1% is as long as
+one from 50% to 91%. People think in percentages. So a probability gets one of three levels here,
+with the colors of a traffic light, and its distance from the probability of an average payment
+is divided among the features in percentage points.
+
+Sources:
+  Shapley (1952), A Value for N-Person Games, https://doi.org/10.7249/P0295
+  Molnar, Interpretable Machine Learning, chapter on Shapley values,
+      https://christophm.github.io/interpretable-ml-book/shapley.html
+  Lundberg and Lee (2017), A Unified Approach to Interpreting Model Predictions,
+      https://arxiv.org/abs/1705.07874
+  SHAP, `TreeExplainer(model_output="probability")`, whose values also sum to the probability:
+      https://shap.readthedocs.io/en/latest/generated/shap.TreeExplainer.html
+  Stripe Radar, three levels of risk in front of a score:
+      https://docs.stripe.com/radar/risk-evaluation
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from math import factorial
+
+import numpy as np
+
+
+@dataclass(frozen=True, slots=True)
+class Level:
+    name: str
+    start: float
+    """The lowest probability of the level."""
+
+
+# From 50% on, fraud is more likely than not. Below 5% are 997 of 1,000 payments.
+LEVELS = (Level("low", 0.0), Level("medium", 0.05), Level("high", 0.5))
+
+
+def level(probability: float) -> Level:
+    """The level of a probability as the pages write it. Those of 49.98% read 50.0%."""
+    written = round(probability, 3)
+    return next(one for one in reversed(LEVELS) if written >= one.start)
+
+
+def chance(log_odds: float | np.ndarray) -> float | np.ndarray:
+    """Log-odds as a probability in percent."""
+    return 100 / (1 + np.exp(-log_odds))
+
+
+def percentage_points(base: float, points: Mapping[str, float]) -> dict[str, float]:
+    """What each feature adds to the probability of a payment, or takes from it.
+
+    The same points move a probability of 50% by more than one of 1%, so the effect of a feature
+    depends on those that came before it. Its Shapley value is the mean over all orders. The
+    values sum to the difference between this payment and an average one.
+
+    A scorecard needs no sample of them. The probability for a set of features follows from the
+    sum of their points, so all 131,072 sets of 17 features take 3 ms.
+    """
+    sums, sizes = np.array([base], dtype=np.float64), np.zeros(1, dtype=np.intp)
+    for value in points.values():
+        sums = np.concatenate([sums, sums + value])
+        sizes = np.concatenate([sizes, sizes + 1])
+    chances, count = chance(sums), len(points)
+    # The share of all orders in which exactly `size` features come before this one.
+    shares = np.array(
+        [factorial(size) * factorial(count - 1 - size) / factorial(count) for size in range(count)]
+    )
+    parts = {}
+    for place, name in enumerate(points):
+        # Bit `place` of an index says if the set has the feature.
+        pairs = chances.reshape(-1, 2, 1 << place)
+        before = sizes.reshape(-1, 2, 1 << place)[:, 0]
+        parts[name] = float(((pairs[:, 1] - pairs[:, 0]) * shares[before]).sum())
+    return parts

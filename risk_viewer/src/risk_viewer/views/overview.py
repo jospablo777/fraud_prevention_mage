@@ -2,10 +2,9 @@
 
 import streamlit as st
 
-from fraud_prevention_pipeline.explanations import plain
 from risk_viewer import cases, charts, shared
 from risk_viewer.lake import days_before
-from risk_viewer.views.review import table_columns
+from risk_viewer.views.review import case_table, table_columns
 
 PERIODS = {"Day": 1, "3 days": 3, "Week": 7, "2 weeks": 14}
 
@@ -82,11 +81,4 @@ def live(days: int) -> None:
     if not top:
         st.caption("Nothing to review.")
         return
-    columns = table_columns()
-    st.dataframe(
-        [row | {"category": plain(row["category"])} for row in top],
-        width="stretch",
-        hide_index=True,
-        column_config=columns,
-        column_order=list(columns),
-    )
+    case_table(top, table_columns())

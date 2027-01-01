@@ -85,6 +85,16 @@ def test_reliability_compares_bands(lake: Lake, reports: pa.Table) -> None:
     assert (low["reported"], high["reported"]) == pytest.approx((1 / 9912, 0.5))
 
 
+def test_the_closest_payments_say_what_a_probability_was_worth(
+    lake: Lake, reports: pa.Table
+) -> None:
+    until = days_before(NOW, 7)
+    period = days_before(until, 7), until
+    assert lake.closest(reports, 0.7, *period, 100) == {"payments": 100, "fraud": 50}
+    assert lake.closest(reports, 0.0005, *period, 100)["fraud"] <= 1
+    assert lake.closest(reports, 0.7, NOW, NOW, 100) == {"payments": 0, "fraud": 0}
+
+
 def test_what_if_answers_for_every_limit(lake: Lake, reports: pa.Table) -> None:
     until = days_before(NOW, 7)
     everything, some, nothing = lake.what_if(

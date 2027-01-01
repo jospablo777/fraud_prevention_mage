@@ -72,20 +72,15 @@ def try_payment() -> None:
     probability = float(card.probability(card.points([features]))[0])
     loss = probability * (attempt.amount + card.fraud_fee)
     with result:
-        numbers = st.columns(3)
-        numbers[0].metric("Probability of fraud", f"{probability:.2%}")
-        numbers[1].metric(
-            "Expected loss",
-            shared.money(loss),
-            help=f"The probability times the amount and a fee of {shared.money(card.fraud_fee)}",
-        )
-        with numbers[2]:
-            if loss > limit:
-                st.error("Alert", icon=":material/notifications_active:")
-            else:
-                st.success("No alert", icon=":material/check:")
-            st.caption(f"A review costs {shared.money(limit)}")
-        shared.waterfall(evidence, limit)
+        shared.probability(probability, loss)
+        cost = shared.money(limit)
+        if loss > limit:
+            text = f"Alert: the expected loss is higher than the {cost} of a review"
+            st.badge(text, icon=":material/notifications_active:", color="blue")
+        else:
+            text = f"No alert: a review costs {cost}, more than the expected loss"
+            st.badge(text, icon=":material/notifications_off:", color="gray")
+        shared.reasons(evidence, probability, limit)
         with st.expander("The features of the last payment"):
             shown = [
                 {"Feature": NAMES[name], "Value": "none" if value is None else str(value)}
@@ -102,6 +97,10 @@ def _fill(scenario: str | None) -> None:
 
 
 def one_feature() -> None:
+    st.caption(
+        "One point multiplies the odds of fraud by 2.7, and two points by 7.4. Minus one point "
+        "divides them by 2.7."
+    )
     feature = st.selectbox("Feature", current().features, format_func=NAMES.get, index=10)
     term = tables.single(feature)
     if "names" in term["axes"][0]:

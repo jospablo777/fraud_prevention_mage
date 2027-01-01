@@ -169,7 +169,11 @@ class Lake:
         ).to_pylist()[0]
 
     def reliability(
-        self, reports: pa.Table, since: datetime, until: datetime
+        self,
+        reports: pa.Table,
+        since: datetime,
+        until: datetime,
+        bands: Sequence[float] = BANDS,
     ) -> list[dict[str, Any]]:
         """Predicted probability against the share later reported as fraud, by band."""
         return self._query(
@@ -184,11 +188,34 @@ class Lake:
             GROUP BY band ORDER BY band
             """,
             {"reports": reports},
-            bands=list(BANDS),
+            bands=list(bands),
             day=_day(since),
             since=since,
             until=until,
         ).to_pylist()
+
+    def closest(
+        self, reports: pa.Table, probability: float, since: datetime, until: datetime, count: int
+    ) -> dict[str, int]:
+        """How many of the payments with the closest probability were reported as fraud."""
+        return self._query(
+            """
+            WITH closest AS (
+                SELECT payment_id FROM scored_payments
+                WHERE event_date >= $day AND event_time > $since AND event_time <= $until
+                ORDER BY abs(fraud_probability - $probability), payment_id
+                LIMIT $count
+            )
+            SELECT count(*) AS payments, count(r.payment_id) AS fraud
+            FROM closest LEFT JOIN reports AS r USING (payment_id)
+            """,
+            {"reports": reports},
+            probability=probability,
+            count=count,
+            day=_day(since),
+            since=since,
+            until=until,
+        ).to_pylist()[0]
 
     def what_if(
         self, reports: pa.Table, costs: Sequence[float], since: datetime, until: datetime
