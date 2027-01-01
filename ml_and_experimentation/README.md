@@ -32,7 +32,7 @@ uv run --group notebook jupyter lab
 | `checks.py` | the eight versions of the scorecard and the second model, and what their answers are worth |
 | `tools.py` | CatBoost's tools for interpretation, compared on the second model |
 | `study.py`, `example.py` | the experiments, and one card step by step |
-| `reports/` | the results, as JSON. Every number in the documentation comes from here |
+| `reports/` | the results, as JSON. The numbers about the models in the documentation come from here |
 | `experiments/original_generator.py` | the measurement of version 1's synthesizer, which needs SDV |
 
 The features come from `observe` in the [pipeline](../fraud_prevention_pipeline/features.py), called payment by payment as in the stream. The training therefore has no second version of any feature.

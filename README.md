@@ -41,7 +41,7 @@ The first start publishes six weeks of payments, so that the system knows its ca
 Things to try:
 
 - Open the first case in the Case desk. Read why it was flagged, ask what would change the score, look at what the card did before and after, and decide. Hours later the cardholder may report it, and you see whether you were right.
-- Practise on closed cases, and see if the score and its reasons make you right more often than the facts alone.
+- Practice on closed cases, and see if the score and its reasons make you right more often than the facts alone.
 - Change the bank on the page Changes of Model watch. Let prices rise, a payment page forget a field, or thieves learn from their victims, and see how many days pass until the monitor names it.
 - Kill the scoring service with `docker compose kill -s KILL scoring`, start it with `make up`, and run `make check`. It computes what the stores must hold and compares every row.
 
@@ -60,7 +60,7 @@ Three tutorials of 15 minutes lead through it:
   <img alt="A simulated bank sends payments and reports to Kafka. One MageML service with five streams scores them and writes to Delta Lake and PostgreSQL. A second one compares each day with the test of the scorecard, and a third one compares each alert with other models and old cases. Analysts decide in the Case desk, the dashboard shows the bank live, and Model watch shows the verdicts and changes the bank." src="docs/images/diagrams/system-light.svg">
 </picture>
 
-A payment says little by itself. The stream remembers the past of each card: its usual amounts, its shops, its devices, the countries it has been to. It compares the payment with that past and looks up points for each difference. Their sum gives the probability of fraud. The points also explain it: each feature raises or lowers the probability by a number of percentage points.
+A payment says little by itself. The stream remembers the past of each card: its usual amounts, its shops, its devices, the countries it has been to. It compares the payment with that past and looks up points for each difference in a table, the scorecard. Their sum gives the probability of fraud. The points also explain it: each feature raises or lowers the probability by a number of percentage points.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagrams/payment-dark.svg">
@@ -76,7 +76,7 @@ The work on a case begins with a probability. An analyst also has to know what s
   <img alt="A case in the Case desk. On the left the open cases, the red ones first. On the right a payment of €1,224 with a score of 82%, the answers of five other checks, and the reasons as red and green bars from one line." src="docs/images/screenshots/desk-case-light.png">
 </picture>
 
-The bars are exact. They add up to the score, in percentage points. An isolation forest says if a payment is unusual, which is another question than fraud: nine of ten unusual payments are genuine. A second model and the eight versions of the scorecard say if they agree, and the 20 closest closed cases show how such payments ended. "What if" computes the score of a changed payment, and names the smallest change that leads to another level.
+The bars are exact. They add up to the score, in percentage points. An isolation forest says if a payment is unusual, which is another question than fraud: nine of ten unusual payments are genuine. A second model and the eight models whose mean is the scorecard say if they agree, and the 20 closest closed cases show how such payments ended. "What if" computes the score of a changed payment, and names the smallest change that leads to another level.
 
 [From a score to a decision](docs/interpretation.md) has the research behind each part, and what it was worth in a study with six simulated banks.
 
@@ -91,7 +91,7 @@ A model learns from old payments and then meets new ones. A second MageML servic
 
 These thieves have learned to copy the habits of their victims. No input moved, and only the reports of the cardholders tell that the thefts go unseen.
 
-You cause such problems yourself. Twelve changes are ready: data drift, concept drift, label shift, broken data and trouble with the reports. Start them with the mouse or with a file, or take one of nine lessons with a task and an answer:
+You cause such problems yourself. Twelve changes are ready: [data drift, concept drift, label shift](docs/monitoring.md#what-can-go-wrong), broken data and trouble with the reports. Start them with the mouse or with a file, or take one of nine lessons with a task and an answer:
 
 ```bash
 make scenario FILE=scenarios/05-fraudsters-learn.yaml
@@ -122,13 +122,13 @@ make scenario FILE=scenarios/05-fraudsters-learn.yaml
 | Measured | Result |
 | --- | --- |
 | Fraud found on 14 test days | 79% of the payments and 90% of the euros |
-| Alerts | 165 a day among 46,000 payments, 36% of them right |
+| Alerts of the scorecard | 165 a day among 47,000 payments, 36% of them right |
 | Average precision | 0.802, with 0.803 for boosted trees and 0.680 for logistic regression |
 | From a payment to its score | 45 ms in the median, 63 ms for 99% |
 | Speed | 24,199 payments per second with one scoring service on 6 processors |
 | After killing four containers, one after the other | no payment lost, none counted twice |
 | A medium score, with a second opinion | 77% are fraud if the second model says high, 8% if it says low |
-| Monitor on 504 calm days | 2 findings without a reason |
+| Monitor on 336 calm days | 2 findings without a reason |
 | Monitor on twelve changes at full strength, at six banks | eight are named on their first day, the others within six days |
 
 The [model card](docs/model-card.md), the [benchmarks](benchmarks/README.md), [the study of the monitor](docs/monitoring.md#how-well-it-works) and that of [the Case desk](docs/interpretation.md) say how each number was measured.
@@ -156,10 +156,10 @@ Each of the six Python projects has its own environment, managed by [uv](https:/
 
 ## Credits
 
-- The real payments behind the calibration come from the [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) data set by Worldline and the Machine Learning Group of the ULB, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See A. Dal Pozzolo, O. Caelen, R. A. Johnson and G. Bontempi, "Calibrating Probability with Undersampling for Unbalanced Classification", IEEE CIDM, 2015. `calibration.json` contains parts of it and stays under that licence.
+- The real payments behind the calibration come from the [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) data set by Worldline and the Machine Learning Group of the ULB, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See A. Dal Pozzolo, O. Caelen, R. A. Johnson and G. Bontempi, "Calibrating Probability with Undersampling for Unbalanced Classification", IEEE CIDM, 2015. `calibration.json` contains parts of it and stays under that license.
 - The papers, books and guides behind the design are listed at the end of each page, the longest lists in [From a score to a decision](docs/interpretation.md#references), [Monitoring](docs/monitoring.md#references), [The monitoring lab](docs/monitoring-lab.md#references) and [Decisions](docs/decisions.md#references).
-- The web apps use [Preact](https://preactjs.com), [htm](https://github.com/developit/htm) and the typeface [Inter](https://rsms.me/inter/). [Versions and licences](web_kit/README.md#files-of-other-people).
-- The symbols in the figures are [Phosphor Icons](https://phosphoricons.com), the logos come from [Devicon](https://devicon.dev) and the MageML project. [Sources and licences](docs/figures/icons/README.md).
+- The web apps use [Preact](https://preactjs.com), [htm](https://github.com/developit/htm) and the typeface [Inter](https://rsms.me/inter/). [Versions and licenses](web_kit/README.md#files-of-other-people).
+- The symbols in the figures are [Phosphor Icons](https://phosphoricons.com), the logos come from [Devicon](https://devicon.dev) and the MageML project. [Sources and licenses](docs/figures/icons/README.md).
 - The coastlines on the map are from [Natural Earth](https://www.naturalearthdata.com), public domain.
 
-The code is available under the [MIT licence](LICENSE).
+The code is available under the [MIT license](LICENSE).

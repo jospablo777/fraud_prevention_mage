@@ -46,7 +46,7 @@ The chart adds one group after the other to the same model. The relations bring 
 
 `device_days` could be a simple question: has the card used this device before? The first fraudulent payment would answer no. The second one, three minutes later, would answer yes, because the fraudster's device is in the profile by then. An age keeps the difference. "Known for three minutes" gets almost as many points as "new".
 
-Shops differ from devices. People try new ones every week, so the first payment in a shop gets 0.2 points. The next payment there within the hour gets 3.6.
+Shops differ from devices. People try new ones every week, so the first payment in a shop gets 0.2 points. Another payment there within half an hour gets about 3.6.
 
 Ages stop at 14 days. Without a limit they would grow past every value in the training, and the model would extrapolate.
 
@@ -64,7 +64,7 @@ probability = 1 / (1 + exp(-points))
   <img alt="Points for the values of six features. A device known for less than an hour adds two points, one known for days takes up to three away." src="images/charts/curves-light.svg">
 </picture>
 
-The library [interpret](https://github.com/interpretml/interpret) fits these tables and calls the model an explainable boosting machine [[3](#references)]. Lou and others described how to choose the pairs [[4](#references)]. The training writes them to [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json), a file of 246 kB. The service reads it with NumPy and needs no machine learning library.
+The library [interpret](https://github.com/interpretml/interpret) fits these tables and calls the model an explainable boosting machine [[3](#references)]. Lou and others described how to choose the pairs [[4](#references)]. The training writes them to [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json), a file of 246 kB. The service reads it with NumPy and needs no machine learning library. A channel or a kind of shop that was not in the training gets the points of a row for unknown names, so the payment is scored and the [monitoring](monitoring.md#the-data) hears of the new name.
 
 The points are the explanation. Boosted trees need a second method, such as SHAP, to split a score among the features. Here the split is exact, because the score is the sum. A pair gives half of its points to each of its two features, so the points per feature still add up to the score.
 
@@ -115,7 +115,7 @@ A bot that tests stolen numbers [[8](#references)] uses each card once. The scor
   <img alt="Precision and recall of the rule for limits of 2 to 10 cards. At 4 cards the precision is 79% and the recall 65%." src="images/charts/card-testing-light.svg">
 </picture>
 
-Couples share a tablet, and phones with factory settings look alike. With a limit of two cards the rule would raise 2,293 alerts in the two test weeks, 14% of them right. With four it raises 394, 79% of them right, and finds 28 of the 33 bots that show their device. Other bots hide it, and the rule cannot see them. Three in ten card tests come from those, so the recall is 65% of all card tests and 93% of the ones with a device.
+Couples share a tablet, and phones with factory settings look alike. With a limit of two cards the rule would raise 2,293 alerts in the two test weeks, 14% of them right. With four it raises 394, 79% of them right, and finds 28 of the 33 bots that show their device. Other bots hide it, and the rule cannot see them. Three in ten payments that test a card come from those. So the rule finds 65% of all such payments, and 93% of the ones with a device.
 
 ## What they miss
 

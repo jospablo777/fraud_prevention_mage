@@ -20,7 +20,7 @@ MageML creates this account on your computer at the first start. Ctrl+C in the t
 
 ## Find your way
 
-The page Pipelines lists five streams and a batch pipeline. A payment meets them in this order:
+The page Pipelines lists all 14 pipelines of the project. Six of them belong to the scoring service, five streams and a batch pipeline. A payment meets them in this order:
 
 | Pipeline | What it does |
 | --- | --- |

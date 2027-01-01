@@ -2,7 +2,7 @@
 
 The simulation must give the same payments whenever it is run, in whole or in part. So no
 generator is shared: each day and purpose has its own (`draws`), and facts that would need a
-large table, such as a cardholder's favourite shops, are hashed when they are read (`fixed`).
+large table, such as a cardholder's favorite shops, are hashed when they are read (`fixed`).
 """
 
 from __future__ import annotations

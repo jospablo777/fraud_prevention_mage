@@ -31,7 +31,7 @@ The verdicts of a lesson are there one to two minutes after its start.
 
 Every lesson has a story, a task and an answer. Each one is a file in [scenarios](../scenarios), so you can change them and add your own.
 
-The last lesson is a mystery. The bank starts a change that nobody names. You skip a week, look at the monitor and choose one of twelve answers. The page tells whether you are right and how long the monitoring took.
+Above the lessons stands a mystery. The bank starts a change that nobody names. You skip a week, look at the monitor and choose one of twelve answers. The page tells whether you are right and how long the monitoring took.
 
 ## Change the bank on the page
 
@@ -46,10 +46,10 @@ The last lesson is a mystery. The bank starts a change that nobody names. You sk
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/screenshots/watch-changes-dark.png">
-  <img alt="The page Changes. Fraudsters learn from 4 March on, and the monitor calls from 8 March on. Below, the share of all thefts with an alert falls from about 75% to 30%. The share among the reported thefts falls with it, and the share that the scores promise stays at 60%." src="images/screenshots/watch-changes-light.png">
+  <img alt="The page Changes. Fraudsters learn from 4 March on, and the monitor calls from 8 March on. Below, the share of all thefts with an alert falls from about 75% to 30%. The share among the reported thefts falls with it, and the share that the scores promise falls only to about 60%." src="images/screenshots/watch-changes-light.png">
 </picture>
 
-In this example the thieves needed a week to change their ways, and the monitoring noticed on the fifth day. The black line is the truth. The reports followed it down, and the estimate from the scores stayed near 60%. The second chart says who got through in the last seven days. Before the change the scorecard found 72% of the account takeovers and 66% of the cloned cards. In the 20 days at full strength it found 5% and 2%, because these thieves pay from a known device or in the victim's own city. Payments with a lost card were never found, neither before nor after.
+In this example the thieves needed a week to change their ways, and the monitoring noticed on the fifth day. The line "Of all thefts, in truth" is what happened. The reports followed it down, and the estimate from the scores fell only to about 60%. The second chart says who got through in the last seven days. Before the change the scorecard found 72% of the account takeovers and 66% of the cloned cards. In the 20 days at full strength it found 5% and 2%, because these thieves pay from a known device or in the victim's own city. Payments with a lost card were never found, neither before nor after.
 
 "A cardholder" shows four weeks of one card with the thefts among its payments. No bank has this page.
 
@@ -117,7 +117,7 @@ The sizes are those at full strength. Everything below that is a share of them.
 | `kind` | What happens | In the real world |
 | --- | --- | --- |
 | `careful_fraudsters` | A thief copies each habit of the victim (city, device, shop, hour) with a chance of 95% in place of 35% | Professional fraudsters "evolve their modus operandi over time to approximate legal forms and to counter detection systems" [[4](#references)] |
-| `remote_access` | 70% of the attacks, all but the bots, go through the victim's own phone | "Sometimes the criminal requests remote access to the victim's computer as part of the scam" [[5](#references)] |
+| `remote_access` | 70% of the attacks that do not come from bots go through the victim's own phone | "Sometimes the criminal requests remote access to the victim's computer as part of the scam" [[5](#references)] |
 | `game_credits` | 3% of the cardholders buy game credits every day, in several small payments three minutes apart | After the start of the pandemic, "machine-learning models trained on normal human behavior are now finding that normal has changed" [[6](#references)] |
 
 ### Label shift: more of the same fraud
@@ -174,7 +174,7 @@ The table [What each cause looks like](monitoring.md#what-each-cause-looks-like)
 4. Start it and see what the monitoring says. If none of its causes fits, add a rule to [diagnose.py](../fraud_prevention_pipeline/transformers/diagnose.py).
 5. Name the expected cause in `CAUSES` of [benchmarks/monitor.py](../benchmarks/monitor.py) and run `make bench-monitor`. The study then includes it.
 
-The page finds the new kind by itself, because it asks the simulator for the list.
+The pages Changes and Lessons find the new kind by themselves, because they ask the simulator for the list. For a slider on "How a day is made", add its name to `STEPS` in [bank.js](../model_watch/src/model_watch/web/pages/bank.js) and to `STEP_OF` in [changes.js](../model_watch/src/model_watch/web/pages/changes.js).
 
 ## What the lab leaves out
 

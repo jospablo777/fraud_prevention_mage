@@ -298,7 +298,7 @@ def reports_missing(today: Today) -> Finding | None:
         text=f"This counts the payments of the last {_days(row)} and what is usually known about"
         f" them by now. The scorecard raises {today.alerts}, so the fraud goes on and its"
         " reports are late or lost.",
-        advice="Check the way from the contact centre to the topic `fraud_reports`. Until the"
+        advice="Check the way from the contact center to the topic `fraud_reports`. Until the"
         " reports are back, nobody can tell how much fraud the scorecard misses. Keep these days"
         " out of any training, because their fraud looks genuine.",
         evidence=(("reports", "total"), ("score", "alerts")),

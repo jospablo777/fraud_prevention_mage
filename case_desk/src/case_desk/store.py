@@ -413,7 +413,7 @@ class Store:
     # --- Practice ---
 
     def practice_case(self, analyst: str) -> str | None:
-        """A closed alert by chance that this analyst has not practised with yet.
+        """A closed alert by chance that this analyst has not practiced with yet.
 
         All have the same chance, so a score of 20% is fraud as often as in the daily work.
         """

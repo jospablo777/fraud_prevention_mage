@@ -67,6 +67,6 @@ Add a `Scheme` to `SCHEMES` in `attacks.py`. Its two `chances` say how likely it
 uv run pytest
 ```
 
-## Licence of the measurements
+## License of the measurements
 
-`calibration.json` contains the times and amounts of the frauds in the [ULB data set](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud), which its authors publish under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The file is available under that licence. The code is under the MIT licence of this repository.
+`calibration.json` contains the times and amounts of the frauds in the [ULB data set](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud), which its authors publish under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The file is available under that license. The code is under the MIT license of this repository.

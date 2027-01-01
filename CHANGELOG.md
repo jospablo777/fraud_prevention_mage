@@ -1,14 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 (January 2027)
 
-This will be version 2.1.0. A running system of version 2.0 keeps its data with `make up`. The monitoring then judges the days that it finds, and the case analysis explains the open alerts.
+A running system of version 2.0 keeps its data with `make up`. The monitoring then judges the days that it finds, and the case analysis explains the open alerts. The rule against bots starts without its memory of the last day.
 
 The monitoring
 
 - A second MageML service compares every day with the days on which the scorecard was tested, with NannyML, Evidently, River and ruptures. It names one cause for each problem, says since when it lasts, and tells people once.
 - A test for reports of fraud says on the first evening whether fewer frauds are found than usual, although most reports are still missing by then.
-- `make bench-monitor` measures how fast and how reliable all this is: twelve banks, twelve changes, and 504 calm days with two findings.
+- `make bench-monitor` measures how fast and how reliable all this is: twelve banks, twelve changes, and 336 calm days with two findings.
 
 Model watch
 
@@ -17,7 +17,7 @@ Model watch
 The lab
 
 - The simulated bank can change: twelve kinds of data drift, concept drift, label shift, broken data and trouble with reports, each at any strength and in four shapes.
-- A YAML file or the pages of Model watch start the changes. Nine lessons have a task and an answer, and a mystery has none.
+- A YAML file or the pages of Model watch start the changes. Nine lessons have a task and an answer. In a mystery you find out yourself what changed.
 - The page of the bank shows how a day is made, and what a change would do to it before it starts.
 - What became of every theft stands next to what the monitoring said.
 
@@ -34,7 +34,23 @@ The dashboard
 - The review queue begins with the red cases, and inside a color with the largest expected loss. Three other orders are one click away.
 - The probability of fraud has the colors of a traffic light. Next to it stands what became of the 100 payments closest to it.
 - Reasons are bars in percentage points. Red ones raise the probability, green ones lower it, and all of them add up to it. They replace a chart on a scale of log-odds.
+- A decision is stored for the payment on the screen. When new alerts moved the rows of the queue, a click could reach the payment that had taken its place.
 - Its page Simulator moved to Model watch. Model health begins with the verdict of the monitoring.
+
+The streams
+
+- A message that breaks the contract no longer stops anything. A text with the character zero stopped the storage of alerts for good, because PostgreSQL cannot hold it. Broken payments go to `refused-payments` and broken reports to the new topic `refused-reports`, each with its reason.
+- A payment with a new kind of shop or a new channel is scored. Before, it was refused, and nobody looked at it.
+- When a Python process of the scoring service dies, the service starts again from its last commit. Before, its payments were lost if later ones ran before the second attempt.
+- A wrong date in one payment no longer empties the memory of the rule against bots, nor does it remove old days from the Delta table.
+- The log of the Delta table stays small. It grew by 20 GB a month.
+- The recall of the rule against bots is 65% of all payments that test a card. The 93% of version 2.0 left out the ones that hide their device.
+
+The simulated bank
+
+- A bank can have up to 60,000 cards. Before, such a bank ended the container of the simulator.
+- A slow answer from Kafka at the start made the simulator begin with the first day again. It waits for its clock now.
+- Another web site that is open in the browser can no longer send requests to the simulator.
 
 The project
 

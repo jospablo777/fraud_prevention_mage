@@ -11,10 +11,10 @@ A browser loads these files as they are. There is no build step, so an image nee
 | `kit/plot.js` | charts in SVG: axes, lines, areas, bars, dots, limits, events, and a cursor with a tip |
 | `kit/scales.js` | the way from data to pixels, and round numbers for an axis |
 | `kit/format.js` | numbers, money and times as people read them |
-| `kit/live.js` | the address of a page as its state, requests, and data that comes again every few seconds |
+| `kit/live.js` | the address of a page as its state, requests, and data that comes again every few seconds. If the server is gone, the page says since when |
 | `kit/dom.js` | Preact with `htm`, which writes HTML inside JavaScript |
 | `kit/icons.js`, `kit/vendor/` | files of other people. `vendor.py` fetches them and checks their hashes |
-| `serve.py` | the server: settings, the connection to PostgreSQL, answers with a hash, headers that protect the pages |
+| `serve.py` | the server: settings, the connection to PostgreSQL, answers with a hash, headers that protect the pages, and the names in an address that it answers to |
 | `testing.py` | the tests: a database with tables from an example, a browser, and the search for what is wrong on a page |
 
 An image takes the folder as a second build context, which [compose.yaml](../compose.yaml) names `kit`. During development the apps read it from here.
@@ -22,7 +22,7 @@ An image takes the folder as a second build context, which [compose.yaml](../com
 ## Rules of the charts
 
 - A chart has one vertical axis. Two measures with different units get two charts.
-- Gray means usual. The states "changed" and "needs attention" have a color, an icon and a word, and no series of a chart uses those colors.
+- Gray means usual. The states "changed" and "needs attention" have a color, an icon and a word. A line takes one of these colors only while its own value has changed or needs attention.
 - Green, amber and red are the levels of risk, and red and green bars raise or lower it. Violet belongs to "unusual", always with a diamond and the word. Blue is for payments and for what is selected, orange for alerts and fraud.
 - Two colors next to each other differ for people with color blindness, in both themes. A script measured their distance.
 - Every chart has a table with its numbers, a name for screen readers, and a cursor that the arrow keys move.

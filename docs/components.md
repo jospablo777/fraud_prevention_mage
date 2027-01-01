@@ -9,7 +9,7 @@ The C4 model of Simon Brown describes software on four levels: system context, c
 | [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 269 MB | 300 MB | its clock and its changes, in Kafka |
 | [Kafka](#kafka) | Apache Kafka 4.4 | as published | 580 MB | the messages of a day |
 | [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 498 MB | 870 MB | the profile of every card |
-| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 1.63 GB | 1.03 GB | the days of the test and the fitted monitors |
+| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 1.63 GB | 1.03 GB | a sample of the test days and the fitted monitors |
 | [The case analysis](#the-case-analysis) | MageML, scikit-learn, CatBoost | 1.21 GB | 650 MB | its runs of two days |
 | [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 160 MB | alerts, reports, decisions, verdicts |
 | [The table of scored payments](#the-table-of-scored-payments) | Delta Lake | files | | 30 days of payments |
@@ -75,7 +75,7 @@ One node in KRaft mode, which needs no ZooKeeper. The container `topics` runs [c
 
 The first seven have three partitions and keep a day of messages, or less if the limit comes first. Together they can fill 2.2 GB. Kafka UI shows them at http://127.0.0.1:8080 and cannot write.
 
-If the broker stops, simulated time stands still and all streams wait. Nothing else keeps messages, so its volume is the one that must not get lost. The volumes of the other services could be filled again from it for the last day.
+If the broker stops, simulated time stands still and all streams wait. Its volume holds the messages of the last day, and the alerts, reports and scored payments of that day could be written again from them. The decisions of the analysts are in PostgreSQL alone, and older payments in the volume `lake`, so these two need a backup.
 
 ## The scoring service
 
@@ -143,7 +143,7 @@ Six blocks of `judge_days` measure independently of each other: `check_data`, `c
 | `notices` | what people were told |
 | `reports` | a report of Evidently as compressed HTML |
 
-The volume `monitoring` keeps the payments of the test days as a Parquet file and the fitted monitors of NannyML. If it gets lost, `set_reference` makes both again from the lake, as long as the lake still has these days.
+The volume `monitoring` keeps a sample of 20,000 payments of the test days, the usual values of each shop and of the reports, and the fitted monitors of NannyML. If it gets lost, `set_reference` makes both again from the lake, as long as the lake still has these days.
 
 One Python process runs all pipelines, one after the other, and MageML replaces it after 60 blocks. The fitting takes up to 1 GB, and a new process needs 0.4 GB. DuckDB may use 400 MB and two threads.
 

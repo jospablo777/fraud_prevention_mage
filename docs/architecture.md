@@ -38,7 +38,7 @@ Four kinds of people use it:
 1. The simulator sends a payment to the topic `payments`. Its key is the card.
 2. The stream `score_payments` compares it with the past of the card, adds up the points and compares the expected loss with the cost of a review. The score is in the topic `scored-payments` 45 ms after the payment, in the median.
 3. A suspicious payment also becomes an alert. It is in PostgreSQL after 0.2 seconds.
-4. All online payments go through Kafka once more, with their device as the key. The stream `detect_card_testing` finds bots that try one card after the other on the same device.
+4. Every online payment that names its device goes through Kafka once more, with the device as the key. The stream `detect_card_testing` finds bots that try one card after the other on the same device.
 5. Every five seconds `archive_scores` adds the scored payments to the Delta table.
 6. Within a minute, the pipeline `explain_cases` adds five views of the alert: whether the payment is unusual, what a second model and eight versions of the scorecard say, how similar cases ended, and which kind of fraud it resembles.
 7. An analyst opens the case in the Case desk, reads the reasons, asks what would change the score, and decides. Hours or weeks later the cardholder may report the payment, and the report arrives through a topic of its own.
@@ -51,7 +51,7 @@ The [benchmarks](../benchmarks/README.md) say how the times were measured.
 
 1. A payment page stops sending the device. The payments go on, and nothing breaks.
 2. The scorecard takes a missing device for a sign of fraud. The alerts multiply.
-3. The pipeline `watch_hours` compares each finished hour with the same hour of the test days. After three hours it writes a message.
+3. The pipeline `watch_hours` compares each finished hour with the same hour of the test days. Four hours after the fault it writes a message.
 4. When the day is over, `judge_days` measures its data, inputs, scores and reports, and names the main cause: 465 shops stopped sending the device.
 5. Model watch shows the verdict within seconds. `tell_people` sends it to a chat, if there is an address for one.
 6. A person has the page repaired. If the fraud itself had changed, the answer would be `make train`, and the new scorecard would come with the next image.
@@ -152,20 +152,20 @@ An error in the code of a block takes the same way. The service then starts agai
 
 The Delta table is written in batches and read in large pieces: charts, distributions, the history of a card. PostgreSQL has few rows that change one at a time.
 
-`archive_scores` commits every five seconds, which adds up to 17,000 small files a day. The pipeline `maintain_lake` runs every ten minutes. It drops the days beyond the retention, merges the files of each day into one and deletes the old ones after an hour.
+`archive_scores` commits every five seconds, which adds up to 17,000 small files a day. The pipeline `maintain_lake` runs every ten minutes. It drops the days beyond the retention, merges the files of each day into one and deletes the old ones after an hour. The log of the table grows as well. Delta keeps its entries for 30 days, and each checkpoint names all deleted files, which would add 20 GB a month here. The same pipeline deletes the entries that no reader needs any more, in the order that the protocol of Delta describes.
 
 ## Two services stand next to the stream
 
 A monitor must not slow down or stop what it watches, and neither must a model that only adds a view. Four rules follow for the monitoring and for the case analysis:
 
 - Each has its own container, image and memory limit. If its libraries need 1 GB for a moment, the scores do not notice.
-- Both read what the stream has stored: the Delta table, mounted read-only, and the alerts and reports in PostgreSQL. No block of the stream calls them or waits for them.
+- Both read what the stream has stored: the Delta table, mounted read-only, and PostgreSQL. The monitoring takes the reports of the cardholders from there, the case analysis also the alerts and the decisions. No block of the stream calls them or waits for them.
 - Each writes to its own schema only.
-- Both explain a score with the function that made it, because all images contain the same [scorecard.py](../fraud_prevention_pipeline/scorecard.py).
+- Both explain a score with the function that made it, because every image that reads a score contains the same [scorecard.py](../fraud_prevention_pipeline/scorecard.py).
 
 They also never ask the simulator, although the simulator knows every thief. The lab shows that truth on a page of its own, next to the verdicts.
 
-Only the scorecard and the rule against bots raise an alert. Nothing that the case analysis finds changes that, so an analyst can trace every alert back to a table of points or to one rule. And the Case desk needs the case analysis for its five views and the page Patterns only. The score, its reasons and each what-if come from the files of the model in its own image.
+Only the scorecard and the rule against bots raise an alert. Nothing that the case analysis finds changes that, so an analyst can trace every alert back to a table of points or to one rule. Without the case analysis, the Case desk lacks these five views, the list of unusual payments without an alert, and most of the pages Patterns, The model and Specialists. The score, its reasons and each what-if come from the files of the model in its own image.
 
 ## Two clocks
 
@@ -179,6 +179,8 @@ Simulated time runs 60 times as fast as the clock on the wall, and faster still 
 | the memory of a device, which ends after a day | the measured latency |
 
 So the monitoring asks the data whether a day is over. It is, as soon as the table has payments from an hour after its end and a report has arrived since. After six hours without any report it stops waiting, because missing reports are one of the things it has to find.
+
+A terminal with a wrong clock sends payments from the future. The time at the bank is therefore that of the newest hour with at least ten payments, and a single wrong date moves nothing.
 
 A day of the bank goes from 04:00 to 04:00 UTC, when the fewest people pay.
 
@@ -202,7 +204,7 @@ The parts meet at nine interfaces. Each has a description that a program can che
 
 A stack that somebody forgets on a laptop must not fill it. Each topic has a size limit, and all of them together stay below 3 GB. The Delta table keeps 30 days. The logs of a container stop at 30 MB. The monitoring and the case analysis forget their runs after two days and keep no outputs of their blocks.
 
-Every container has a memory limit. DuckDB may use 400 MB inside each of these services, and writes to disk what does not fit. A run of the monitoring judges at most 14 days and 700,000 payments, so neither a long pause nor a large bank makes it larger. The case analysis learns from samples. They hold all suspicious payments, three of 100, so a bank with three times the cards needs more memory for them: 1.35 GB in place of 650 MB. Such a bank, with 60,000 cards, is the largest one that the simulator makes, because the limits were tested up to there.
+Every container has a memory limit. DuckDB may use 400 MB inside the monitoring and inside the case analysis, and writes to disk what does not fit. In the Case desk it may use 300 MB. A run of the monitoring judges at most 14 days and 700,000 payments, so neither a long pause nor a large bank makes it larger. The case analysis learns from samples. They hold all suspicious payments, three of 100, so a bank with three times the cards needs more memory for them: 1.35 GB in place of 650 MB. Such a bank, with 60,000 cards, is the largest one that the simulator makes, because the limits were tested up to there.
 
 If the computer itself runs out of memory, Linux ends one of the processes. [compose.yaml](../compose.yaml) tells it which ones to take first [[4](#references)]: the check, then the monitoring, the case analysis, the three web apps and Kafka UI. They repeat their work after a restart. Kafka, the streams, PostgreSQL and the simulator come last. Two tests on a machine with 4 GB took memory away for half a minute. With 1.7 GB less, Linux ended Kafka UI and the Case desk, and nothing else. With 2.4 GB less, it ended these, the other web apps, the monitoring and the case analysis, and after them the scoring and Kafka. Docker had them back within 15 seconds, apart from the dashboard. Linux had ended it in the middle of a start, and Docker gives up then. `make up` brought it back, and `make check` found every row.
 
@@ -213,6 +215,7 @@ All ports listen on 127.0.0.1, so nobody else in the network reaches them. Insid
 - The three MageML services ask for a token. One token reads, another one also changes.
 - The Case desk adds decisions to the table `reviews` and keeps everything else in its schema `desk`. Like Model watch, it refuses changes that another web site sends.
 - Model watch reads PostgreSQL over a connection that cannot write. It passes only listed requests on to the simulator, and refuses changes that another web site sends.
+- The simulator refuses them too. All three answer only to the names in `ALLOWED_HOSTS`, `127.0.0.1` and `localhost` among them, because a web site can let its own name point to this computer and then counts as the same site [[8](#references)].
 - Kafka UI is set to read only.
 - Whoever reads the Delta table has it mounted read-only. Only the scoring service can write to it.
 
@@ -249,3 +252,4 @@ Three more serve the case analysis and the Case desk. [usual.py](../fraud_preven
 5. PostgreSQL Global Development Group, ["Character Types"](https://www.postgresql.org/docs/current/datatype-character.html), PostgreSQL Documentation.
 6. M. Fowler, ["Tolerant Reader"](https://martinfowler.com/bliki/TolerantReader.html), 2011.
 7. D. MacIver, Z. Hatfield-Dodds and others, ["Hypothesis: A new approach to property-based testing"](https://doi.org/10.21105/joss.01891), Journal of Open Source Software 4(43), 2019.
+8. C. Jackson, A. Barth, A. Bortz, W. Shao, D. Boneh, ["Protecting Browsers from DNS Rebinding Attacks"](https://doi.org/10.1145/1315245.1315298), ACM CCS, 2007.

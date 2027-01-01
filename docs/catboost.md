@@ -43,7 +43,7 @@ A Shapley value compares the payment with one of which the detail is not known. 
 | `Approximate` | As the default, and it follows only the path of the payment | 0.8 ms | 91% | 87% |
 | `reference_data`, here with 200 genuine payments | The values of these payments | 12 ms | 74% | 89% |
 
-The last two columns compare each way with the default, over all alerts. A model that was trained again with other random numbers names the same first reason for 96% of them. So the choice of the way moves the reasons more than chance in the training does, and an app has to take one and keep it. Chen and others write that "the choice comes down to whether it is desirable to be true to the model or true to the data" [[12](#references)]. This project takes the default, because the values for pairs have the same definition.
+The last two columns compare each way with the default, over all alerts. A model that was trained again with other random numbers names the same first reason for 96% of them. So the choice of the way changes the first reason more often than chance in the training does, and an app has to take one and keep it. Chen and others write that "the choice comes down to whether it is desirable to be true to the model or true to the data" [[12](#references)]. This project takes the default, because the values for pairs have the same definition.
 
 `reference_data` tells what sets a payment apart from a group that you choose, such as the earlier payments of the card. Together with `model_output="Probability"` it gives reasons in parts of the probability. Its authors call this an approximation [[13](#references)]. The percentage points in the Case desk come from the scorecard and are [exact](decisions.md#a-reason-is-worth-percentage-points).
 
@@ -113,7 +113,7 @@ In the test, each alert of a week looks for its 20 closest among the closed aler
 | Neighbors by the points of the scorecard | 0.104 |
 | Neighbors by common leaves | 0.109 |
 
-The three distances find about equally good neighbors, and none of them beats the score. The Case desk takes the points of the scorecard, because the analyst sees the same points as reasons.
+The three distances find about equally good neighbors, and none of them beats the score. [The study of the Case desk](interpretation.md#cases-like-this-one) looked at another week and found 0.080 for the score and 0.099 for the points of the scorecard. The Case desk takes the points of the scorecard, because the analyst sees the same points as reasons.
 
 ## Two choices before the training
 

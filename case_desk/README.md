@@ -32,7 +32,7 @@ A web app for fraud analysts. It shows which alert to look at first, why the sco
 | `web/desk.js` | names, colors and units that all pages share |
 | `web/sources.js` | the sources under "Explain" |
 
-The reasons and the what-ifs come from `risk.py`, `explanations.py` and `whatif.py` of the [pipeline](../fraud_prevention_pipeline), the modules that the stream and the case analysis use as well. Styles, controls and charts come from the [web kit](../web_kit).
+Three modules of the [pipeline](../fraud_prevention_pipeline) do the work on a score. `explanations.py` writes the sentences, as in the stream. `risk.py` has the levels and the percentage points, as in the dashboard. `whatif.py` computes what would change the score, and belongs to this app alone. Styles, controls and charts come from the [web kit](../web_kit).
 
 Red, amber and green stand for the risk, and red and green bars for what raises or lowers it. Violet and a diamond mark what is unusual. [Decisions](../docs/decisions.md#the-case-desk) has the reasons.
 
@@ -40,7 +40,7 @@ Red, amber and green stand for the risk, and red and green bars for what raises 
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `POSTGRES_HOST`, `_PORT`, `_DB`, `_USER`, `_PASSWORD` | the database of `compose.yaml` | alerts, decisions, and the results of the case analysis |
+| `POSTGRES_HOST`, `_PORT`, `_DB`, `_USER`, `_PASSWORD` | `127.0.0.1:5432`, database and user `fraud` | alerts, decisions, and the results of the case analysis |
 | `LAKE_ROOT` | `/var/lib/lake` | the folder of the Delta table |
 | `DASHBOARD_PORT`, `WATCH_PORT` | 8501, 8502 | for the links to the other apps |
 

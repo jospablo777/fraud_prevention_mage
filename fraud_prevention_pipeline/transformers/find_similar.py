@@ -4,7 +4,7 @@ Two cases are similar if each detail gave them about the same points. On 42 simu
 distance found cases with the same outcome more often than one between the details themselves.
 Weerts, van Ipenburg and Pechenizkiy (2019), Case-Based Reasoning for Assisting Domain Experts in
 Processing Fraud Alerts of Black-Box Machine Learning Models, also compare explanations and need
-about 20 neighbours until these say more than the score, https://arxiv.org/abs/1907.03334
+about 20 neighbors until these say more than the score, https://arxiv.org/abs/1907.03334
 """
 
 import numpy as np

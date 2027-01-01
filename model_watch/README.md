@@ -42,7 +42,7 @@ Styles, controls and charts come from the [web kit](../web_kit).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `POSTGRES_HOST`, `_PORT`, `_DB`, `_USER`, `_PASSWORD` | the database of `compose.yaml` | where the results are |
+| `POSTGRES_HOST`, `_PORT`, `_DB`, `_USER`, `_PASSWORD` | `127.0.0.1:5432`, database and user `fraud` | where the results are |
 | `MONITORING_URL`, `MONITORING_TOKEN` | `http://127.0.0.1:8091` | the service that computes them, for its state and for a report of Evidently |
 | `SIMULATOR_URL` | empty | the simulated bank |
 | `DASHBOARD_PORT`, `DESK_PORT` | 8501, 8503 | for the links to the other apps |
@@ -53,7 +53,7 @@ Styles, controls and charts come from the [web kit](../web_kit).
 uv run model-watch
 ```
 
-The pages come from the source folder, so a change in a script or a style shows after a reload.
+The pages come from the source folder, so a change in a script or a style shows after a reload. It needs a PostgreSQL. `compose.yaml` keeps PostgreSQL inside its network, so the easiest way is `docker compose up --build watch` after each change.
 
 ## Tests
 

@@ -88,7 +88,7 @@ A simulator can make fraud as obvious or as hidden as its author wants. Here one
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/difficulty-dark.svg">
-  <img alt="Average precision falls from 0.94 to 0.57 as fraudsters imitate more. At 0.35 it equals the one on real payments." src="images/charts/difficulty-light.svg">
+  <img alt="Average precision falls from 0.94 to 0.57 as fraudsters imitate more. At 0.35 it is 0.81, close to the 0.80 on real payments." src="images/charts/difficulty-light.svg">
 </picture>
 
 The value 0.35 comes from an experiment. Boosted trees with one recipe were trained on the real payments and on simulated ones. They reach an average precision of 0.798 on the real test hours, and 0.810 on simulated days at 0.35 (mean of four banks). At 0.2 the same trees reach 0.868, and at 0.5 they reach 0.749.

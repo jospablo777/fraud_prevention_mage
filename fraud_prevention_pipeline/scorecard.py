@@ -154,7 +154,7 @@ class Versions:
         self.tables: list[tuple[tuple[Axis, ...], np.ndarray]] = []
         for number, term in enumerate(card.terms):
             axes = term.axes
-            # The scorecard joins neighbouring ranges with equal points. Here they can differ.
+            # The scorecard joins neighboring ranges with equal points. Here they can differ.
             if (cuts := arrays.get(f"cuts_{number}")) is not None:
                 axes = (Axis(axes[0].feature, cuts),)
             self.tables.append((axes, arrays[f"thousandths_{number}"] / 1000))

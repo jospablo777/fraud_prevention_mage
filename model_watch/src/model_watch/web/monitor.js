@@ -136,7 +136,7 @@ function Starting({ isReady }) {
       name: "The bank sends the weeks before today", done: bank.live,
       now: `at ${dayName(bank.simulated_time)}, up to ${dayName(bank.live_from)}`,
     },
-    { name: "The days on which the scorecard was tested become the reference", done: isReady, now: "needs four weeks of history and the first hour of the next day" },
+    { name: "The days on which the scorecard was tested become the reference", done: isReady, now: "needs four weeks of history, the first hour of the next day, and 50 payments reported as fraud" },
     { name: "Each day since then gets its verdict", done: false, now: "within a minute" },
   ].filter(Boolean);
   const current = steps.findIndex((step) => !step.done);

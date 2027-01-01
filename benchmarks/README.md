@@ -93,7 +93,7 @@ Version 2 needs more memory. The pipeline of version 1 stayed at 318 MB. The sco
 
 ## The studies
 
-These three ask how good the models and their explanations are. They simulate banks of their own and need no running system. The first two start a PostgreSQL in Docker.
+These three ask how good the models and their explanations are. They simulate banks of their own and need no running system. The first two start a PostgreSQL in Docker and need 10 and 9 GB of memory on the computer.
 
 | Command | Question | Time | Results |
 | --- | --- | ---: | --- |
@@ -107,14 +107,14 @@ These three ask how good the models and their explanations are. They simulate ba
 make bench
 ```
 
-It needs about 4 GB of memory for Docker and ten minutes. The stack has a project name, ports and volumes of its own, so it can run next to `make up`. It removes everything afterwards except the images.
+It needs about 4 GB of memory for Docker and ten minutes. The stack has a project name, ports and volumes of its own. It can run next to `make up` if Docker has 6 GB, but then the two share the processors and every number gets worse. It removes everything afterwards except the images.
 
 Single measurements work on the running system too:
 
 | Command | What it measures |
 | --- | --- |
 | `docker compose run --rm bench check` | every row in the stores |
-| `docker compose run --rm bench desk` | what the Case desk says about 20 cases, against the stores |
-| `docker compose run --rm bench lesson 03-devices-go-missing silent_shops` | how long the monitoring needs to name the cause of a lesson |
+| `docker compose run --rm bench desk` | what the Case desk says about 20 cases, against the stores. The bank stands still meanwhile, and the last open case gets the decision "genuine" |
+| `docker compose run --rm bench lesson 03-devices-go-missing silent_shops` | how long the monitoring needs to name the cause of a lesson. It starts the lesson in the running bank, which sends nine days at once |
 | `docker compose run --rm bench replay` | the speed of the replay at the start |
-| `docker compose run --rm bench latency --speed 600` | seconds from a payment to its score and its alert |
+| `docker compose run --rm bench latency --speed 600` | the time from a payment to its score and its alert. The bank runs at this speed for half a minute |

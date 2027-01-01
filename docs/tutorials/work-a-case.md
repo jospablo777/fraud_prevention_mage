@@ -59,7 +59,7 @@ All of this describes the scorecard. For an analyst it names the two facts to ch
 The button at the right edge of the chart shows the payments as a table. Three facts speak for a copy of the card:
 
 - The terminal read the magnetic stripe. Thieves copy it at manipulated card readers, and use the copy in countries whose terminals still accept it [[1](#references)].
-- From the payment before, the card would have travelled at 756 km/h. That leaves hardly any time for the airports.
+- From the payment before, the card would have traveled at 756 km/h. That leaves hardly any time for the airports.
 - On the next day, 1 March at 12:14, the card paid with its chip in a pharmacy in Milan.
 
 The score was made at the moment of the payment, so it could not know the third one.
@@ -78,7 +78,7 @@ Here a card from Rotterdam bought electronics for €1,531 in San José. The sco
 
 The history is the lower chart. Two minutes after the swipe, the card paid €6.30 for transport in San José, and this time with its chip. A day later it bought groceries there. So the card itself is in San José, in the hands of its owner. Mark the payment as genuine, and leave a note for the next analyst.
 
-Travellers are a weak spot of this scorecard. Of their genuine payments in shops abroad 1.1% raise an alert, and 0.03% of the payments in shops at home ([Model card](../model-card.md#limits)).
+Travelers are a weak spot of this scorecard. Of their genuine payments in shops abroad 1.1% raise an alert, and 0.03% of the payments in shops at home ([Model card](../model-card.md#limits)).
 
 ## 8. Ask for the truth
 
@@ -95,7 +95,7 @@ One line comes back, the payment in Mumbai. Its scheme is `cloned_card`, a copy 
 
 ## 9. Turn the case into a rule
 
-The page Patterns shows what the reported fraud of four weeks has in common. Click on "Large payments in a new country" and then on "Design a rule". You get a rule from the two clearest details of this group: the card has known the country for less than 3 days, and it travelled there at 50 km/h or more. The page tests it on all stored payments.
+The page Patterns shows what the reported fraud of four weeks has in common. Click on "Large payments in a new country" and then on "Design a rule". You get a rule from the two clearest details of this group: the card has known the country for less than 3 days, and it traveled there at 50 km/h or more. The page tests it on all stored payments.
 
 The rule finds more than a quarter of the reported fraud, and its reviews are worth about €70,000. The line with the bell says why the bank still does without it. Nearly all of this fraud had an alert already. Of the 1,959 payments without one, 17 were fraud, and the reviews would cost €8,358 more than they save.
 

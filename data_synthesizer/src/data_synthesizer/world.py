@@ -148,7 +148,7 @@ class Cardholders:
     online_share: np.ndarray
     usual_time: np.ndarray  # (cards, 2): two ranks of the day around which the card pays
     level: np.ndarray  # how much the cardholder spends
-    loyalty: np.ndarray  # share of payments at a favourite shop
+    loyalty: np.ndarray  # share of payments at a favorite shop
     tastes: np.ndarray  # (cards, 2, categories): cumulative shares in person and online
     phone: np.ndarray  # number behind the first device's identity. Some cards share one
     devices: np.ndarray  # one or two

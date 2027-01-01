@@ -9,7 +9,7 @@ You need Docker with 4 GB of memory and Compose 2.17 or newer. `make` is a conve
 | `make up` | builds the images and starts everything |
 | `make down` | stops the containers and keeps the data |
 | `make clean` | removes containers, data and images. The build cache stays: `docker builder prune` clears it for all your projects |
-| `make up SCENARIO=05-fraudsters-learn` | the same with a bank from the folder [scenarios](../scenarios) |
+| `make up SCENARIO=05-fraudsters-learn` | starts a new bank with a file of the folder [scenarios](../scenarios). A bank that has data ignores the file: run `make clean` first, or use the next command |
 | `make scenario FILE=my-lesson.yaml` | takes the changes of a file to the running bank |
 | `make logs` | follows the logs |
 | `make check` | compares every stored row with the simulation |
@@ -25,13 +25,13 @@ Copy `.env.example` to `.env` and change what you need. The most useful ones:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SEED` | 1 | another number is another bank |
-| `CARDS` | 20000 | 100 to 60,000, with at most 150,000 payments a day. [A larger bank](#a-larger-bank) needs more memory |
+| `CARDS` | 20000 | 100 to 60,000, with at most 150,000 payments a day. [A larger bank](#a-larger-bank) needs more memory. With fewer than about 5,000, too little fraud is reported for the reference of the monitoring |
 | `SPEED` | 60 | simulated seconds per second |
 | `IMITATION` | 0.35 | how well fraudsters hide, 0 to 1 |
 | `FRAUD_SHARE` | that of the real data | share of the payments that are fraud |
 | `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts. With less than 28, the monitoring has to wait for its reference. Only the first start uses it |
 | `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table |
-| `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes |
+| `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes. Only the first start uses it |
 | `ALERT_WEBHOOK_URL` | none | address to which every new alarm of the monitoring goes, as `{"text": "..."}` |
 | `DASHBOARD_PORT` and others | 8501 | ports on your computer. `.env.example` has all of them |
 
@@ -86,6 +86,8 @@ curl -X PUT http://127.0.0.1:8090/v1/streams/score_payments/broadcast/review_cos
 4. Run `make test`.
 5. Run `make up`. It builds the images again and replaces the containers that changed.
 
+The monitoring scores the payments in the lake again and sets a reference for the new version. An alert keeps the score with which it was raised. If today's scorecard gives another one, the Case desk shows both.
+
 The profiles of the cards survive a new scorecard. If you change what [features.py](../fraud_prevention_pipeline/features.py) stores in a profile, run `make clean` before `make up`, because the old profiles no longer fit.
 
 ## Housekeeping of the lake
@@ -133,6 +135,7 @@ The next run explains up to 4,000 alerts, the newest first. That took six second
 | The clock of the simulated bank says "Waits for the scoring" | the scoring service is down or still starting | `docker compose logs scoring` |
 | Model watch says "The monitoring itself has a problem" | its service stopped, or a block raised an error | `docker compose logs monitoring` |
 | Model watch still has no verdict after five minutes | with `HISTORY_DAYS` below 28 the stream knows the cards too little. The monitoring waits until three weeks are over and takes the seven days after them as its reference | skip a week on the page Changes, up to four times |
+| The same with fewer than 5,000 `CARDS` | the reference needs 50 payments that were reported as fraud | `make clean`, and a larger bank |
 | The Case desk says that an answer is not there yet | the case analysis is still at work, or it stopped | wait a minute, then `docker compose logs analysis` |
 | The Case desk has no history of a card | the Delta table does not exist yet, or the payment is older than 30 days | wait until the first payments are stored |
 | The simulator reports "payments of another simulation" | the bank's settings changed, the data did not | `make clean`, or the old settings |

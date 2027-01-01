@@ -15,7 +15,7 @@ In the picture, a card that usually pays €67 bought clothing for €1,224 in a
 | --- | --- | --- | --- |
 | [Which case comes first?](#which-case-comes-first) | Red cases, and the largest loss first inside a color | The score and the amount | With 20 reviews a day, it saves 40% more money than the order by risk and finds 5% fewer frauds |
 | [Why this score?](#why-this-score) | Percentage points for 17 details and six themes | Exact Shapley values of the scorecard | They add up to the score |
-| [Is it unusual?](#unusual-is-another-question) | A label and the rare values | An isolation forest | One of ten labelled payments is fraud |
+| [Is it unusual?](#unusual-is-another-question) | A label and the rare values | An isolation forest | One of ten labeled payments is fraud |
 | [Do other models agree?](#second-opinions) | One line for a second model, one for eight versions of the scorecard | CatBoost, and the parts of the scorecard | A medium score was fraud in 77 of 100 alerts if the second model said high, and in 8 if it said low |
 | [What would change the score?](#what-would-change-the-score) | The smallest changes, and five ways to ask "what if" | The scorecard, asked again | 91% of the alerts reach the next level with one change |
 | [How did such cases end?](#cases-like-this-one) | The 20 closest closed cases | Distances between the reasons | A worse estimate than the score, so the page shows them as examples |
@@ -120,7 +120,7 @@ The second model is made of boosted trees, trained with CatBoost [[19](#referenc
   <img alt="Share of fraud among the alerts of each level, by what the second model says. A medium score was fraud in 77% of the alerts if the second model says high, and in 8% if it says low." src="images/charts/second-opinion-light.svg">
 </picture>
 
-A medium score is the hardest to decide: 26 of 100 such alerts are fraud. The second model splits them into a group with 77 of 100 and one with 8 of 100. A high score that the second model doubts was still fraud in 71 of 100 alerts, so the doubt is a reason to look twice and no reason to close the case.
+A medium score is the hardest to decide: 26 of 100 such alerts are fraud. The second model splits them into a group with 77 of 100 and one with 8 of 100. A high score that the second model doubts was still fraud in 69 of 100 alerts, so the doubt is a reason to look twice and no reason to close the case.
 
 The eight versions are the parts of the scorecard. Its points are the mean of eight models, each fitted on another sample of the payments [[21](#references)]. If all eight say high, 97 of 100 alerts were fraud, and if at most five do, 74 of 100. For medium scores the vote has no such meaning. The share is 26, 25 and 27 of 100, however the versions vote. The page therefore shows the vote together with the closed alerts that had the same one.
 
@@ -137,9 +137,9 @@ The spread of the eight is no range of error. On the alerts of the test it conta
 - For an additive model the best answer can be computed exactly [[25](#references)]. Here all pairs of changes are tried.
 - A change is small if few payments lie between the old and the new value [[26](#references)].
 
-A suggestion has to be a payment that can exist. The details depend on each other: another amount is another multiple of the usual amount and another sum of the day, and a payment ten minutes after the last one is not the only one in the hour. [whatif.py](../fraud_prevention_pipeline/whatif.py) has 19 such rules, and details that depend on a changed one move along. In the study, one of two million real payments broke a rule.
+A suggestion has to be a payment that can exist. The details depend on each other: another amount is another multiple of the usual amount and another sum of the day, and a payment ten minutes after the last one is not the only one in the hour. [whatif.py](../fraud_prevention_pipeline/whatif.py) has 19 such rules, and details that depend on a changed one move along. Of the two million payments in the study, one broke a rule.
 
-Two more conditions remove weak answers. At least six of the eight versions have to agree with the new level, and the isolation forest must not find the changed payment stranger than the real one, an idea from the method FACE [[27](#references)].
+Two more conditions remove weak answers. At least six of the eight versions have to agree with the new level. And the isolation forest must not call the changed payment unusual, unless the real one is at least as rare, an idea from the method FACE [[27](#references)].
 
 Of 600 alerts in the study, 548 reach the next level with one change, 45 need two, and for 7 there is no believable answer. The page then says that the level is firm.
 
@@ -158,7 +158,7 @@ Of 600 alerts in the study, 548 reach the next level with one change, 45 need tw
 | How firm | Which of the 17 details can change the level alone, and which cannot. The second kind becomes an "even if" sentence [[29](#references)] |
 | Two at once | A map of the score for two details |
 
-An answer takes about 5 milliseconds, because the scorecard is a table in the memory of the app.
+An answer takes 5 to 24 milliseconds, because the scorecard is a table in the memory of the app.
 
 The answers describe the score. They do not say that fraud becomes less likely if somebody waits a week. And they belong inside the bank, because a thief could use them as well. The European Data Protection Supervisor quotes this warning: "Attackers can simply use counterfactual explanations to optimize their attack path" [[30](#references)].
 
@@ -189,9 +189,9 @@ The count still has a meaning. With no fraud among the 20 cases, 3 of 100 alerts
 
 Each day, `find_patterns` sorts the reported fraud of the last four weeks into six groups with k-means [[34](#references)]. Their names come from their median payment, such as "Many tiny payments in a new country". A group shows what sets it apart, how it grows or shrinks, and how many of its payments had no alert.
 
-Such groups can be an accident of the method. Groups found in the first half of the days and groups found in the second half put the payments together in nearly the same way: the adjusted Rand index, which is 1 for equal groups and 0 for chance [[35](#references)], was 0.75 to 0.90. They are not the schemes of the thieves, though. Compared with those of the simulator, the index is 0.15. So the page speaks of payments that look alike.
+Such groups can be an accident of the method. Groups found with one half of the cards and groups found with the other half put the payments together in nearly the same way: the adjusted Rand index, which is 1 for equal groups and 0 for chance [[35](#references)], was 0.75 to 0.90. They are not the schemes of the thieves, though. Compared with those of the simulator, the index is 0.15. So the page speaks of payments that look alike.
 
-An analyst can also write a rule, with up to four conditions, and see within a second what it would have caught in the last four weeks: fraud, false alarms, money, and payments without an alert. The page suggests rules to start from. They come from a search like that of CN2 [[36](#references)] on the first half of the days, and their numbers come from the second half.
+An analyst can also write a rule, with up to four conditions, and see within a second what it would have caught among the stored payments that are at least a week old: fraud, false alarms, money, and payments without an alert. The page suggests rules to start from. They come from a search like that of CN2 [[36](#references)] on the first half of the days, and their numbers come from the second half.
 
 Of 40 suggested rules at six banks, 3 were worth their additional reviews in the week after. The others found what had an alert already, or cost more than they saved. As long as fraud stays as it was in the training, the scorecard sees what a rule on the same details would see. Rules are meant for the weeks between a new kind of fraud and the next scorecard, and the study did not measure that case.
 
@@ -206,9 +206,11 @@ Two pages are about all payments. "The model" is for analysts, and "Specialists"
 | What a value does | How much does each value of a detail raise or lower the risk, and how many payments have it? |
 | Rules of thumb | Which short rules are usually right about a high score? They follow the idea of anchors [[38](#references)] |
 | Scope and limits | What is the score for, and what can it not see? The form is that of a model card [[39](#references)] |
-| Seven ways to rank the details | Do different measures of importance agree? |
-| Quality | Are the scores right, where do the two models disagree, and did a detail drift? |
+| What counts | Do seven different measures of importance agree? |
+| Alert by alert | Which details raised or lowered the score of each of the last alerts, and does a high value do the same everywhere? |
+| How good it is | Are the scores right, where do the two models disagree, and did a detail drift? |
 | Training data | Which labels were wrong, and how were they found? |
+| Where it comes from | Which pipeline makes each view, and which ideas were tried and left out? |
 
 The rules of thumb were right about 88% of the payments that they covered in the week after, and they covered half of the high scores. Thieves change their ways, and then a rule can stop holding. So `describe_model` finds the rules in the first two of the last four weeks and tries them on the other two. It leaves out those that are right only half of the time or less, and the page says how many there were.
 
@@ -221,7 +223,7 @@ Seven measures of importance stand side by side, because they answer different q
   <img alt="Four pipelines read the payments from the Delta table and the alerts and reports from PostgreSQL. They write forests, cases and facts. The Case desk reads these tables and computes the reasons and the what-ifs itself." src="images/diagrams/case-analysis-light.svg">
 </picture>
 
-The score and its reasons come with the alert. The Case desk computes them and the what-ifs itself, with the modules that the stream uses. Everything that needs another model or many payments comes from the service `case-analysis`, a third MageML service with four pipelines. They start every minute and stop at once if there is nothing to do:
+The score and its reasons come with the alert. The Case desk computes them itself, with the modules that the stream uses. It also computes the what-ifs, with a module that only the study shares. Everything that needs another model or many payments comes from the service `case-analysis`, a third MageML service with four pipelines. They start every minute and stop at once if there is nothing to do:
 
 | Pipeline | When | What it writes | Seconds |
 | --- | --- | --- | ---: |

@@ -11,6 +11,7 @@ Version 2.0 of this project ran on 3.14, the newest version that MageML accepts.
 | MageML 0.9.13 | 3.12 to 3.14 | all three services |
 | NannyML 0.13.1 | up to 3.12 | the monitoring |
 | Evidently 0.7.23 | 3.12 to 3.14, with pandas below 3.1 | the monitoring |
+| ruptures 1.1.10 | ready to install up to 3.13. On 3.14 uv compiles it, which needs a C compiler | the monitoring |
 | all others | 3.12 to 3.14 | |
 
 Only the monitoring service needs NannyML, so the other images could have stayed on 3.14. One version for all of them means one set of tests, and the same behavior everywhere. It also suits teams that run MageML on 3.12.

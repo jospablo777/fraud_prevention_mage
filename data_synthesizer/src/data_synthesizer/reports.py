@@ -26,7 +26,7 @@ LONGEST_DAYS = 45
 
 NEVER, NEVER_IF_TINY = 0.1, 0.3
 TINY_CENTS = 200
-MISTAKES = 1 / 20_000  # share of genuine payments that a cardholder does not recognise
+MISTAKES = 1 / 20_000  # share of genuine payments that a cardholder does not recognize
 
 # Changes at full strength: the days that a report waits for somebody to record it (half as
 # long up to one and a half times as long), and the share of the reports that get lost.
