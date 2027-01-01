@@ -4,8 +4,9 @@ import numpy as np
 import pandas as pd
 
 from fraud_prevention_pipeline.features import FEATURES
-from fraud_prevention_pipeline.monitoring import SCORE, measured, places
+from fraud_prevention_pipeline.monitoring import measured
 from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import SCORE, places
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer

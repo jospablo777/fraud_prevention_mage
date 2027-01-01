@@ -4,8 +4,9 @@ import pandas as pd
 from evidently import DataDefinition, Dataset, Report
 from evidently.presets import DataDriftPreset, DataSummaryPreset
 
-from fraud_prevention_pipeline.monitoring import NUMBERS, SCORE, TEXTS, folder
+from fraud_prevention_pipeline.monitoring import folder
 from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import NUMBERS, SCORE, TEXTS
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer

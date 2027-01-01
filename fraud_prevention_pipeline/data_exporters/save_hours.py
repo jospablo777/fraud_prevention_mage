@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from fraud_prevention_pipeline.monitoring import database
+from fraud_prevention_pipeline.stores import database
 
 if "data_exporter" not in globals():
     from mage_ai.data_preparation.decorators import data_exporter

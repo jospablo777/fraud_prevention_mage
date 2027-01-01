@@ -7,15 +7,9 @@ import pandas as pd
 
 from fraud_prevention_pipeline.explanations import NAMES as LABELS
 from fraud_prevention_pipeline.features import CATEGORIES, CHANNELS, FEATURES
-from fraud_prevention_pipeline.monitoring import (
-    BINS,
-    EXTREME,
-    MISSING,
-    SCORE,
-    per_theft,
-    places,
-)
+from fraud_prevention_pipeline.monitoring import EXTREME, per_theft
 from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import BINS, MISSING, SCORE, places
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer

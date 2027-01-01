@@ -2,14 +2,9 @@
 
 import pandas as pd
 
-from fraud_prevention_pipeline.monitoring import (
-    TABLES,
-    database,
-    known_until,
-    lake,
-    lake_is_ready,
-)
+from fraud_prevention_pipeline.monitoring import TABLES, known_until
 from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import database, lake, lake_is_ready
 
 if "data_loader" not in globals():
     from mage_ai.data_preparation.decorators import data_loader

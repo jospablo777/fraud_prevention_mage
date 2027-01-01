@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from fraud_prevention_pipeline.monitoring import database, lake, query
+from fraud_prevention_pipeline.stores import database, lake, query
 
 if "data_loader" not in globals():
     from mage_ai.data_preparation.decorators import data_loader

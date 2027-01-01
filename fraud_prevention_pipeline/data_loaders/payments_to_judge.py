@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from fraud_prevention_pipeline.monitoring import DAY_STARTS_AT, NUMBERS, SCORE, TEXTS, lake
+from fraud_prevention_pipeline.stores import DAY_STARTS_AT, NUMBERS, SCORE, TEXTS, lake
 
 if "data_loader" not in globals():
     from mage_ai.data_preparation.decorators import data_loader

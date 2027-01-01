@@ -6,7 +6,8 @@ from nannyml import UnivariateDriftCalculator
 from nannyml.io.store import FilesystemStore
 
 from fraud_prevention_pipeline.features import FEATURES
-from fraud_prevention_pipeline.monitoring import MISSING, SCORE, measured
+from fraud_prevention_pipeline.monitoring import measured
+from fraud_prevention_pipeline.stores import MISSING, SCORE
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer

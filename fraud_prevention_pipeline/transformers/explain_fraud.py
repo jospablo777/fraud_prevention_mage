@@ -5,8 +5,9 @@ import pandas as pd
 
 from fraud_prevention_pipeline.explanations import sentence
 from fraud_prevention_pipeline.features import FEATURES
-from fraud_prevention_pipeline.monitoring import SCORE, database, lake, measured, per_theft, query
+from fraud_prevention_pipeline.monitoring import measured, per_theft
 from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import SCORE, database, lake, query
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer

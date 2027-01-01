@@ -15,8 +15,8 @@ from typing import Any
 import pandas as pd
 
 from fraud_prevention_pipeline.explanations import NAMES
-from fraud_prevention_pipeline.monitoring import database
 from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import database
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer

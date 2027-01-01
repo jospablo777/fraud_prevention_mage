@@ -8,7 +8,8 @@ https://doi.org/10.1109/TNNLS.2017.2736643. docs/decisions.md derives the two st
 import numpy as np
 import pandas as pd
 
-from fraud_prevention_pipeline.monitoring import database, lake, measured, query
+from fraud_prevention_pipeline.monitoring import measured
+from fraud_prevention_pipeline.stores import database, lake, query
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer

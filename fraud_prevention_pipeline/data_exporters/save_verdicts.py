@@ -2,8 +2,9 @@
 
 import pandas as pd
 
-from fraud_prevention_pipeline.monitoring import MEASURE, as_json, database
+from fraud_prevention_pipeline.monitoring import MEASURE
 from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import as_json, database
 
 if "data_exporter" not in globals():
     from mage_ai.data_preparation.decorators import data_exporter

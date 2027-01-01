@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 
 from fraud_prevention_pipeline.features import FEATURES
-from fraud_prevention_pipeline.monitoring import (
+from fraud_prevention_pipeline.scorecard import current
+from fraud_prevention_pipeline.stores import (
     DAY_STARTS_AT,
     NUMBERS,
     SCORE,
@@ -13,7 +14,6 @@ from fraud_prevention_pipeline.monitoring import (
     lake,
     query,
 )
-from fraud_prevention_pipeline.scorecard import current
 
 if "data_loader" not in globals():
     from mage_ai.data_preparation.decorators import data_loader
