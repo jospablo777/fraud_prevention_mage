@@ -15,13 +15,15 @@ Sources:
       https://shap.readthedocs.io/en/latest/generated/shap.TreeExplainer.html
   Stripe Radar, three levels of risk in front of a score:
       https://docs.stripe.com/radar/risk-evaluation
+  Wilson (1927), Probable Inference, the Law of Succession, and Statistical Inference, the range
+      of a share, https://doi.org/10.1080/01621459.1927.10502953
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from math import factorial
+from math import factorial, sqrt
 
 import numpy as np
 
@@ -46,6 +48,20 @@ def level(probability: float) -> Level:
 def level_numbers(probability: np.ndarray) -> np.ndarray:
     """The place in `LEVELS` of many probabilities, as `level` finds it for one."""
     return np.digitize(np.round(probability, 3), [one.start for one in LEVELS[1:]])
+
+
+def likely_share(count: int, total: int) -> tuple[float, float]:
+    """The shares that fit `count` of `total`, with a confidence of 95%.
+
+    Wilson's interval. For few cases it stays between 0 and 1, and it is never empty.
+    """
+    if not total:
+        return 0.0, 1.0
+    z, share = 1.959964, count / total
+    middle = share + z**2 / (2 * total)
+    half = z * sqrt(share * (1 - share) / total + z**2 / (4 * total**2))
+    scale = 1 + z**2 / total
+    return max(0.0, (middle - half) / scale), min(1.0, (middle + half) / scale)
 
 
 def chance(log_odds: float | np.ndarray) -> float | np.ndarray:

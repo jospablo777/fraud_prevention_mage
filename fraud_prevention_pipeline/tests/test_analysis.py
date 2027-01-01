@@ -1,0 +1,187 @@
+"""The pipelines of the case analysis on a small made-up bank, which comes from `conftest.py`."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from fraud_prevention_pipeline.blocks import run_pipeline
+from fraud_prevention_pipeline.features import FEATURES
+from fraud_prevention_pipeline.rules import holds, read
+
+FIRST, LAST = pd.Timestamp("2026-02-16"), pd.Timestamp("2026-03-03")
+SMALL = {"sample": 12_000}  # payments, which keeps the tests short
+
+
+@pytest.fixture(scope="session")
+def analysed(new_bank, tmp_path_factory) -> Path:
+    """Sixteen days, of which the last one is not over, and one run of each pipeline."""
+    folder = tmp_path_factory.mktemp("analysed")
+    with pytest.MonkeyPatch.context() as patch:
+        bank = new_bank(folder, "analysis_past", patch.setenv)
+        bank.live(FIRST, LAST)
+        assert "save_facts" not in run_pipeline("describe_model", **SMALL)  # no case is explained
+        assert "save_forest" in run_pipeline("learn_usual", **SMALL)
+        assert "suggest_rules" in run_pipeline("find_patterns", **SMALL)
+        assert "save_cases" in run_pipeline("explain_cases")
+        assert "save_facts" in run_pipeline("describe_model", **SMALL)
+    return folder
+
+
+@pytest.fixture
+def bank(analysed, new_bank, tmp_path, monkeypatch):
+    shutil.copytree(analysed / "lake", tmp_path / "lake")
+    return new_bank(tmp_path, "analysis_now", monkeypatch.setenv, like="analysis_past")
+
+
+def facts(bank, name: str) -> dict:
+    [[content]] = bank.rows(f"SELECT content FROM analysis.facts WHERE name = '{name}'")
+    return content
+
+
+@pytest.mark.usefixtures("bank")
+def test_nothing_runs_twice_for_the_same_day() -> None:
+    for name in ("learn_usual", "find_patterns", "describe_model"):
+        assert "payments_to_learn" not in run_pipeline(name, **SMALL), name
+    assert "save_cases" not in run_pipeline("explain_cases")
+
+
+def test_every_alert_has_all_answers(bank) -> None:
+    [[alerts]] = bank.rows("SELECT count(DISTINCT payment_id) FROM alerts")
+    [[cases, versions, labels, patterns]] = bank.rows(
+        "SELECT count(*), count(*) FILTER (WHERE cardinality(versions) = 8), count(unusual),"
+        " count(pattern) FROM analysis.cases"
+    )
+    assert alerts == cases == versions > 300
+    assert labels < cases  # the forest knows the last 14 days, and the bank has one more
+    assert patterns > cases / 2
+    for (answer,) in bank.rows("SELECT second_opinion FROM analysis.cases LIMIT 20"):
+        log_odds = answer["base"] + sum(answer["points"].values())
+        assert answer["probability"] == pytest.approx(1 / (1 + np.exp(-log_odds)), abs=5e-3)
+
+
+def test_unusual_payments_have_rare_details(bank) -> None:
+    labels = [one for (one,) in bank.rows("SELECT unusual FROM analysis.cases") if one]
+    unusual = [one for one in labels if one["label"]]
+    assert unusual
+    assert all(one["rank"] > 0.99 for one in unusual)
+    assert all(not one["reasons"] for one in labels if not one["label"])
+    assert all(reason["rare"] <= 0.05 for one in unusual for reason in one["reasons"])
+
+
+def test_similar_cases_are_closed_and_of_other_cards(bank) -> None:
+    newest = LAST + pd.Timedelta(hours=28)
+    rows = bank.rows(
+        "SELECT a.card_id, c.similar_cases FROM analysis.cases AS c JOIN alerts AS a"
+        " USING (payment_id)"
+    )
+    cards = dict(bank.rows("SELECT payment_id, card_id FROM alerts"))
+    times = dict(bank.rows("SELECT payment_id, event_time FROM alerts"))
+    reported = {one for (one,) in bank.rows("SELECT payment_id FROM fraud_reports")}
+    for card, similar in rows:
+        assert similar["count"] == 20
+        closest = similar["closest"]
+        distances = [one["distance"] for one in closest]
+        assert distances == sorted(distances)
+        for one in closest + similar["exception"]:
+            assert cards[one["payment_id"]] != card
+            assert one["is_fraud"] == (one["payment_id"] in reported)
+            age = newest.tz_localize("UTC") - times[one["payment_id"]]
+            assert age >= pd.Timedelta(days=7)
+        [exception] = similar["exception"]
+        assert exception["is_fraud"] != (similar["fraud"] >= 10)
+
+
+def test_a_label_stays_when_the_case_is_compared_again(bank) -> None:
+    def labels() -> dict:
+        return dict(bank.rows("SELECT payment_id, unusual FROM analysis.cases"))
+
+    before = labels()
+    bank.live(LAST + pd.Timedelta(days=1), LAST + pd.Timedelta(days=1))
+    run_pipeline("learn_usual", **SMALL)
+    run_pipeline("find_patterns", **SMALL)
+    assert len(run_pipeline("explain_cases")["alerts_to_explain"]) > 100
+    after = labels()
+    assert len(after) > len(before)
+    assert all(after[one] == label for one, label in before.items() if label)
+    [[compared]] = bank.rows(
+        "SELECT count(DISTINCT compared_until) FROM analysis.cases"
+        f" WHERE event_time > '{LAST - pd.Timedelta(days=4)}'"
+    )
+    assert compared == 1
+
+
+def test_an_alert_of_the_rule_against_bots_gets_its_details_from_the_lake(bank) -> None:
+    [[payment, time, card, values]] = bank.rows(
+        "SELECT payment_id, event_time, card_id, evidence -> 'values' FROM alerts"
+        " ORDER BY event_time DESC LIMIT 1"
+    )
+    with bank.connect() as connection:
+        connection.execute("DELETE FROM analysis.cases WHERE payment_id = %s", [payment])
+        connection.execute(
+            "UPDATE alerts SET detector = 'card_testing', evidence = %s WHERE payment_id = %s",
+            [json.dumps({"cards": 4}), payment],
+        )
+    found = run_pipeline("explain_cases")["alerts_to_explain"]
+    assert found[["payment_id", "event_time", "card_id"]].values.tolist() == [[payment, time, card]]
+    [details] = found[list(FEATURES)].astype(object).replace(np.nan, None).to_dict("records")
+    assert details == pytest.approx(values)
+    assert "save_cases" not in run_pipeline("explain_cases")
+
+
+def test_patterns_keep_their_numbers(bank) -> None:
+    before = {one["number"]: one for one in facts(bank, "patterns")["groups"]}
+    bank.live(LAST + pd.Timedelta(days=1), LAST + pd.Timedelta(days=1))
+    run_pipeline("find_patterns", **SMALL)
+    after = {one["number"]: one for one in facts(bank, "patterns")["groups"]}
+    largest = max(before.values(), key=lambda one: one["payments"])
+    moved = np.abs(np.subtract(after[largest["number"]]["center"], largest["center"]))
+    assert moved.max() < 1
+
+
+def test_suggested_rules_find_the_loud_thefts(bank) -> None:
+    rules = facts(bank, "rules")
+    [first, *_] = rules["questions"]["review"]["rules"]
+    found, tested = first["found"], first["tested"]
+    assert found["fraud"] > 0.9 * found["payments"]
+    assert tested["fraud"] > 0.9 * tested["payments"]
+    paid = pd.concat([bank.payments_of(day, 40, 0.3) for day in pd.date_range(FIRST, LAST)])
+    days = paid.event_time.dt.tz_localize(None) - pd.Timedelta(hours=4)
+    rows = (days >= rules["tested_from"]) & (days < LAST)
+    rule = read(first["conditions"])
+    assert (
+        holds(rule, {name: paid[name].to_numpy() for name in FEATURES})[rows].sum()
+        == (tested["payments"])
+    )
+
+
+def test_the_track_record_counts_the_closed_alerts(bank) -> None:
+    record = facts(bank, "track_record")
+    [[alerts, fraud]] = bank.rows(
+        "SELECT count(*), count(r.payment_id) FROM alerts AS a"
+        " LEFT JOIN fraud_reports AS r USING (payment_id)"
+        " WHERE a.event_time < (SELECT max(event_time) FROM alerts) - interval '7 days'"
+    )
+    assert (record["alerts"], record["fraud"]) == (alerts, fraud)
+    high = next(one for one in record["level"] if one["level"] == "high")
+    assert high["fraud"] > 0.9 * high["alerts"]
+
+
+def test_the_facts_describe_every_detail(bank) -> None:
+    importance = facts(bank, "importance")["details"]
+    for way in ("points", "lost", "shap", "change", "loss", "sage"):
+        places = sorted(one["places"][way] for one in importance.values())
+        assert places == list(range(1, len(FEATURES) + 1)), way
+    effects = facts(bank, "effects")["details"]
+    assert effects["country_days"]["scorecard"][0] > effects["country_days"]["scorecard"][-1]
+    weeks = facts(bank, "results")["weeks"]
+    assert [one["last_day"] for one in weeks] == ["2026-02-23", "2026-03-02"]
+    usual = facts(bank, "usual")
+    assert sum(usual["details"]["amount"]["fraud"]) == usual["fraud"]
+    assert facts(bank, "unusual_payments")["day"] == "2026-03-02"
+    assert facts(bank, "rules_of_thumb")["rules"]

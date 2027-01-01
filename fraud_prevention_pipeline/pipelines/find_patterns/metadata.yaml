@@ -1,0 +1,23 @@
+name: find_patterns
+uuid: find_patterns
+description: Group the reported fraud of the last four weeks and suggest rules that find it
+type: python
+variables:
+  subject: patterns
+  most_days: 28
+  sample: 60000
+variable_types:
+  most_days: integer
+  sample: integer
+blocks:
+  - {uuid: days_to_learn, name: days_to_learn, type: data_loader, language: python, upstream_blocks: []}
+  - {uuid: payments_to_learn, name: payments_to_learn, type: data_loader, language: python, upstream_blocks: [days_to_learn]}
+  - {uuid: group_frauds, name: group_frauds, type: transformer, language: python, upstream_blocks: [days_to_learn, payments_to_learn]}
+  - {uuid: suggest_rules, name: suggest_rules, type: transformer, language: python, upstream_blocks: [days_to_learn, payments_to_learn]}
+  - {uuid: save_facts, name: save_facts, type: data_exporter, language: python, upstream_blocks: [days_to_learn, group_frauds, suggest_rules]}
+conditionals:
+  - uuid: a_day_is_over
+    name: a_day_is_over
+    type: conditional
+    language: python
+    upstream_blocks: [payments_to_learn]

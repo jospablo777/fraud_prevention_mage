@@ -46,6 +46,9 @@ MISSING = -1.0  # below every known value
 ROWS_AT_ONCE = 2000
 LEAST_SHARE = 0.25  # a detail that matters less is no reason for the label
 RARE = 0.05  # nor is a value that more than one payment in 20 has
+LABELLED = 0.005  # the part of all payments that gets the label
+# The parts of the payments for which the file has the score. They lie closer near the top.
+RANKS = 1 - np.geomspace(1, 1e-4, 200)
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +97,10 @@ class Usual:
     ) -> np.ndarray:
         """Between 0 and 1. Payments above `limit` get the label."""
         return self._score(inputs(payments, self.shares))
+
+    def rank(self, score: float) -> float:
+        """The part of the payments that are less unusual than one with this score."""
+        return float(np.interp(score, self.arrays["scores"], RANKS))
 
     def at_least(self, feature: str, value: Any) -> tuple[str, float]:
         """How rare a value is: the part of the payments with one this `low` or this `high`.

@@ -303,6 +303,16 @@ The payments come from three weeks whose reports have had another week to arrive
 
 ## The streams
 
+### The payments are a Delta table that DuckDB reads
+
+Delta Lake stores the scored payments as Parquet files, with a log that says which of them count. DuckDB queries these files. A database file of DuckDB could do both jobs, and it is faster: a sum over 1.39 million payments takes 1 ms from such a file and 10 ms from the Delta table.
+
+The choice depends on who uses the payments at the same time. `archive_scores` adds new ones every five seconds, and the other services read from containers of their own. For its database file, DuckDB describes two modes. In one, "one process can both read and write to the database". In the other, several processes can read and none can write [[28](#references)]. In a test with version 2.0.1, a second process could not even read while the first one had the file open for writing.
+
+The same page names two ways around this, a server mode and the format DuckLake with its catalog in PostgreSQL. Both would work here. With a Delta table a reader only opens files, and the stream commits its position in Kafka together with them, so no payment is stored twice after a crash. Old days go by deleting their folder, and other tools can read the files as well.
+
+### The other choices
+
 These decisions of version 2.0 are explained in [Architecture](architecture.md).
 
 | Decision | Alternative | Reason |
@@ -345,3 +355,4 @@ These decisions of version 2.0 are explained in [Architecture](architecture.md).
 27. U. Hoffrage, S. Lindsey, R. Hertwig, G. Gigerenzer, ["Communicating Statistical Information"](https://doi.org/10.1126/science.290.5500.2261), Science 290, 2000.
 28. E. A. Akl and others, ["Using alternative statistical formats for presenting risks and risk reductions"](https://doi.org/10.1002/14651858.CD006776.pub2), Cochrane Database of Systematic Reviews, 2011.
 29. P. Massart, ["The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality"](https://doi.org/10.1214/aop/1176990746), The Annals of Probability 18(3), 1990.
+28. DuckDB, ["Concurrency"](https://duckdb.org/docs/2.0/connect/concurrency.html), documentation of version 2.0.

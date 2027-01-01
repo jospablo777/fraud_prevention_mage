@@ -1,0 +1,36 @@
+name: describe_model
+uuid: describe_model
+description: Count how the alerts ended and measure what the scorecard relies on
+type: python
+variables:
+  subject: track_record
+  most_days: 28
+  sample: 60000
+variable_types:
+  most_days: integer
+  sample: integer
+blocks:
+  - {uuid: days_to_learn, name: days_to_learn, type: data_loader, language: python, upstream_blocks: []}
+  - {uuid: payments_to_learn, name: payments_to_learn, type: data_loader, language: python, upstream_blocks: [days_to_learn]}
+  - {uuid: closed_cases, name: closed_cases, type: data_loader, language: python, upstream_blocks: [days_to_learn]}
+  - {uuid: track_record, name: track_record, type: transformer, language: python, upstream_blocks: [closed_cases]}
+  - {uuid: weekly_results, name: weekly_results, type: transformer, language: python, upstream_blocks: [days_to_learn]}
+  - {uuid: measure_importance, name: measure_importance, type: transformer, language: python, upstream_blocks: [payments_to_learn]}
+  - {uuid: describe_effects, name: describe_effects, type: transformer, language: python, upstream_blocks: [payments_to_learn]}
+  - {uuid: find_rules_of_thumb, name: find_rules_of_thumb, type: transformer, language: python, upstream_blocks: [days_to_learn, payments_to_learn]}
+  - uuid: save_facts
+    name: save_facts
+    type: data_exporter
+    language: python
+    upstream_blocks: [days_to_learn, track_record, weekly_results, measure_importance, describe_effects, find_rules_of_thumb]
+conditionals:
+  - uuid: a_day_is_over
+    name: a_day_is_over
+    type: conditional
+    language: python
+    upstream_blocks: [payments_to_learn, closed_cases, weekly_results]
+  - uuid: cases_are_explained
+    name: cases_are_explained
+    type: conditional
+    language: python
+    upstream_blocks: [track_record]

@@ -1,178 +1,35 @@
 """The monitoring pipelines on a small made-up bank, each time with another problem.
 
-Skipped unless TEST_POSTGRES_PORT names a server on this computer with the user `fraud`,
-the database `fraud` and the password `local-only`. `make test-postgres` starts one.
+The bank comes from `conftest.py`.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-import duckdb
 import numpy as np
 import pandas as pd
-import psycopg
 import pytest
-from deltalake import write_deltalake
 
 from fraud_prevention_pipeline.blocks import run_pipeline
-from fraud_prevention_pipeline.features import CATEGORIES, FEATURES
-from fraud_prevention_pipeline.scorecard import current
 
 pytest.importorskip("nannyml", reason="NannyML runs on Python 3.12 and older")
 
-PORT = os.environ.get("TEST_POSTGRES_PORT")
-pytestmark = pytest.mark.skipif(PORT is None, reason="TEST_POSTGRES_PORT is not set")
-
-SERVER = {"host": "127.0.0.1", "port": PORT, "user": "fraud", "password": "local-only"}
-SCHEMA = Path(__file__).resolve().parents[2] / "infra/postgres/schema.sql"
-
 FIRST, LIVE = pd.Timestamp("2026-02-16"), pd.Timestamp("2026-03-02")
 LAST = pd.Timestamp("2026-03-05")
-PER_DAY, SHOPS, ONLINE_SHOPS = 4_000, 40, 10
-
-Change = Callable[[pd.DataFrame], pd.DataFrame]
-
-
-def payments_of(day: pd.Timestamp, thefts: int, quiet: float) -> pd.DataFrame:
-    """A day of ordinary payments and some thefts, of which the `quiet` ones look ordinary."""
-    chance = np.random.default_rng([7, day.dayofyear])
-    number = PER_DAY + thefts
-    stolen = np.arange(number) >= PER_DAY
-    loud = stolen & (np.arange(number) >= PER_DAY + round(quiet * thefts))
-    online = (chance.random(number) < 0.25) | stolen
-    shop = np.where(online, chance.integers(ONLINE_SHOPS, size=number), 0)
-    shop = np.where(online, shop, chance.integers(ONLINE_SHOPS, SHOPS, size=number))
-    amount = np.where(loud, chance.uniform(300, 900, number), chance.lognormal(3, 0.8, number))
-    device = np.where(chance.random(number) < 0.08, np.nan, chance.uniform(1, 30, number))
-    names = np.array(sorted(set(CATEGORIES)))
-    table = pd.DataFrame(
-        {
-            "payment_id": [f"{day:%Y%m%d}-{one}" for one in range(number)],
-            "event_time": day.tz_localize("UTC")
-            + pd.Timedelta(hours=4)
-            + pd.to_timedelta(chance.uniform(0, 86_400, number), unit="s"),
-            "card_id": [f"card-{one:05d}" for one in chance.permutation(20_000)[:number]],
-            "merchant_id": [f"shop-{one:04d}" for one in shop],
-            "amount": amount.round(2),
-            "times_usual_amount": np.where(loud, 15.0, chance.lognormal(0, 0.4, number)),
-            "spent_24h": (amount * chance.uniform(1, 2, number)).round(2),
-            "payments_1h": 1 + (chance.random(number) < 0.05),
-            "payments_24h": 1 + chance.poisson(1, number),
-            "small_payments_1h": 0,
-            "same_amount_1h": 1,
-            "minutes_since_last": chance.exponential(700, number) + 1,
-            "travel_kmh": np.where(chance.random(number) < 0.9, 0.0, chance.uniform(1, 40, number)),
-            "shop_days": np.where(loud, 0.0, chance.uniform(0, 30, number)),
-            "device_days": np.where(loud, 0.0, np.where(online, device, np.nan)),
-            "country_days": np.where(loud, 0.0, 30.0),
-            "category_share": np.where(loud, 0.01, chance.uniform(0.1, 0.6, number)),
-            "hour_share": np.where(loud, 0.01, chance.uniform(0.1, 0.4, number)),
-            "history_days": 30.0,
-            "channel": np.where(online, "online", "contactless"),
-            "category": names[shop % len(names)],
-            "stolen": stolen,
-        }
-    )
-    return table.sort_values("event_time", ignore_index=True)
-
-
-class Bank:
-    """A lake, a database and a folder for the fitted monitors, as the service finds them."""
-
-    def __init__(self, folder: Path, database: str, setenv: Callable[[str, str], None]) -> None:
-        self.folder, self.database = folder, database
-        for name, value in {
-            "LAKE_ROOT": str(folder / "lake"),
-            "MONITORING_ROOT": str(folder / "monitoring"),
-            "POSTGRES_HOST": SERVER["host"],
-            "POSTGRES_PORT": str(PORT),
-            "POSTGRES_DB": database,
-            "POSTGRES_USER": SERVER["user"],
-            "POSTGRES_PASSWORD": SERVER["password"],
-        }.items():
-            setenv(name, value)
-
-    def live(
-        self,
-        first: pd.Timestamp,
-        last: pd.Timestamp,
-        change: Change = lambda payments: payments,
-        thefts: int = 40,
-        quiet: float = 0.3,
-        lost: float = 0.0,
-    ) -> None:
-        """Writes the scored payments of some days, and the reports of the thefts in them.
-
-        One theft in four is reported within the day, the others within four days.
-        """
-        card = current()
-        for day in pd.date_range(first, last):
-            paid = change(payments_of(day, thefts, quiet)).reset_index(drop=True)
-            points = card.points({name: paid[name].to_numpy() for name in FEATURES})
-            probability = card.probability(points)
-            loss = probability * (paid.amount + card.fraud_fee)
-            scored = paid.assign(
-                fraud_probability=probability.round(6),  # as the stream does
-                is_alert=loss > card.review_cost,
-                review_cost=card.review_cost,
-                event_date=paid.event_time.dt.strftime("%Y-%m-%d"),
-            )
-            write_deltalake(
-                self.folder / "lake/scored_payments",
-                scored.drop(columns="stolen"),
-                partition_by=["event_date"],
-                mode="append",
-            )
-            told = scored[scored.stolen].reset_index(drop=True)
-            told = told[np.arange(len(told)) % 10 >= round(10 * lost)]
-            wait = pd.to_timedelta((np.arange(len(told)) * 13) % 97, unit="h")
-            self.report(told.assign(reported_at=told.event_time + wait))
-
-    def report(self, payments: pd.DataFrame) -> None:
-        with self.connect() as connection:
-            connection.cursor().executemany(
-                "INSERT INTO fraud_reports (payment_id, card_id, amount, reported_at)"
-                " VALUES (%s, %s, %s, %s)",
-                payments[["payment_id", "card_id", "amount", "reported_at"]].values.tolist(),
-            )
-
-    def connect(self) -> psycopg.Connection:
-        return psycopg.connect(dbname=self.database, **SERVER)
-
-    def rows(self, sql: str) -> list[tuple]:
-        with self.connect() as connection:
-            return connection.execute(sql).fetchall()
-
-    def verdicts(self) -> dict[str, list[dict]]:
-        return {
-            f"{day}": findings
-            for day, findings in self.rows("SELECT day, findings FROM monitoring.days ORDER BY 1")
-        }
-
-
-def create(database: str, template: str = "template1") -> None:
-    with psycopg.connect(dbname="postgres", autocommit=True, **SERVER) as connection:
-        connection.execute(f"DROP DATABASE IF EXISTS {database} WITH (FORCE)")
-        connection.execute(f"CREATE DATABASE {database} TEMPLATE {template}")
 
 
 @pytest.fixture(scope="session")
-def past(tmp_path_factory) -> Iterator[Path]:
+def past(new_bank, tmp_path_factory) -> Path:
     """Two calm weeks and the reference that the pipeline takes from them."""
-    duckdb.sql("INSTALL delta")
     folder = tmp_path_factory.mktemp("past")
-    create("monitoring_past")
     with pytest.MonkeyPatch.context() as patch:
-        bank = Bank(folder, "monitoring_past", patch.setenv)
-        with bank.connect() as connection:
-            connection.execute(SCHEMA.read_text())
+        bank = new_bank(folder, "monitoring_past", patch.setenv)
         bank.live(FIRST, LIVE - pd.Timedelta(days=1))
         shutil.copytree(folder / "lake", folder / "before")
         # The last of these days is over when payments of the next one have arrived.
@@ -182,17 +39,15 @@ def past(tmp_path_factory) -> Iterator[Path]:
     with bank.connect() as connection:
         connection.execute("DELETE FROM fraud_reports WHERE payment_id LIKE '20260302%'")
     shutil.rmtree(folder / "lake")
-    yield folder
-    create("monitoring_past")
+    return folder
 
 
 @pytest.fixture
-def bank(past, tmp_path, monkeypatch) -> Bank:
+def bank(past, new_bank, tmp_path, monkeypatch):
     """The same two weeks. A test adds what happens afterwards."""
     shutil.copytree(past / "before", tmp_path / "lake")
     shutil.copytree(past / "monitoring", tmp_path / "monitoring")
-    create("monitoring_now", template="monitoring_past")
-    return Bank(tmp_path, "monitoring_now", monkeypatch.setenv)
+    return new_bank(tmp_path, "monitoring_now", monkeypatch.setenv, like="monitoring_past")
 
 
 def shops_without_device(paid: pd.DataFrame) -> pd.DataFrame:
@@ -271,7 +126,7 @@ def test_broken_data_hides_what_follows_from_it(bank) -> None:
 def test_a_day_is_judged_again_when_its_counts_change(bank) -> None:
     bank.live(LIVE, LAST)
     run_pipeline("judge_days", days_per_run=30)
-    late = payments_of(LIVE, 40, 0.3).head(60)
+    late = bank.payments_of(LIVE, 40, 0.3).head(60)
     bank.report(late.assign(reported_at=late.event_time + pd.Timedelta(hours=1)))
     again = run_pipeline("judge_days", days_per_run=30)["days_to_judge"]
     assert again.day.min() == LIVE
@@ -338,7 +193,7 @@ def test_a_notice_is_sent_until_it_arrives_and_never_again(bank, webhook, monkey
     statuses.append(503)
     with pytest.raises(OSError, match="503"):
         run_pipeline("judge_days", days_per_run=30)
-    late = payments_of(LIVE, 40, 0.3).head(1)
+    late = bank.payments_of(LIVE, 40, 0.3).head(1)
     bank.report(late.assign(reported_at=late.event_time))  # one more verdict on this day
     run_pipeline("judge_days")
     run_pipeline("judge_days")
