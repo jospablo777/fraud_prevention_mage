@@ -8,10 +8,10 @@ The C4 model of Simon Brown describes software on four levels: system context, c
 | --- | --- | ---: | ---: | --- |
 | [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 269 MB | 300 MB | its clock and its changes, in Kafka |
 | [Kafka](#kafka) | Apache Kafka 4.4 | as published | 580 MB | the messages of a day |
-| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 498 MB | 870 MB | the profile of every card |
-| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 1.63 GB | 1.03 GB | a sample of the test days and the fitted monitors |
-| [The case analysis](#the-case-analysis) | MageML, scikit-learn, CatBoost | 1.21 GB | 650 MB | its runs of two days |
-| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 160 MB | alerts, reports, decisions, verdicts |
+| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 498 MB | 910 MB | the profile of every card |
+| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 1.63 GB | 1.09 GB | a sample of the test days and the fitted monitors |
+| [The case analysis](#the-case-analysis) | MageML, scikit-learn, CatBoost | 1.21 GB | 760 MB | its runs of two days |
+| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 180 MB | alerts, reports, decisions, verdicts |
 | [The table of scored payments](#the-table-of-scored-payments) | Delta Lake | files | | 30 days of payments |
 | [The Case desk](#the-case-desk) | FastAPI, Preact, DuckDB | 418 MB | 300 MB | nothing |
 | [The dashboard](#the-dashboard) | Streamlit, DuckDB | 772 MB | 420 MB | nothing |
@@ -54,7 +54,7 @@ Everything can be asked and changed over HTTP. http://127.0.0.1:8000/docs docume
 | `/world`, `/preview`, `/days/{day}`, `/cardholders/{card}` | the bank, a day and a person. They compute and change nothing |
 | `/health`, `/metrics` | Docker and Prometheus |
 
-A preview, a day and a person each need the memory for whole days of payments. They share one thread, so visitors wait for each other. With twelve of them at once the last picture came after 1.9 seconds and the container used 237 of its 384 MB. Before, each request had a thread of its own, and twelve at once ended the container. A bank may have up to 150,000 payments a day, three times as many as the standard one. Previews of such banks took 303 MB.
+A preview, a day and a person each need the memory for whole days of payments. They share one thread, so visitors wait for each other. With twelve of them at once the last picture came after 1.2 seconds, and the container used a quarter of its 768 MB. Before, each request had a thread of its own, and twelve at once ended the container. A bank may have up to 150,000 payments a day, three times as many as the standard one. Previews of such banks took 300 MB.
 
 [The simulated bank](simulation.md) explains the people, and [the lab](monitoring-lab.md) the changes.
 
@@ -143,7 +143,7 @@ Six blocks of `judge_days` measure independently of each other: `check_data`, `c
 | `notices` | what people were told |
 | `reports` | a report of Evidently as compressed HTML |
 
-The volume `monitoring` keeps a sample of 20,000 payments of the test days, the usual values of each shop and of the reports, and the fitted monitors of NannyML. If it gets lost, `set_reference` makes both again from the lake, as long as the lake still has these days.
+The volume `monitoring` keeps a sample of 20,000 payments of the test days, the usual values of each shop and of the reports, and the fitted monitors of NannyML. If it gets lost, `set_reference` makes all of it again from the lake, as long as the lake still has these days.
 
 One Python process runs all pipelines, one after the other, and MageML replaces it after 60 blocks. The fitting takes up to 1 GB, and a new process needs 0.4 GB. DuckDB may use 400 MB and two threads.
 

@@ -1,6 +1,6 @@
 # Explore the streaming pipelines
 
-In this tutorial you open the streams in the MageML editor, run them on sample payments and change one of them. It takes about 15 minutes. You need [uv](https://docs.astral.sh/uv/) and 1.2 GB of disk for the packages. Docker is not needed.
+In this tutorial you open the streams in the MageML editor, run them on sample payments and change one of them. It takes about 15 minutes. You need [uv](https://docs.astral.sh/uv/) and 1.9 GB of disk for the packages. Docker is not needed.
 
 ## Open the editor
 

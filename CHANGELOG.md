@@ -8,7 +8,7 @@ The monitoring
 
 - A second MageML service compares every day with the days on which the scorecard was tested, with NannyML, Evidently, River and ruptures. It names one cause for each problem, says since when it lasts, and tells people once.
 - A test for reports of fraud says on the first evening whether fewer frauds are found than usual, although most reports are still missing by then.
-- `make bench-monitor` measures how fast and how reliable all this is: twelve banks, twelve changes, and 336 calm days with two findings.
+- `make bench-monitor` measures how fast and how reliable all this is: twelve banks, twelve changes, and 336 calm days with one finding.
 
 Model watch
 
@@ -56,7 +56,7 @@ The project
 
 - MageML 0.9.13 replaces 0.9.9.
 - All images run on Python 3.12, because NannyML supports no newer one. The code also runs on 3.13 and 3.14.
-- `make check` needs 0.4 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
+- `make check` needs 0.5 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
 - All ten containers together need 3.2 GB of memory, so 4 GB for Docker are still enough.
 - New pages: components, decisions, monitoring, the lab, from a score to a decision, CatBoost's tools, and a tutorial in which you decide two cases. Methods, numbers and ideas from elsewhere have a list of sources at the end of a page, and a comment where the code uses them.
 

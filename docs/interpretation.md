@@ -46,7 +46,7 @@ Other experiments say what helps and what does harm. The Case desk follows them:
 | Examples convinced people even when the advice was wrong [[9](#references)] | Among the similar cases is one that ended the other way |
 | Eight fraud experts corrected a rule in about 50 seconds in place of 4 to 5 minutes when a program suggested changes, and their rules made fewer errors [[10](#references)] | Rules are suggested, and the analyst tests and changes them |
 
-Whether this page helps the analysts of a bank has to be tested with them, and the page Practice does it. It shows closed cases with the facts only, with the score, or with its reasons as well. It tells at once how the case ended, and counts how often its user was right with each of the three.
+Whether this page helps the analysts of a bank has to be tested with them, and the page Practice does it. It shows closed cases with the facts only, with the score, or with its reasons as well. It tells at once how the case ended, and counts how often its user was right with each of the three. Nobody gets the same case twice, because its end is known after the first time.
 
 ## Which case comes first
 
@@ -191,7 +191,7 @@ Each day, `find_patterns` sorts the reported fraud of the last four weeks into s
 
 Such groups can be an accident of the method. Groups found with one half of the cards and groups found with the other half put the payments together in nearly the same way: the adjusted Rand index, which is 1 for equal groups and 0 for chance [[35](#references)], was 0.75 to 0.90. They are not the schemes of the thieves, though. Compared with those of the simulator, the index is 0.15. So the page speaks of payments that look alike.
 
-An analyst can also write a rule, with up to four conditions, and see within a second what it would have caught among the stored payments that are at least a week old: fraud, false alarms, money, and payments without an alert. The page suggests rules to start from. They come from a search like that of CN2 [[36](#references)] on the first half of the days, and their numbers come from the second half.
+An analyst can also write a rule, with up to four conditions, and see within a second what it would have caught among the stored payments that are at least a week old: fraud, false alarms, money, and payments without an alert. The page suggests rules to start from. They come from a search like that of CN2 [[36](#references)] on the first half of the days, and their numbers come from the second half. A rule that no longer worked there says so and stands last.
 
 Of 40 suggested rules at six banks, 3 were worth their additional reviews in the week after. The others found what had an alert already, or cost more than they saved. As long as fraud stays as it was in the training, the scorecard sees what a rule on the same details would see. Rules are meant for the weeks between a new kind of fraud and the next scorecard, and the study did not measure that case.
 

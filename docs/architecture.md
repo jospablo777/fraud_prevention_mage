@@ -147,7 +147,7 @@ An error in the code of a block takes the same way. The service then starts agai
 | PostgreSQL, `analysis` | the five views of each alert, and what is known about all | case analysis | Case desk | a row per alert, and the newest facts |
 | PostgreSQL, `desk` | what analysts did with a case, rules they propose, answers of the practice | Case desk | Case desk | for good |
 | Volume of `scoring` | profiles of the cards, positions in Kafka | the engine | the engine | as long as the topics |
-| Volume of `monitoring` | payments of the test days, fitted monitors | `set_reference` | monitoring | until the next scorecard |
+| Volume of `monitoring` | 20,000 payments of the test days, the usual values of each shop and of the reports, fitted monitors | `set_reference` | monitoring | until the next scorecard |
 | Volume of `analysis` | the history of its runs | the engine | the engine | two days |
 
 The Delta table is written in batches and read in large pieces: charts, distributions, the history of a card. PostgreSQL has few rows that change one at a time.
