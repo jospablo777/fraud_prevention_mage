@@ -320,7 +320,7 @@ The Case desk shows more than a score: whether a payment is unusual, what other 
 | The stream adds the answers to each alert | They arrive together | Every payment would wait for models that no decision needs |
 | The app computes them on request | nothing to store | Every visitor would wait. The app would carry scikit-learn and CatBoost. The image with them has 1.21 GB, and that of the app 418 MB |
 | More pipelines in the monitoring | one container less | Its pipelines run one after the other, so an alert would wait until the verdicts on a day are finished |
-| A third MageML service | own image, own memory limit, own releases | up to 650 MB of memory. In a test, half of the answers came within 26 seconds of the alert, and the last of 78 after 93 |
+| A third MageML service | own image, own memory limit, own releases | up to 760 MB of memory. In a test, half of the answers came within 26 seconds of the alert, and the last of 78 after 93 |
 
 The service `case-analysis` is exported from the same project as the other two. It needs no queue of tasks. `explain_cases` starts every minute and asks PostgreSQL for alerts without a row in `analysis.cases`, so after a pause it finds what it missed. Without this service the Case desk still has every case with its score, its reasons and its what-ifs, and names the answers that are missing.
 

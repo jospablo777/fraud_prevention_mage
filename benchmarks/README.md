@@ -57,12 +57,12 @@ The tool looks every two seconds and misses shorter peaks. [Components](../docs/
 
 The engine runs over 100 threads. Its two allocators spread them over up to 72 pools of memory, and each pool keeps blocks that are partly empty. The [Dockerfile](../fraud_prevention_pipeline/Dockerfile) limits both to two pools:
 
-| Pools | Peak in the replay | In the two minutes after it | Payments per second |
+| Pools | Peak in the replay | Peak in the minute after it | Payments per second |
 | --- | ---: | ---: | ---: |
-| up to 72 | 1,485 MB | 1,050 MB | 23,790 |
-| 4 | 753 MB | 667 MB | 23,175 |
+| up to 72 | 1,193 MB | 1,023 MB | 25,478 |
+| 4 | 682 MB | 601 MB | 25,535 |
 
-These two runs were separate from the one above. Speed differs by up to 5% between runs on the same settings.
+Each number is the middle one of three starts from empty volumes, made in turn. The peak in the replay stayed within 3% of it, and the speed within 2%.
 
 The Delta table takes 264 MB for 1.4 million payments with their features. That includes the small files that wait an hour for their deletion. The four services wrote 1 MB of logs.
 
