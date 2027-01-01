@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
+from threading import Lock
 from typing import Any
 
 from psycopg import Connection
@@ -20,7 +21,6 @@ from fraud_prevention_pipeline.usual import Usual
 from web_kit.serve import connections
 
 CLOSED_AFTER = timedelta(days=7)  # as in the view `review_queue`
-LONGEST_QUEUE = 400
 MOST_CLOSED = 100
 
 TABLES = """
@@ -97,21 +97,29 @@ class Store:
     def __init__(self, settings: Settings) -> None:
         self.pool = connections(settings, read_only=False)
         self._has_tables = False
+        self._lock = Lock()
         self._forest: tuple[date, Usual] | None = None
 
     @contextmanager
     def _connection(self) -> Iterator[Connection]:
-        """A transaction. The first one creates the tables of this app."""
+        """A transaction. The tables of this app exist before the first one."""
         with self.pool.connection() as connection:
             if not self._has_tables:
-                connection.execute(TABLES)
-                self._has_tables = True
+                self._create_tables(connection)
             yield connection
+
+    def _create_tables(self, connection: Connection) -> None:
+        """A page asks for several things at once, and two requests must not create them both."""
+        with self._lock:
+            if not self._has_tables:
+                connection.execute(TABLES)
+                connection.commit()
+                self._has_tables = True
 
     # --- Cases ---
 
     def queue(self) -> dict[str, Any]:
-        """The open cases, the largest expected loss first, with what stands out about them."""
+        """All open cases with what stands out about them, and the time of the newest alert."""
         with self._connection() as connection:
             [clock] = connection.execute(
                 "SELECT max(event_time) AS now, max(stored_at) AS stored_at FROM alerts"
@@ -120,7 +128,7 @@ class Store:
             rows = connection.execute(
                 f"""
                 WITH flagged AS (
-                    {FLAGGED} WHERE event_time > %(now)s - %(closed_after)s::interval
+                    {FLAGGED} WHERE event_time > %(now)s::timestamptz - %(closed_after)s::interval
                     GROUP BY payment_id
                 )
                 SELECT flagged.payment_id, flagged.event_time, flagged.card_id, flagged.amount,
@@ -128,20 +136,15 @@ class Store:
                     state, state_of,
                     evidence -> 'model' -> 'points' AS points,
                     {"(unusual ->> 'label')::boolean" if analysed else "NULL"} AS unusual,
-                    {"second_opinion -> 'probability'" if analysed else "NULL"} AS second,
-                    count(*) OVER () AS open
+                    {"second_opinion -> 'probability'" if analysed else "NULL"} AS second
                 FROM flagged {OUTCOME} {STATE}
                 {"LEFT JOIN analysis.cases AS analysed USING (payment_id)" if analysed else ""}
                 WHERE report.payment_id IS NULL AND review.decision IS NULL
-                ORDER BY expected_loss DESC, flagged.event_time DESC, flagged.payment_id
-                LIMIT {LONGEST_QUEUE}
+                ORDER BY flagged.payment_id
                 """,
                 {"now": clock["now"], "closed_after": CLOSED_AFTER},
             ).fetchall()
-        open_cases = rows[0]["open"] if rows else 0
-        for row in rows:
-            del row["open"]
-        return clock | {"open": open_cases, "cases": rows}
+        return clock | {"cases": rows}
 
     def decided(self) -> list[dict[str, Any]]:
         """The last decisions of the analysts, with what the cardholders said since."""

@@ -3,7 +3,7 @@ import { html, useEffect, useRef, useState } from "../kit/dom.js";
 import { ago, euros, moment } from "../kit/format.js";
 import { ask, refresh, useChoice } from "../kit/live.js";
 import { Button, copy, Dialog, Field, Icon, say } from "../kit/ui.js";
-import { percent, said } from "../desk.js";
+import { percent, said, useQueue } from "../desk.js";
 
 const LATER = [
   { value: "asked", icon: "ask", name: "Ask the cardholder", done: "Waits for the cardholder" },
@@ -37,6 +37,7 @@ export async function keep(payment_id, analyst, content) {
 export function CaseHead({ data, opened, seconds }) {
   const { payment, outcome, is_open: isOpen, steps } = data;
   const [analyst, setAnalyst] = useChoice("analyst", "");
+  const queue = useQueue();
   const [asked, setAsked] = useState(null);
   const [note, setNote] = useState("");
   const state = steps.findLast((one) => one.kind === "state");
@@ -47,7 +48,7 @@ export function CaseHead({ data, opened, seconds }) {
       ? { kind: "state", state: asked, note }
       : { kind: "decision", decision: asked, note, seconds: Math.round(seconds()), opened: [...opened.current] };
     await keep(payment.payment_id, analyst.trim(), content);
-    refresh("/api/queue");
+    refresh(queue.url);
     say(content.kind === "decision" ? `Marked as ${asked}` : LATER.find((one) => one.value === asked).done);
     setAsked(null);
     setNote("");

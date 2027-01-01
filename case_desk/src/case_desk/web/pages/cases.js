@@ -2,6 +2,7 @@
 import { html, useEffect, useRef, useState } from "../kit/dom.js";
 import { address, go, useChoice, useData, useRoute } from "../kit/live.js";
 import { Empty, Icon, To, Waiting } from "../kit/ui.js";
+import { useQueue } from "../desk.js";
 import { Around } from "../parts/around.js";
 import { WhatIf, WhatWouldChange } from "../parts/change.js";
 import { CaseHead, CheckFirst, keep, useSeconds } from "../parts/decision.js";
@@ -17,7 +18,8 @@ const WIDE = matchMedia("(min-width: 901px)");
 export function Cases() {
   const { query } = useRoute();
   const list = query.list ?? "open";
-  const { data: queue } = useData(list === "open" ? "/api/queue" : null);
+  const { url } = useQueue();
+  const { data: queue } = useData(list === "open" ? url : null);
   const first = queue?.cases[0]?.payment_id;
   // A wide window has room for both, so the first case opens by itself.
   useEffect(() => {
@@ -25,9 +27,10 @@ export function Cases() {
   }, [query.case, first]);
   return html`
     <div class=${`desk ${query.case ? "has-case" : ""}`}>
+      ${!query.case && html`<h1 class="unseen">Cases</h1>`}
       <${Queue} chosen=${query.case} list=${list} />
       <div class="opened">
-        ${query.case ? html`<${Case} key=${query.case} id=${query.case} />` : html`<${Empty} icon="case" title="Choose a case">The list is sorted by what a wrong decision would cost.<//>`}
+        ${query.case ? html`<${Case} key=${query.case} id=${query.case} />` : html`<${Empty} icon="case" title="Choose a case">The cases with the highest risk come first. "Sort by" has other orders.<//>`}
       </div>
     </div>`;
 }

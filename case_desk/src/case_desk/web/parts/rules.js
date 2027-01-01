@@ -124,10 +124,10 @@ function Tested({ rule }) {
         ? html`<p>No payment of the last weeks fulfils this rule.</p>`
         : html`
           <div class="facts">
-            <${Number} name="Flags" value=${count(payments)} sub=${`${decimal(payments / days)} payments a day, of ${days} closed days`} />
-            <${Number} name="Right" value=${share(fraud / payments, fraud / payments < 0.1 ? 1 : 0)} sub=${`${count(fraud)} were reported as fraud, ${range(likely(fraud, payments))} is likely`} />
-            <${Number} name="Of all reported fraud" value=${share(fraud / Math.max(1, data.of_fraud.payments), 0)} sub=${`${count(fraud)} of ${count(data.of_fraud.payments)} payments`} />
-            <${Number} name="Worth of the reviews" value=${money(worth(amount, fraud, payments))} tone=${worth(amount, fraud, payments) > 0 ? "good" : "bad"} sub=${`€${count(data.review_cost)} per review, fraud and its €${count(data.fraud_fee)} fee saved`} />
+            <${Measure} name="Flags" value=${count(payments)} sub=${`${decimal(payments / days)} payments a day, of ${days} closed days`} />
+            <${Measure} name="Right" value=${share(fraud / payments, fraud / payments < 0.1 ? 1 : 0)} sub=${`${count(fraud)} were reported as fraud, ${range(likely(fraud, payments))} is likely`} />
+            <${Measure} name="Of all reported fraud" value=${share(fraud / Math.max(1, data.of_fraud.payments), 0)} sub=${`${count(fraud)} of ${count(data.of_fraud.payments)} payments`} />
+            <${Measure} name="Worth of the reviews" value=${money(worth(amount, fraud, payments))} tone=${worth(amount, fraud, payments) > 0 ? "good" : "bad"} sub=${`€${count(data.review_cost)} per review, fraud and its €${count(data.fraud_fee)} fee saved`} />
           </div>
           <p class="fresh"><${Icon} name="bell" size="16" /><span>${fresh === 0
             ? "All of these payments already had an alert."
@@ -143,7 +143,7 @@ function Tested({ rule }) {
 }
 
 const money = (value) => (value < 0 ? "−" : "") + euros(Math.abs(Math.round(value)));
-const Number = ({ name, value, sub, tone = "" }) => html`<div class=${`fact ${tone}`}><span class="soft">${name}</span><strong>${value}</strong><small>${sub}</small></div>`;
+const Measure = ({ name, value, sub, tone = "" }) => html`<div class=${`fact ${tone}`}><span class="soft">${name}</span><strong>${value}</strong><small>${sub}</small></div>`;
 
 /** What the rule flags per day. The last days can still get reports. */
 function Days({ days }) {

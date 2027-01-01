@@ -94,9 +94,23 @@ function swarm(values, x) {
   });
 }
 
+/**
+ * The dot that an arrow key leads to from `dot`. Left and right go along the points of a detail,
+ * up and down stay with the alert and change the detail.
+ */
+function follow(dot, key, rows, points) {
+  if (!dot) return { feature: rows[0].feature, index: 0 };
+  const row = rows.findIndex(({ feature }) => feature === dot.feature);
+  const { feature } = rows[Math.max(0, Math.min(rows.length - 1, row + ({ ArrowUp: -1, ArrowDown: 1 }[key] ?? 0)))];
+  const sorted = points[feature].map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value || a.index - b.index);
+  const place = sorted.findIndex(({ index }) => index === dot.index) + ({ ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0);
+  return { feature, index: sorted[Math.max(0, Math.min(sorted.length - 1, place))].index };
+}
+
 function Swarm() {
   const { data, error } = useData("/api/facts/sample", { every: 300 });
   const [all, setAll] = useState(false);
+  const [dot, setDot] = useState(null);
   const area = useRef(null);
   const [frame, wide] = useWidth();
   const isNarrow = wide < 620;
@@ -116,7 +130,7 @@ function Swarm() {
   const clip = (value) => Math.max(limits[0], Math.min(limits[1], value));
   return html`
     <section class="card" ref=${frame}><h2>${count(ids.length)} alerts, detail by detail</h2>
-      <p class="soft">Each dot is an alert. To the right, the detail raises its score. Dark dots have a high value of the detail, light ones a low value. A click opens the case.</p>
+      <p class="soft">Each dot is an alert. To the right, the detail raises its score. Dark dots have a high value of the detail, light ones a low value. A click opens the case. So does Enter, after the arrow keys have found a dot.</p>
       <div class="shades"><span>low value</span>${STEPS.map((step) => html`<i key=${step} class=${`shade-${step}`} />`)}<span>high value</span><i class="shade-none" /><span>a name, or missing</span></div>
       <${Plot} height=${shown.length * tall + 46} left=${isNarrow ? 8 : 190} right=${10} top=${6} bottom=${40} label="What each detail adds to the scores of the alerts, in log-odds"
         x=${(pixels) => linear(limits, pixels)} y=${(pixels) => linear([0, 1], pixels)} xTicks=${{ format: (value) => (value === 0 ? "0" : signed(value, 0)), wanted: 8 }}>
@@ -136,11 +150,29 @@ function Swarm() {
             });
             return far < 400 ? { feature: row.feature, index: best } : null;
           };
-          const move = (event) => {
-            const hit = find(event);
+          const show = (hit, across, down) => {
+            setDot(hit);
             if (!hit) return hideTip();
             const place = places[hit.feature][hit.index];
-            showTip(html`<${Tip} title=${NAMES[hit.feature]} rows=${[{ value: signed(points[hit.feature][hit.index], 2), name: "log-odds" }, { value: typeof place === "number" ? percent(place) : said(place ?? "missing"), name: typeof place === "number" ? "of all payments have less" : "is the value" }]} note=${isFraud[hit.index] ? "Reported as fraud" : "No report"} />`, event.clientX, event.clientY);
+            showTip(html`<${Tip} title=${NAMES[hit.feature]} rows=${[{ value: signed(points[hit.feature][hit.index], 2), name: "log-odds" }, { value: typeof place === "number" ? percent(place) : said(place ?? "missing"), name: typeof place === "number" ? "of all payments have less" : "is the value" }]} note=${isFraud[hit.index] ? "Reported as fraud" : "No report"} />`, across, down);
+          };
+          const where = ({ feature, index }) => {
+            const row = rows.find((one) => one.feature === feature) ?? rows[0];
+            return [row.at[index][0], (row.row + 1) * tall - ROW / 2 + row.at[index][1]];
+          };
+          const open = (hit) => {
+            hideTip();
+            if (hit) go(address("", { case: ids[hit.index], view: null }));
+          };
+          const press = (event) => {
+            if (event.key === "Enter") open(dot);
+            if (event.key === "Escape") show(null);
+            if (!event.key.startsWith("Arrow")) return;
+            event.preventDefault();
+            const next = follow(dot, event.key, rows, points);
+            const box = area.current.getBoundingClientRect();
+            const [across, down] = where(next);
+            show(next, box.left + across, box.top + down);
           };
           return html`
             <line class="axis" x1=${x(0)} x2=${x(0)} y2=${height} />
@@ -148,8 +180,10 @@ function Swarm() {
               <line class="grid" x2=${width} /><text class="tick label" x=${isNarrow ? 0 : -12} y=${isNarrow ? -20 : 0} dy="0.34em" text-anchor=${isNarrow ? "start" : "end"}>${NAMES[feature]}</text>
               ${[...STEPS, "none"].map((step) => html`<path key=${step} class=${`shade-${step}`} d=${at.map(([cx, dy], index) => (shade(places[feature][index]) === step ? `M${(cx - 2.6).toFixed(1)} ${dy}a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0` : "")).join("")} />`)}</g>`)}
             <text class="tick" x=${x(0)} y=${height + 34} text-anchor="middle">points in log-odds</text>
-            <rect ref=${area} class="catch can-pick" width=${width} height=${height} onPointerMove=${move} onPointerLeave=${hideTip}
-              onClick=${(event) => { const hit = find(event); hideTip(); if (hit) go(address("", { case: ids[hit.index], view: null })); }} />`;
+            ${dot && html`<circle class="picked" cx=${where(dot)[0]} cy=${where(dot)[1]} r="5" />`}
+            <rect ref=${area} class="catch can-pick" width=${width} height=${height} tabindex="0" role="button"
+              aria-label="The alerts as dots. The arrow keys go from dot to dot, and Enter opens the case." onKeyDown=${press} onBlur=${() => show(null)}
+              onPointerMove=${(event) => show(find(event), event.clientX, event.clientY)} onPointerLeave=${() => show(null)} onClick=${(event) => open(find(event))} />`;
         }}
       <//>
       <div class="row"><${Button} kind="small" action=${() => setAll(!all)}>${all ? "Show the ten strongest" : "Show all 17 details"}<//></div>

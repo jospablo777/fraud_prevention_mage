@@ -177,7 +177,7 @@ def bar_of(feature: str, value: Any, bars: Mapping[str, Any]) -> int:
 
 
 def themes(found: Sequence[Mapping[str, Any]], base: float) -> list[dict[str, Any]]:
-    """The details in six groups, the strongest first, and the score after each of them.
+    """The details in six groups, the strongest first, and the score before and after each one.
 
     The same group moves a score of 50% more than one of 1%, so the steps depend on their
     order. The points of a theme do not: they are means over all orders.
@@ -385,6 +385,7 @@ def pattern(number: int | None, facts: Mapping[str, Any] | None) -> dict[str, An
 
 
 def score(subject: Subject, desk: Questions) -> dict[str, Any]:
+    """`base` is the score of an average payment, in percent as the points and the themes."""
     return {
         "probability": subject.probability,
         "level": subject.level,

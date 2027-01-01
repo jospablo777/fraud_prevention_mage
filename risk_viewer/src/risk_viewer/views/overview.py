@@ -76,7 +76,7 @@ def live(days: int) -> None:
         st.markdown("**Where the alerts are:** the world")
         st.altair_chart(charts.alert_places(places, "world"), width="stretch")
 
-    st.subheader("Largest open cases", anchor=False)
+    st.subheader("Open cases to look at first", anchor=False)
     top = cases.queue(limit=8)
     if not top:
         st.caption("Nothing to review.")

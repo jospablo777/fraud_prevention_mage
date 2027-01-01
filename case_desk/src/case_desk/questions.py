@@ -131,8 +131,8 @@ class Questions:
         levels = level_numbers(found)
         own, value = LEVEL[level(probability).name], values[name]
         answer = {
-            "starts": [one if isinstance(one, str) else _short(one) for one in curve.starts],
-            "probability": [_short(one) for one in found],
+            "starts": [one if isinstance(one, str) else _short(one, 7) for one in curve.starts],
+            "probability": [_short(one, 5) for one in found],
             "missing": curve.missing,
             "text": value_text(name, value),
         }
@@ -257,22 +257,34 @@ def _other_levels(
     A score near a limit crosses it for a moment here and there. A stretch whose two ends read
     the same, such as 7 days to 7 days, says nothing that a person could use.
     """
-    low, high = whatif.RANGES[name]
+    low, high = float(curve.starts[0]), whatif.RANGES[name][1]
     edges = np.flatnonzero(np.diff(levels)) + 1
     firsts = [0, *edges.tolist()]
     lasts = [*edges.tolist(), len(levels)]
     found = []
     for first, last in zip(firsts, lasts, strict=True):
-        start = max(low, float(curve.starts[first]))
+        start = float(curve.starts[first])
         end = float(curve.starts[last]) if last < len(levels) else high
-        if levels[first] == own or end <= low or start >= high:
+        if levels[first] == own or start >= high:
             continue
-        texts = value_text(name, start), value_text(name, min(end, high))
-        if texts[0] != texts[1]:
-            one = {"from": start, "until": min(end, high), "texts": texts}
-            ends = {"to_low": start <= low, "to_high": end >= high}
-            found.append(one | ends | {"level": LEVELS[levels[first]].name})
+        one = {"from": start, "until": min(end, high), "level": LEVELS[levels[first]].name}
+        one |= {"to_low": start == low, "to_high": end >= high}
+        if where := _where(name, one):
+            found.append(one | {"where": where})
     return found
+
+
+def _where(name: str, stretch: Mapping[str, Any]) -> str | None:
+    """A stretch in words. Its end does not belong to it, which matters for a count."""
+    start, end = value_text(name, stretch["from"]), value_text(name, stretch["until"])
+    if name in whatif.COUNTS and not stretch["to_low"] and not stretch["to_high"]:
+        last = value_text(name, stretch["until"] - 1)
+        return f"Only with {start}" if last == start else f"Only from {start} to {last}"
+    if start == end:
+        return None
+    if stretch["to_low"]:
+        return f"Below {end}"
+    return f"From {start}" if stretch["to_high"] else f"Only between {start} and {end}"
 
 
 def _closest(runs: Sequence[dict[str, Any]], value: float | None) -> list[dict[str, Any]]:
@@ -284,9 +296,9 @@ def _closest(runs: Sequence[dict[str, Any]], value: float | None) -> list[dict[s
     return [*below[-1:], *above[:1]]
 
 
-def _short(value: float) -> float:
-    """More digits than a chart can show would double the length of an answer."""
-    return float(f"{value:.5g}")
+def _short(value: float, digits: int) -> float:
+    """All digits would double the length of an answer. Seven are enough for €12,345.67."""
+    return float(f"{value:.{digits}g}")
 
 
 def _change(name: str, was: Any, now: Any) -> dict[str, Any]:

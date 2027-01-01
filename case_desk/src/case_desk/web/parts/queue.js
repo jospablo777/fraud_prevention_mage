@@ -1,27 +1,10 @@
-// The cases that wait for a decision, the largest expected loss first.
+// The cases that wait for a decision, in the order that the analyst chose.
 import { html, useEffect, useMemo, useRef, useState } from "../kit/dom.js";
 import { count, day, dayShort, euros, many, time } from "../kit/format.js";
-import { address, go, useChoice, useData } from "../kit/live.js";
-import { Choice, Empty, Icon, To, Waiting } from "../kit/ui.js";
-import { Lamp, levelOf, percent, rarity, Unusual } from "../desk.js";
-
-const SHOWN = 150;
-const FILTERS = [
-  { value: "all", name: "All" },
-  { value: "high", name: "High" },
-  { value: "medium", name: "Medium" },
-  { value: "unusual", name: "Unusual", title: "Rarer than 99.5% of all payments" },
-  { value: "differs", name: "Models differ", title: "The second model gives another level" },
-  { value: "waiting", name: "Waiting", title: "Somebody asked, passed it on or watches it" },
-];
-const PASSES = {
-  all: () => true,
-  high: (one) => one.level === "high",
-  medium: (one) => one.level === "medium",
-  unusual: (one) => one.unusual,
-  differs: (one) => one.second && one.second !== one.level,
-  waiting: (one) => one.state && one.state !== "open",
-};
+import { address, go, route, useChoice, useData } from "../kit/live.js";
+import { Choice, Empty, Icon, Note, To, Waiting } from "../kit/ui.js";
+import { FILTERS, Lamp, levelOf, ORDERS, percent, rarity, titleOf, Unusual, useQueue } from "../desk.js";
+import { SOURCES } from "../sources.js";
 
 export function Queue({ chosen, list }) {
   const [text, setText] = useState("");
@@ -56,53 +39,75 @@ export function Queue({ chosen, list }) {
 }
 
 function Open({ chosen }) {
-  const { data, error } = useData("/api/queue", { every: 5 });
-  const [filter, setFilter] = useChoice("filter", "all");
+  const { order, only, url, setOrder, setOnly } = useQueue();
+  const { data, error } = useData(url, { every: 5 });
   const [capacity, setCapacity] = useChoice("capacity", 60);
-  const rows = useMemo(() => data?.cases.filter(PASSES[filter]) ?? [], [data, filter]);
-  useKeys(rows, chosen);
-  if (!data) return html`<${Waiting} error=${error} url="/api/queue" />`;
-  const shown = rows.slice(0, SHOWN);
-  const at = filter === "all" ? capacity : 0;
+  const rows = data?.cases ?? [];
+  useKeys(rows);
+  if (!data) return html`<${Waiting} error=${error} url=${url} />`;
+  const left = data.groups.reduce((sum, one) => sum + one.cases, 0) - rows.length;
+  // A level has a heading if the order has levels. The other orders have one for all cases.
+  const begins = (place) => place === 0 || (order === "level" && rows[place].level !== rows[place - 1].level);
+  const headingOf = (one) => data.groups.find((group) => group.level === null || group.level === one.level);
   return html`
     <div class="filters" role="radiogroup" aria-label="Show">
       ${FILTERS.map(({ value, name, title }) => html`
-        <button type="button" role="radio" key=${value} title=${title} aria-checked=${value === filter} onClick=${() => setFilter(value)}>
-          ${name}<small>${count(value === "all" ? data.open : data.cases.filter(PASSES[value]).length)}</small></button>`)}
+        <button type="button" role="radio" key=${value} title=${title} aria-checked=${value === only} onClick=${() => setOnly(value)}>
+          ${name}<small>${count(data.counts[value])}</small></button>`)}
     </div>
-    ${!rows.length && html`<${Empty} icon="done" title="Nothing here">${data.open ? "No open case fits this filter." : "Every case is decided."}<//>`}
+    <div class="sorted">
+      <label>Sort by <select class="narrow" value=${order} onChange=${(event) => setOrder(event.target.value)}>
+        ${ORDERS.map(({ value, name }) => html`<option key=${value} value=${value}>${name}</option>`)}</select></label>
+      <${Note} sources=${[SOURCES.linkedin, SOURCES.meta]}>${WHY[order]}<//>
+    </div>
+    ${!rows.length && html`<${Empty} icon="done" title="Nothing here">${data.counts.all ? "No open case fits this filter." : "Every case is decided."}<//>`}
     <ol class="cases">
-      ${shown.map((one, place) => html`
-        <${Row} key=${one.payment_id} one=${one} chosen=${chosen} now=${data.now}>
+      ${rows.map((one, place) => html`
+        ${begins(place) && html`<${Heading} key=${`above-${one.level}`} ...${headingOf(one)} />`}
+        <${Row} key=${one.payment_id} one=${one} chosen=${chosen} now=${data.now} loss>
           ${one.themes.join(", ") || "Flagged by the rule for bots"}
         <//>
-        ${place + 1 === at && html`
+        ${place + 1 === capacity && only === "all" && html`
           <li class="capacity" key="capacity"><label>Your reviews of a day end here:
-            <input type="number" min="5" max=${SHOWN} step="5" value=${capacity} aria-label="Reviews a day"
+            <input type="number" min="5" max="150" step="5" value=${capacity} aria-label="Reviews a day"
                    onChange=${(event) => setCapacity(Math.max(1, Number(event.target.value) || 60))} /></label></li>`}`)}
     </ol>
-    ${rows.length > SHOWN && html`<p class="soft more">${many(rows.length - SHOWN, "more case")} with a lower expected loss.</p>`}`;
+    ${left > 0 && html`<p class="soft more">${many(left, "more case")}. A filter or the search shows them.</p>`}`;
 }
 
-/** J and K go through the list, as in many mail programs. */
-function useKeys(rows, chosen) {
+const WHY = {
+  level: "Red cases come first, then amber, then green. Inside a color, the largest expected loss comes first.",
+  risk: "The highest probability of fraud comes first. This finds the most frauds, and many of them are small.",
+  loss: "The largest expected loss comes first: the risk times what a fraud would cost. This saves the most money, and some small frauds wait until the end.",
+  newest: "The newest payment comes first. In this order a case waits for no reason but its age.",
+};
+
+/** What the numbers of the rows below add up to. */
+const Heading = ({ level, cases, loss }) => html`
+  <li class="heading">${level ? html`<${Lamp} level=${level} /><b>${titleOf(level)} risk</b>` : html`<b>Open</b>`}
+    <span>${many(cases, "case")}</span><span class="number">${euros(loss)} expected loss</span></li>`;
+
+/** J and K go through the list, as in many mail programs. Two quick presses are two steps. */
+function useKeys(rows) {
   useEffect(() => {
     const press = (event) => {
       if (event.target.closest("input, textarea, select, dialog") || event.metaKey || event.ctrlKey || event.altKey) return;
       const step = { j: 1, k: -1 }[event.key];
       if (!step || !rows.length) return;
-      const place = rows.findIndex((one) => one.payment_id === chosen);
+      const place = rows.findIndex((one) => one.payment_id === route().query.case);
       const next = rows[Math.min(rows.length - 1, Math.max(0, place + step))];
       go(address("", { case: next.payment_id, tool: null }));
       document.querySelector(`[data-case="${next.payment_id}"]`)?.scrollIntoView({ block: "nearest" });
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
-  }, [rows, chosen]);
+  }, [rows]);
 }
 
-function Row({ one, chosen, now, children }) {
+/** A case. With `loss`, the right side has the expected loss that puts it at its place. */
+function Row({ one, chosen, now, loss = false, children }) {
   const today = now?.slice(0, 10) === one.event_time?.slice(0, 10);
+  const when = html`<time>${today ? time(one.event_time) : dayShort(one.event_time)}</time>`;
   return html`
     <li>
       <${To} href=${address("", { case: one.payment_id, tool: null })} class="case" data-case=${one.payment_id}
@@ -110,13 +115,14 @@ function Row({ one, chosen, now, children }) {
         <${Lamp} level=${one.level} />
         <b>${euros(one.amount)}</b>
         <span class="number">${percent(one.probability)}</span>
-        <time>${today ? time(one.event_time) : dayShort(one.event_time)}</time>
+        ${loss ? html`<span class="loss" title="Expected loss">${euros(one.expected_loss)}</span>` : when}
         <small>${children}</small>
         <span class="flags">
           ${one.state && one.state !== "open" && html`<${Icon} name=${{ asked: "ask", "passed on": "send", watched: "eye" }[one.state]} size="14" title=${`${one.state} by ${one.state_of}`} />`}
           ${one.detectors?.includes("card_testing") && html`<${Icon} name="bot" size="14" title="Also flagged by the rule for bots" />`}
           ${one.second && one.second !== one.level && html`<${Icon} name="second" size="14" title=${`The second model says ${one.second}`} />`}
           ${one.unusual && html`<${Unusual} />`}
+          ${loss && when}
         </span>
       <//>
     </li>`;

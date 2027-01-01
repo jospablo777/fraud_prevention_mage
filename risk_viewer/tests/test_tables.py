@@ -43,7 +43,7 @@ def test_pairs_show_every_cell_that_a_payment_can_reach() -> None:
 
 def test_a_table_of_two_features_has_one_name() -> None:
     name = tables.name_of(("travel_kmh", "device_days"))
-    assert name == "Travel speed and days with the device"
+    assert name == "Travel speed and time with the device"
 
 
 def test_importance_names_every_table_once() -> None:

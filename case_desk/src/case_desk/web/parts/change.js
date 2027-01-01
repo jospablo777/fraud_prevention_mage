@@ -21,7 +21,7 @@ const SEEN = {
 const IN_SHORT = { often: "common payment", sometimes: "occurs now and then", rarely: "rare payment" };
 
 /** One set of changes that leads to another level. */
-function Option({ one, was, onTry }) {
+function Suggestion({ one, was, onTry }) {
   return html`
     <li class="option">
       <ul class="moves">${one.changes.map((change) => html`
@@ -45,7 +45,7 @@ export function WhatWouldChange({ data, onTry }) {
         <p class="soft">${isUp ? "The smallest changes that would raise" : "The smallest changes that would lower"} this payment to ${target}.</p></header>
       ${changes.options.length
         ? html`<ol class="options">${changes.options.map((one, place) => html`
-            <${Option} key=${place} one=${one} was=${score.probability} onTry=${onTry} />`)}</ol>`
+            <${Suggestion} key=${place} one=${one} was=${score.probability} onTry=${onTry} />`)}</ol>`
         : html`<p>No believable change of one or two details leads there. That makes the level firm.</p>`}
       <${Note} sources=${[SOURCES.wachter, SOURCES.dice, SOURCES.gamcoach, SOURCES.marx]}>
         Each answer changes as little as possible and differs from the others. Details that depend on a changed one move along: a smaller amount is also a smaller multiple of the usual one.
@@ -123,12 +123,6 @@ function spaced(values, scale, space) {
   return chosen;
 }
 
-/** Where another level holds: below a value, from a value on, or only between two of them. */
-function turnText({ to_low: toLow, to_high: toHigh, texts, level }) {
-  const where = toLow ? `Below ${texts[1]}` : toHigh ? `From ${texts[0]}` : `Only between ${texts[0]} and ${texts[1]}`;
-  return `${where} the score would be ${level}.`;
-}
-
 function OneDetail({ data, curves, error, feature, onFeature, onEdit }) {
   if (!curves) return html`<${Waiting} error=${error} />`;
   const curve = curves.details[feature];
@@ -151,7 +145,7 @@ function Turns({ curve, level, feature }) {
   const name = NAMES[feature];
   if (!curve.turns.length) return html`<p>No value of this detail changes the level alone. The score stays ${level}.</p>`;
   if (isText(feature)) return html`<p>With ${listed(curve.turns.map((one) => `${one.text} (${one.level})`))} the level would be another one.</p>`;
-  return html`<p>${curve.turns.map((one, place) => html`<span key=${place}>${turnText(one)} ${one.rare ? "Such values are rare. " : ""}</span>`)}
+  return html`<p>${curve.turns.map((one, place) => html`<span key=${place}>${one.where} the score would be ${one.level}. ${one.rare ? "Such values are rare. " : ""}</span>`)}
     ${curve.turns.length === 1 && curve.turns[0].rare ? `Within the usual values of "${name.toLowerCase()}" it stays ${level}.` : ""}</p>`;
 }
 
@@ -160,7 +154,8 @@ const top = (most) => (most > 0.5 ? 1 : most > 0.2 ? 0.5 : most > 0.05 ? 0.2 : m
 function Curve({ feature, curve, own, probability, onEdit }) {
   const { starts, probability: found, range, common, turns } = curve;
   const high = top(Math.max(...found, probability));
-  const ladder = LADDERS[feature].map((one) => one.value).filter((one) => one >= range[0] && one <= range[1]);
+  const lowest = Math.max(range[0], starts[0]);
+  const ladder = LADDERS[feature].map((one) => one.value).filter((one) => one >= lowest && one <= range[1]);
   const at = (value) => found[Math.max(0, starts.findLastIndex((start) => start <= value))];
   const clamp = (value) => Math.min(range[1], Math.max(range[0], value));
   return html`
@@ -168,9 +163,9 @@ function Curve({ feature, curve, own, probability, onEdit }) {
       x=${(pixels) => across(feature, range, pixels)} y=${(pixels) => linear([0, high], pixels)}
       yTicks=${{ format: (value, digits) => share(value, digits), wanted: 4 }}>
       ${(x, y, width, height) => {
-        let path = `M${x(range[0])} ${y(at(range[0]))}`;
+        let path = `M${x(clamp(lowest))} ${y(at(lowest))}`;
         starts.forEach((start, place) => {
-          if (start > range[0] && start < range[1]) path += `H${x(start).toFixed(1)}V${y(found[place]).toFixed(1)}`;
+          if (start > lowest && start < range[1]) path += `H${x(start).toFixed(1)}V${y(found[place]).toFixed(1)}`;
         });
         path += `H${x(range[1])}`;
         const steps = ladder.filter((value) => x(value) <= width + 1);
@@ -350,7 +345,7 @@ function Smallest({ data, onEdit, onTool, onChanges }) {
     ${answer && html`
       <div class=${`stack ${old ? "old" : ""}`}>
         ${answer.options.length
-          ? html`<ol class="options">${answer.options.map((one, place) => html`<${Option} key=${place} one=${one} was=${data.score.probability}
+          ? html`<ol class="options">${answer.options.map((one, place) => html`<${Suggestion} key=${place} one=${one} was=${data.score.probability}
               onTry=${(changes) => { onChanges(Object.fromEntries(changes.map(({ feature, value }) => [feature, value]))); onTool("several"); }} />`)}</ol>`
           : html`<p>Nothing leads to ${target} with ${most === 1 ? "one change" : `up to ${most} changes`}${locked.length ? " and these details as they are" : ""}.${realistic ? " Other payments might, if you also allow rare ones." : ""}</p>`}
         ${answer.parts.length > 0 && html`

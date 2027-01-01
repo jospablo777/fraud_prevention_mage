@@ -1,7 +1,7 @@
 // What all pages share: the words for the details, the levels of risk, and how they are drawn.
 import { html, useEffect, useState } from "./kit/dom.js";
 import { count, decimal, short, signed } from "./kit/format.js";
-import { address, ask } from "./kit/live.js";
+import { address, ask, useChoice } from "./kit/live.js";
 import { Icon, To } from "./kit/ui.js";
 
 /** What the server wrote into the page, from the modules that the streams use as well. */
@@ -70,6 +70,33 @@ export function rarity(rank) {
   const number = 1 / (1 - rank);
   const size = 10 ** Math.max(0, Math.floor(Math.log10(number)) - 1);
   return `About 1 in ${count(Math.round(number / size) * size)} payments is as unusual`;
+}
+
+// --- The open cases ---
+
+export const ORDERS = [
+  { value: "level", name: "Risk level, then loss" },
+  { value: "risk", name: "Highest risk" },
+  { value: "loss", name: "Largest expected loss" },
+  { value: "newest", name: "Newest" },
+];
+export const FILTERS = [
+  { value: "all", name: "All" },
+  { value: "high", name: "High" },
+  { value: "medium", name: "Medium" },
+  { value: "low", name: "Low" },
+  { value: "unusual", name: "Unusual", title: "Rarer than 99.5% of all payments" },
+  { value: "differs", name: "Models differ", title: "The second model gives another level" },
+  { value: "waiting", name: "Waiting", title: "Somebody asked, passed it on or watches it" },
+];
+const known = (list, value) => (list.some((one) => one.value === value) ? value : list[0].value);
+
+/** The order and the filter that the visitor chose, and the address of the cases in them. */
+export function useQueue() {
+  const [order, setOrder] = useChoice("order", "level");
+  const [only, setOnly] = useChoice("filter", "all");
+  const chosen = { order: known(ORDERS, order), only: known(FILTERS, only) };
+  return { ...chosen, setOrder, setOnly, url: `/api/queue?${new URLSearchParams(chosen)}` };
 }
 
 // --- Values of the details, short enough for an axis. The server writes the long texts. ---

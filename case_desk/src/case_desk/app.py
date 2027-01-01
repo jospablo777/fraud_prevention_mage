@@ -16,6 +16,7 @@ from case_desk import bodies, case
 from case_desk.advice import checks
 from case_desk.lake import Lake, NoPayments
 from case_desk.questions import Questions, checked
+from case_desk.queue import Filter, Order, sort
 from case_desk.settings import Settings
 from case_desk.store import Store
 from fraud_prevention_pipeline.explanations import NAMES, THEME, THEMES, value_text
@@ -74,12 +75,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # --- Cases ---
 
     @app.get("/api/queue")
-    def queue(request: Request) -> Response:
-        """The open cases with their two strongest themes."""
+    def open_cases(request: Request, order: Order = "level", only: Filter = "all") -> Response:
+        """The first open cases in an order, with their two strongest themes."""
         content = store.queue()
+        content |= sort(content.pop("cases"), order, only)
         for row in content["cases"]:
-            row |= {"themes": _main_themes(row.pop("points") or {}), "level": _level(row)}
-            row["second"] = row["second"] and level(row["second"]).name
+            row["themes"] = _main_themes(row.pop("points") or {})
         return if_changed(request, content)
 
     @app.get("/api/decided")

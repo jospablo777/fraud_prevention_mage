@@ -35,6 +35,7 @@ export function Practice() {
             <${Field} name="Your name" help="Your answers are kept under this name. Nobody is ranked."><input type="text" maxlength="60" value=${name} onInput=${(event) => setName(event.target.value)} /><//>
             <${Button} kind="main" action=${() => name.trim() && setAnalyst(name.trim())}>Start<//>
           </form>
+          <${Note} sources=${[SOURCES.pozzolo, SOURCES.jesus]}>In the daily work, nobody tells an analyst soon whether a decision was right: reports come days or weeks later, and most payments are never checked. Closed cases give the answer at once.<//>
         </section>`}`;
 }
 

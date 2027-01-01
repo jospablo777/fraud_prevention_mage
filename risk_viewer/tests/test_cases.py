@@ -91,6 +91,19 @@ def test_the_queue_filters_by_detector() -> None:
     assert listed(detector="card_testing") == ["p-1", "p-3"]
 
 
+def test_the_queue_has_four_orders() -> None:
+    """A large payment with a low risk has the largest loss of all."""
+    with psycopg.connect(**SERVER, dbname=settings().postgres_db) as connection:
+        values = {"detector": "model", "payment": "large", "probability": 0.0496, "days": 2}
+        connection.execute(ALERT, values)
+        connection.execute("UPDATE alerts SET expected_loss = 500 WHERE payment_id = 'large'")
+    assert listed(order="loss") == ["large", "p-1", "p-2", "p-3"]
+    assert listed(order="risk") == ["p-1", "p-2", "large", "p-3"]
+    # A probability of 4.96% reads 5.0% on a page, where the medium level begins.
+    assert listed(order="level") == listed() == ["p-1", "large", "p-2", "p-3"]
+    assert listed(order="newest") == ["p-1", "p-2", "large", "p-3"]
+
+
 def test_the_latest_decision_counts() -> None:
     cases.decide("p-2", "fraud", "ana", "")
     cases.decide("p-2", "genuine", "luis", "the cardholder confirmed it")

@@ -55,8 +55,11 @@ def world(monkeypatch, lake, reports, scoring_server) -> dict[str, Any]:
         flagged(7, 2.1, "card_testing"),
     ]
 
-    def queue(*, only_open: bool = True, detector: str = "", limit: int = 200) -> list[dict]:
+    def queue(
+        *, only_open: bool = True, detector: str = "", order: str = "level", limit: int = 200
+    ) -> list[dict]:
         rows = [row for row in found if detector in row["detectors"]]
+        rows = rows[::-1] if order == "newest" else rows
         return [row for row in rows if row["is_open"] or not only_open][:limit]
 
     per_hour = [{"time": "2026-03-02T11:00:00", "detector": "model", "alerts": 3}]
@@ -140,6 +143,8 @@ def test_the_queue_shows_open_cases_first() -> None:
     ]
     app.segmented_control[1].set_value("Card testing rule").run()
     assert app.dataframe[0].value["expected_loss"].tolist() == [62.5, 2.1]
+    app.selectbox[0].set_value("Newest").run()
+    assert app.dataframe[0].value["expected_loss"].tolist() == [2.1, 62.5]
 
 
 @pytest.mark.usefixtures("world")

@@ -1,4 +1,4 @@
-"""Cases for the analysts, the largest expected loss first."""
+"""Cases for the analysts, those with a high risk first."""
 
 from __future__ import annotations
 
@@ -13,6 +13,12 @@ from fraud_prevention_pipeline.explanations import plain
 from risk_viewer import cases, charts, panels, shared
 
 DETECTORS = {"Any": "", "Model": "model", "Card testing rule": "card_testing"}
+ORDERS = {
+    "Risk level, then loss": "level",
+    "Highest risk": "risk",
+    "Largest expected loss": "loss",
+    "Newest": "newest",
+}
 HISTORY = 40
 # PostgreSQL can have an alert before the Delta table has its payment, and keeps it for longer.
 NOT_STORED = (
@@ -57,17 +63,20 @@ def case_table(rows: list[dict[str, Any]], columns: dict[str, Any], **options: A
 def render() -> None:
     shared.header(
         "Review queue",
-        "The largest expected loss comes first: the probability of fraud times what the "
-        "payment would cost.",
+        "Red cases come first, then amber, then green. Inside a color, the largest expected loss "
+        "comes first: the probability of fraud times what the payment would cost.",
     )
-    filters = st.columns([2, 2, 3], vertical_alignment="bottom")
+    filters = st.columns([2, 1.4, 2.6, 2], vertical_alignment="bottom")
     analyst = filters[0].text_input(
         "Your name", key="analyst", placeholder="Recorded with each decision"
     )
     status = filters[1].segmented_control("Status", ["Open", "All"], default="Open", required=True)
     detector = filters[2].segmented_control("Found by", DETECTORS, default="Any", required=True)
+    order = filters[3].selectbox("Sort by", ORDERS)
 
-    queue = cases.queue(only_open=status == "Open", detector=DETECTORS[detector])
+    queue = cases.queue(
+        only_open=status == "Open", detector=DETECTORS[detector], order=ORDERS[order]
+    )
     if not queue:
         st.info("No cases match.")
         return
