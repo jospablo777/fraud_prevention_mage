@@ -91,7 +91,7 @@ def _size(signal: str, value: float, usual: float) -> float:
 def _from_usual(values: pd.Series, hours: pd.DataFrame) -> pd.Series:
     """Standard deviations from the mean of the same hour on the reference days.
 
-    Two weeks give 14 values per hour, too few for a variance. Its neighbours share theirs.
+    Two weeks give 14 values per hour, too few for a variance. Its neighbors share theirs.
     """
     clock = hours.hour.dt.hour
     usual = values[hours.is_reference].groupby(clock)
@@ -129,7 +129,7 @@ def _changes_of_level(
 
 def _window() -> ADWIN:
     """`delta` is the chance of a false alarm in each check. On 84 calm days of four banks
-    this one gave the fewest that still found every fault within seven hours."""
+    this one gave the fewest that still found every fault within eight hours."""
     return ADWIN(delta=1e-4, clock=1, grace_period=5, min_window_length=2)
 
 

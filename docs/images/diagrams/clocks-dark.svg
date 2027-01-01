@@ -36,9 +36,9 @@
 <text x="86" y="336" font-size="15" fill="#a3abb5" text-anchor="start">share that is known</text>
 <rect x="330" y="32" width="860" height="42" fill="#338ced" fill-opacity="0.22"/><rect x="330" y="32" width="860" height="4" fill="#338ced"/>
 <text x="344" y="60" font-size="16" fill="#efefef" text-anchor="start">features, points and alerts</text>
-<rect x="543.915" y="120" width="82.7534" height="42" fill="#338ced" fill-opacity="0.3"/><rect x="543.915" y="120" width="82.7534" height="4" fill="#338ced"/>
-<text x="640.667973580413" y="138" font-size="16" fill="#efefef" text-anchor="start">A field that breaks or a flood of alerts</text>
-<text x="640.667973580413" y="159" font-size="16" fill="#efefef" text-anchor="start">leads to a message after 3 to 6 hours</text>
+<rect x="578.26" y="120" width="66.8114" height="42" fill="#338ced" fill-opacity="0.3"/><rect x="578.26" y="120" width="66.8114" height="4" fill="#338ced"/>
+<text x="659.0717111269712" y="138" font-size="16" fill="#efefef" text-anchor="start">A field that breaks or a flood of alerts</text>
+<text x="659.0717111269712" y="159" font-size="16" fill="#efefef" text-anchor="start">leads to a message after 4 to 7 hours</text>
 <rect x="797.049" y="208" width="46" height="42" fill="#338ced" fill-opacity="0.3"/><rect x="797.049" y="208" width="46" height="4" fill="#338ced"/>
 <text x="857.0485057132182" y="226" font-size="16" fill="#efefef" text-anchor="start">Is the data whole? Did the inputs</text>
 <text x="857.0485057132182" y="247" font-size="16" fill="#efefef" text-anchor="start">move? Is the scorecard still good?</text>

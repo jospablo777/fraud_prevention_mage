@@ -60,7 +60,6 @@ from bank import (
 from sklearn.metrics import average_precision_score
 
 from data_synthesizer.changes import Change
-from data_synthesizer.rhythm import day_start
 from data_synthesizer.simulation import LIVE_DAY, Simulation
 from fraud_prevention_pipeline.blocks import run_pipeline
 
@@ -182,18 +181,21 @@ def set_reference(bank: int) -> None:
 
 
 def judge(case: Case) -> dict[str, Any]:
-    """Runs the pipelines on every day of a case and reads what they stored."""
+    """Runs the pipelines on every day of a case and reads what they stored.
+
+    A change within a day counts from the end of the hour in which it was found.
+    """
     paid = continue_bank(case)
     judge_all_days()
     run_pipeline("watch_hours")
     with connect(case.name) as connection:
-        first = CALM_WEEKS.start if case.change is None else LIVE_DAY
         found = connection.execute(
-            "SELECT day - %s, findings FROM monitoring.days WHERE day >= %s ORDER BY day",
-            [LIVE.date(), pd.Timestamp(day_start(first), unit="ms").date()],
+            "SELECT day - %(live)s::date, findings FROM monitoring.days"
+            " WHERE day >= %(live)s::date ORDER BY day",
+            {"live": LIVE.date()},
         ).fetchall()
         shifts = connection.execute(
-            "SELECT signal, extract(epoch FROM found_at - %s) / 3600"
+            "SELECT signal, extract(epoch FROM found_at - %s) / 3600 + 1"
             " FROM monitoring.shifts ORDER BY found_at",
             [f"{LIVE}Z"],
         ).fetchall()
@@ -252,6 +254,7 @@ def seen(measures: pd.DataFrame) -> dict[str, float | None]:
     numbers = {
         "failed_checks": beyond.loc["data"].sum(),
         "inputs_moved": beyond.loc["inputs"].sum(),
+        "largest_shift": measures.value["inputs"].max(),
         "alerts": measures.value["score", "alerts"] / measures.usual["score", "alerts"],
         "estimated_recall": measures.value["estimate", "recall"],
         "cards_reported": measures.value["reports", "total"],

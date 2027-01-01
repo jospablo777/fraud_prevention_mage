@@ -14,7 +14,7 @@
    21,
    22
   ],
-  "days": 504,
+  "days": 336,
   "findings": [
    {
     "bank": 22,
@@ -31,6 +31,7 @@
   "seen": {
    "failed_checks": 0.0,
    "inputs_moved": 0.0,
+   "largest_shift": 0.018,
    "alerts": 0.919,
    "estimated_recall": 0.746,
    "cards_reported": 0.965,
@@ -67,17 +68,18 @@
     1
    ],
    "hours": [
-    3.0,
-    3.0,
-    3.0,
-    3.0,
-    3.0,
-    3.0
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 5.75,
+    "largest_shift": 0.334,
     "alerts": 1.342,
     "estimated_recall": 0.703,
     "cards_reported": 0.921,
@@ -112,17 +114,18 @@
     1
    ],
    "hours": [
+    5.0,
+    5.0,
+    5.0,
     4.0,
-    4.0,
-    4.0,
-    3.0,
-    4.0,
-    4.0
+    5.0,
+    5.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 4.0,
+    "largest_shift": 0.167,
     "alerts": 1.164,
     "estimated_recall": 0.724,
     "cards_reported": 0.921,
@@ -157,17 +160,18 @@
     1
    ],
    "hours": [
+    7.0,
+    7.0,
     6.0,
     6.0,
-    5.0,
-    5.0,
-    6.0,
-    5.0
+    7.0,
+    6.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 2.0,
+    "largest_shift": 0.085,
     "alerts": 1.035,
     "estimated_recall": 0.734,
     "cards_reported": 0.921,
@@ -202,17 +206,18 @@
     2
    ],
    "hours": [
-    136.0,
-    103.0,
-    14.0,
-    106.0,
-    126.0,
-    93.0
+    137.0,
+    104.0,
+    15.0,
+    107.0,
+    127.0,
+    94.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 4.0,
+    "largest_shift": 0.179,
     "alerts": 1.163,
     "estimated_recall": 0.717,
     "cards_reported": 0.921,
@@ -247,17 +252,18 @@
     1
    ],
    "hours": [
-    4.0,
     5.0,
-    4.0,
-    4.0,
+    6.0,
     5.0,
-    5.0
+    5.0,
+    6.0,
+    6.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 5.0,
+    "largest_shift": 0.095,
     "alerts": 1.122,
     "estimated_recall": 0.763,
     "cards_reported": 0.921,
@@ -267,7 +273,7 @@
     "average_precision": 0.8,
     "recall": 0.794,
     "precision": 0.307,
-    "alerts_per_day": 201.2,
+    "alerts_per_day": 201.15,
     "missed_euros_per_day": 1208.5
    }
   },
@@ -292,17 +298,18 @@
     1
    ],
    "hours": [
-    7.0,
-    7.0,
-    7.0,
-    7.0,
     8.0,
-    8.0
+    8.0,
+    8.0,
+    8.0,
+    9.0,
+    9.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 3.0,
+    "largest_shift": 0.074,
     "alerts": 1.026,
     "estimated_recall": 0.75,
     "cards_reported": 0.921,
@@ -337,17 +344,18 @@
     1
    ],
    "hours": [
+    14.0,
+    null,
     13.0,
     null,
-    12.0,
-    null,
-    12.0,
-    12.0
+    13.0,
+    13.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 1.25,
+    "largest_shift": 0.057,
     "alerts": 0.965,
     "estimated_recall": 0.749,
     "cards_reported": 0.921,
@@ -382,17 +390,18 @@
     1
    ],
    "hours": [
-    179.0,
-    181.0,
-    179.0,
+    180.0,
+    182.0,
+    180.0,
+    178.0,
     177.0,
-    176.0,
-    204.0
+    205.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 4.0,
+    "largest_shift": 0.074,
     "alerts": 1.025,
     "estimated_recall": 0.753,
     "cards_reported": 0.921,
@@ -402,7 +411,7 @@
     "average_precision": 0.8,
     "recall": 0.796,
     "precision": 0.335,
-    "alerts_per_day": 183.0,
+    "alerts_per_day": 182.95,
     "missed_euros_per_day": 1193.5
    }
   },
@@ -438,6 +447,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 2.0,
+    "largest_shift": 0.099,
     "alerts": 1.24,
     "estimated_recall": 0.729,
     "cards_reported": 0.921,
@@ -483,7 +493,8 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 1.0,
-    "alerts": 1.083,
+    "largest_shift": 0.052,
+    "alerts": 1.082,
     "estimated_recall": 0.736,
     "cards_reported": 0.921,
     "share_with_alert": 0.701
@@ -528,7 +539,8 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
-    "alerts": 1.014,
+    "largest_shift": 0.029,
+    "alerts": 1.012,
     "estimated_recall": 0.742,
     "cards_reported": 0.921,
     "share_with_alert": 0.701
@@ -573,6 +585,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 1.0,
+    "largest_shift": 0.052,
     "alerts": 1.137,
     "estimated_recall": 0.738,
     "cards_reported": 0.921,
@@ -607,17 +620,18 @@
     1
    ],
    "hours": [
+    6.0,
+    6.0,
+    6.0,
+    6.0,
     5.0,
-    5.0,
-    5.0,
-    5.0,
-    4.0,
-    5.0
+    6.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 4.0,
+    "largest_shift": 0.238,
     "alerts": 1.062,
     "estimated_recall": 0.724,
     "cards_reported": 0.952,
@@ -627,7 +641,7 @@
     "average_precision": 0.766,
     "recall": 0.766,
     "precision": 0.314,
-    "alerts_per_day": 249.85,
+    "alerts_per_day": 249.8,
     "missed_euros_per_day": 1652.0
    }
   },
@@ -652,27 +666,28 @@
     1
    ],
    "hours": [
-    8.0,
-    7.0,
     9.0,
     8.0,
-    8.0,
-    8.0
+    10.0,
+    9.0,
+    9.0,
+    9.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 4.0,
-    "alerts": 0.996,
-    "estimated_recall": 0.729,
+    "largest_shift": 0.138,
+    "alerts": 0.994,
+    "estimated_recall": 0.728,
     "cards_reported": 0.961,
-    "share_with_alert": 0.69
+    "share_with_alert": 0.691
    },
    "model": {
     "average_precision": 0.774,
     "recall": 0.772,
     "precision": 0.335,
-    "alerts_per_day": 206.4,
+    "alerts_per_day": 206.35,
     "missed_euros_per_day": 1402.5
    }
   },
@@ -708,7 +723,8 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 3.0,
-    "alerts": 0.962,
+    "largest_shift": 0.076,
+    "alerts": 0.961,
     "estimated_recall": 0.74,
     "cards_reported": 0.936,
     "share_with_alert": 0.692
@@ -716,8 +732,8 @@
    "model": {
     "average_precision": 0.788,
     "recall": 0.784,
-    "precision": 0.356,
-    "alerts_per_day": 185.2,
+    "precision": 0.357,
+    "alerts_per_day": 185.4,
     "missed_euros_per_day": 1377.0
    }
   },
@@ -742,17 +758,18 @@
     2
    ],
    "hours": [
-    204.0,
-    198.0,
-    210.0,
+    205.0,
     199.0,
-    203.0,
-    187.0
+    211.0,
+    200.0,
+    204.0,
+    188.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 4.0,
+    "largest_shift": 0.147,
     "alerts": 1.041,
     "estimated_recall": 0.72,
     "cards_reported": 0.952,
@@ -798,8 +815,9 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.017,
     "alerts": 0.77,
-    "estimated_recall": 0.608,
+    "estimated_recall": 0.609,
     "cards_reported": 0.935,
     "share_with_alert": 0.28
    },
@@ -843,6 +861,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.017,
     "alerts": 0.853,
     "estimated_recall": 0.689,
     "cards_reported": 0.919,
@@ -888,7 +907,8 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
-    "alerts": 0.892,
+    "largest_shift": 0.016,
+    "alerts": 0.891,
     "estimated_recall": 0.722,
     "cards_reported": 0.935,
     "share_with_alert": 0.569
@@ -933,6 +953,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.847,
     "estimated_recall": 0.688,
     "cards_reported": 0.942,
@@ -978,6 +999,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.839,
     "estimated_recall": 0.706,
     "cards_reported": 0.921,
@@ -1023,6 +1045,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.883,
     "estimated_recall": 0.726,
     "cards_reported": 0.921,
@@ -1068,6 +1091,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.894,
     "estimated_recall": 0.73,
     "cards_reported": 0.921,
@@ -1113,6 +1137,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.87,
     "estimated_recall": 0.718,
     "cards_reported": 0.921,
@@ -1147,17 +1172,18 @@
     1
    ],
    "hours": [
+    7.0,
     6.0,
-    5.0,
-    5.0,
     6.0,
-    5.0,
-    5.0
+    7.0,
+    6.0,
+    6.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 8.0,
+    "largest_shift": 0.067,
     "alerts": 7.49,
     "estimated_recall": 0.906,
     "cards_reported": 0.883,
@@ -1192,17 +1218,18 @@
     1
    ],
    "hours": [
+    9.0,
+    9.0,
     8.0,
+    9.0,
     8.0,
-    7.0,
-    8.0,
-    7.0,
-    8.0
+    9.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.035,
     "alerts": 4.603,
     "estimated_recall": 0.901,
     "cards_reported": 0.897,
@@ -1237,17 +1264,18 @@
     1
    ],
    "hours": [
-    16.0,
-    10.0,
-    9.0,
-    16.0,
+    17.0,
     11.0,
-    15.0
+    10.0,
+    17.0,
+    12.0,
+    16.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.018,
     "alerts": 2.821,
     "estimated_recall": 0.885,
     "cards_reported": 0.911,
@@ -1282,17 +1310,18 @@
     2
    ],
    "hours": [
-    43.0,
-    37.0,
-    30.0,
+    44.0,
     38.0,
-    23.0,
-    36.0
+    31.0,
+    39.0,
+    24.0,
+    37.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.037,
     "alerts": 4.954,
     "estimated_recall": 0.9,
     "cards_reported": 0.9,
@@ -1327,17 +1356,18 @@
     1
    ],
    "hours": [
-    42.0,
+    43.0,
     null,
-    30.0,
-    32.0,
+    31.0,
     33.0,
-    27.0
+    34.0,
+    28.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.014,
     "alerts": 1.658,
     "estimated_recall": 0.888,
     "cards_reported": 2.833,
@@ -1372,7 +1402,7 @@
     1
    ],
    "hours": [
-    92.0,
+    93.0,
     null,
     null,
     null,
@@ -1383,6 +1413,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.015,
     "alerts": 1.275,
     "estimated_recall": 0.848,
     "cards_reported": 1.9,
@@ -1428,6 +1459,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.015,
     "alerts": 1.087,
     "estimated_recall": 0.807,
     "cards_reported": 1.444,
@@ -1473,6 +1505,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.015,
     "alerts": 1.336,
     "estimated_recall": 0.843,
     "cards_reported": 1.729,
@@ -1482,7 +1515,7 @@
     "average_precision": 0.831,
     "recall": 0.784,
     "precision": 0.559,
-    "alerts_per_day": 231.25,
+    "alerts_per_day": 231.2,
     "missed_euros_per_day": 2579.0
    }
   },
@@ -1507,19 +1540,20 @@
     1
    ],
    "hours": [
-    3.0,
-    3.0,
-    3.0,
-    3.0,
-    3.0,
-    3.0
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 1.0,
+    "largest_shift": 0.241,
     "alerts": 3.235,
-    "estimated_recall": 0.587,
+    "estimated_recall": 0.586,
     "cards_reported": 0.921,
     "share_with_alert": 0.651
    },
@@ -1552,17 +1586,18 @@
     1
    ],
    "hours": [
-    3.0,
-    3.0,
-    3.0,
-    3.0,
-    3.0,
-    3.0
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 1.0,
+    "largest_shift": 0.126,
     "alerts": 2.108,
     "estimated_recall": 0.639,
     "cards_reported": 0.921,
@@ -1597,17 +1632,18 @@
     1
    ],
    "hours": [
+    5.0,
     4.0,
-    3.0,
+    5.0,
     4.0,
-    3.0,
-    4.0,
-    3.0
+    5.0,
+    4.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 1.0,
+    "largest_shift": 0.065,
     "alerts": 1.527,
     "estimated_recall": 0.686,
     "cards_reported": 0.921,
@@ -1617,7 +1653,7 @@
     "average_precision": 0.766,
     "recall": 0.78,
     "precision": 0.234,
-    "alerts_per_day": 253.7,
+    "alerts_per_day": 253.65,
     "missed_euros_per_day": 1194.5
    }
   },
@@ -1642,17 +1678,18 @@
     1
    ],
    "hours": [
+    7.0,
     6.0,
-    5.0,
+    7.0,
     6.0,
-    5.0,
-    6.0,
-    5.0
+    7.0,
+    6.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 1.0,
+    "largest_shift": 0.134,
     "alerts": 2.204,
     "estimated_recall": 0.653,
     "cards_reported": 0.921,
@@ -1687,17 +1724,18 @@
     1
    ],
    "hours": [
-    3.0,
     4.0,
-    3.0,
-    3.0,
+    5.0,
     4.0,
-    4.0
+    4.0,
+    5.0,
+    5.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 3.0,
+    "largest_shift": 0.224,
     "alerts": 3.842,
     "estimated_recall": 0.773,
     "cards_reported": 0.921,
@@ -1732,18 +1770,19 @@
     1
    ],
    "hours": [
-    5.0,
-    5.0,
-    5.0,
-    5.0,
     6.0,
-    6.0
+    6.0,
+    6.0,
+    6.0,
+    7.0,
+    7.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 1.5,
-    "alerts": 2.47,
+    "largest_shift": 0.123,
+    "alerts": 2.471,
     "estimated_recall": 0.764,
     "cards_reported": 0.921,
     "share_with_alert": 0.7
@@ -1777,18 +1816,19 @@
     1
    ],
    "hours": [
-    11.0,
+    12.0,
+    10.0,
     9.0,
-    8.0,
-    9.0,
-    11.0,
-    11.0
+    10.0,
+    12.0,
+    12.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 1.0,
-    "alerts": 1.765,
+    "largest_shift": 0.064,
+    "alerts": 1.766,
     "estimated_recall": 0.754,
     "cards_reported": 0.921,
     "share_with_alert": 0.699
@@ -1797,7 +1837,7 @@
     "average_precision": 0.793,
     "recall": 0.798,
     "precision": 0.197,
-    "alerts_per_day": 311.0,
+    "alerts_per_day": 311.1,
     "missed_euros_per_day": 1362.0
    }
   },
@@ -1822,18 +1862,19 @@
     1
    ],
    "hours": [
-    65.0,
-    96.0,
-    54.0,
-    68.0,
-    72.0,
-    40.0
+    66.0,
+    97.0,
+    55.0,
+    69.0,
+    73.0,
+    41.0
    ],
    "other_causes": {},
    "seen": {
     "failed_checks": 2.0,
     "inputs_moved": 2.25,
-    "alerts": 2.595,
+    "largest_shift": 0.125,
+    "alerts": 2.592,
     "estimated_recall": 0.763,
     "cards_reported": 0.921,
     "share_with_alert": 0.7
@@ -1878,6 +1919,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.078,
@@ -1923,6 +1965,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.18,
@@ -1968,6 +2011,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.208,
@@ -2013,6 +2057,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.173,
@@ -2058,6 +2103,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.338,
@@ -2103,6 +2149,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.645,
@@ -2148,6 +2195,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.801,
@@ -2193,6 +2241,7 @@
    "seen": {
     "failed_checks": 0.0,
     "inputs_moved": 0.0,
+    "largest_shift": 0.016,
     "alerts": 0.919,
     "estimated_recall": 0.745,
     "cards_reported": 0.661,

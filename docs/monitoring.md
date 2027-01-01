@@ -7,7 +7,7 @@ A scorecard learns from old payments and then meets new ones for months. The mon
   <img alt="The overview of Model watch on a day with a problem. A sentence says that the scorecard finds far less of the reported fraud than usual. Below it four questions with their answers, and a grid with every day." src="images/screenshots/watch-overview-light.png">
 </picture>
 
-In the picture the fraudsters have learned to copy the habits of their victims. No input moved, and the number of alerts hardly changed. The reports of the cardholders tell that the thefts go unseen.
+In the picture the fraudsters have learned to copy the habits of their victims. No input moved, and the number of alerts stayed within its limits: 105, where 176 are usual. Only the reports of the cardholders tell that the thefts go unseen.
 
 `make up` starts the pages at http://127.0.0.1:8502. [The monitoring lab](monitoring-lab.md) shows how to cause such a problem yourself, and [Decisions](decisions.md) has the reasons for the design.
 
@@ -29,7 +29,7 @@ Supervisors of banks ask for both views. The guidance of the American agencies o
 
 ## Four questions
 
-A problem travels. A broken field changes the inputs, the inputs change the scores, and the scores decide which fraud is found. The monitoring asks in this order:
+A broken field changes the inputs, the inputs change the scores, and the scores decide which fraud is found. The monitoring asks in this order:
 
 | Question | What is measured | Too much is |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Each question has one of four answers. Everything is as usual, or something chan
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/clocks-dark.svg">
-  <img alt="A payment and its score are known at once. The hourly watch notices broken fields after 3 to 6 hours. The verdict on a day follows when it is over. Of the fraud, 41% is reported after six hours, 58% after a day, 73% after a week and 82% after four weeks." src="images/diagrams/clocks-light.svg">
+  <img alt="A payment and its score are known at once. The hourly watch notices a broken field or a flood of alerts after 4 to 7 hours. The verdict on a day follows when it is over. Of the fraud, 41% is reported after six hours, 58% after a day, 73% after a week and 82% after four weeks." src="images/diagrams/clocks-light.svg">
 </picture>
 
 The label of a payment comes late. A cardholder has to notice the theft and call. Dal Pozzolo and others name this delay, next to concept drift and the rarity of fraud, among the problems that make detection hard in practice [[5](#references)]. Three clocks follow from it:
@@ -73,11 +73,15 @@ Each box is a file in [fraud_prevention_pipeline](../fraud_prevention_pipeline).
 
 ### The reference
 
-`set_reference` runs once for each version of the scorecard. It takes the days on which the scorecard was tested (days 42 to 55), because its release rested on the results of these days. It fits the monitors, notes the usual values, and keeps the payments on a volume of its own. A stream that starts empty needs three weeks to know its cards. Until then the features move from day to day, by up to 0.5 in the second week, 0.15 in the third and less than 0.02 after it. Such days are no reference. If a stack starts with less than four weeks of history, the first seven days after these three weeks take the place of the test days.
+`set_reference` runs once for each version of the scorecard. It takes the days on which the scorecard was tested (days 42 to 55), because its release rested on the results of these days. It fits the monitors, notes the usual values of the bank and of each shop, and keeps a sample of 20,000 payments on a volume of its own. A stream that starts empty needs three weeks to know its cards. Until then the features move from day to day, by up to 0.5 in the second week, 0.15 in the third and less than 0.02 after it. Such days are no reference. If a stack starts with less than four weeks of history, the first seven days after these three weeks take the place of the test days.
+
+The reference also needs 50 payments that were reported as fraud, because nobody can say what is usual from fewer. A bank with 5,000 cards has enough of them as a rule. With less, the monitoring waits and says so on its pages.
+
+A release brings a new reference. The older payments in the lake still have the scores of the scorecard before, so the queries of the monitoring score them again ([stores.py](../fraud_prevention_pipeline/stores.py)). Every comparison is then between scores of one scorecard, and a release raises no alarm of its own.
 
 ### The data
 
-[check_data.py](../fraud_prevention_pipeline/transformers/check_data.py) lets Evidently count the payments, the unknown names, the extreme amounts and the missing devices, each with a test. Two questions need the shops one by one, and SQL answers them. A share of missing devices that rises from 8% to 60% says that something broke. The 465 shops that never left the device out before, and do now, say where.
+[check_data.py](../fraud_prevention_pipeline/transformers/check_data.py) lets Evidently count the payments, the unknown names, the extreme amounts and the missing devices, each with a test. One payment with an unknown name is enough for an alarm: the stream gives it the points for unknown names, which are a guess. Two questions need the shops one by one, and SQL answers them. A share of missing devices that rises from 8% to 76% says that something broke. The 465 shops that used to send the device, and leave it out now, say where.
 
 ### The inputs
 
@@ -93,7 +97,7 @@ The scorecard is a sum of points, so a change of its scores splits exactly. [exp
 
 There are two ways to know how much fraud the scorecard finds, one early and one certain.
 
-The early one reads the scores. Of ten payments with a score of 0.3, three should be fraud. NannyML's confidence-based performance estimation adds up these promises and gives the recall and the precision without a single report [[7](#references), [8](#references)]. Its guide names the conditions, among them: "The monitored model returns well-calibrated probabilities." and "There is no concept drift." [[8](#references)] So the estimate stands next to the reports and never raises a finding.
+The early one reads the scores. Of ten payments with a score of 0.3, three should be fraud. NannyML's confidence-based performance estimation adds up these promises. It gives the share of the fraud with an alert (the recall) and the share of right alerts (the precision) without a single report [[7](#references), [8](#references)]. Its guide names the conditions, among them: "The monitored model returns well-calibrated probabilities." and "There is no concept drift." [[8](#references)] So the estimate stands next to the reports and never raises a finding.
 
 The certain one counts reports. [count_reports.py](../fraud_prevention_pipeline/transformers/count_reports.py) takes the cards with reported fraud on the last 1, 2, 3, 5 and 7 days, and compares them with what the bank usually knows that early. With T cards, of which C had an alert, a usual number E and a usual share p:
 
@@ -102,7 +106,7 @@ more or less fraud     z = (T − E) / √E
 found or missed        z = (C − T·p) / √(T·p·(1 − p))
 ```
 
-The first one treats thefts as rare independent events, whose number varies by its square root. The second one is the test for a share. A value beyond 3.5 counts. In [the study](#how-well-it-works) this happened on 2 of 504 calm days.
+The first one treats thefts as rare independent events, whose number varies by its square root. The second one is the test for a share. A value beyond 3.5 counts. In [the study](#how-well-it-works) this happened on 2 of 336 calm days.
 
 [explain_fraud.py](../fraud_prevention_pipeline/transformers/explain_fraud.py) looks at the points of the stolen cards. If the thieves now pay from the victim's phone, the feature "days with the device" stops giving points to thefts. The page names it, and shows the largest missed payments with what raised and what lowered their score.
 
@@ -121,11 +125,13 @@ The verdict on a day comes too late for a field that broke at noon. `watch_hours
 
 A message follows if the change is large enough to matter to a person, such as 3 more payments in 100 without a device. It says what changed and since when.
 
+Each run counts the last 12 hours again. After a pause some payments reach the table later than others, and an hour with half of its payments looks like a change. A message goes out only when a second run has found the same change.
+
 ## How well it works
 
-`make bench-monitor` answers with an experiment. The limits were chosen on four simulated banks. Twelve others, with other people, shops and attacks, go through six calm weeks. Then each of the twelve changes begins, suddenly at full, half and a quarter of its strength, or growing for 14 days. The blocks of the service judge every day with what was known at its end. The results are in [monitoring.json](../benchmarks/results/monitoring.json).
+`make bench-monitor` answers with an experiment. The limits were chosen on four simulated banks. Twelve others, with other people, shops and attacks, go through six calm weeks, of which the first two are the reference. Then each of the twelve changes begins at six of these banks, suddenly at full, half and a quarter of its strength, or growing for 14 days. The calm goes on at all twelve for comparison. The blocks of the service judge every day with what was known at its end. The results are in [monitoring.json](../benchmarks/results/monitoring.json).
 
-The 504 calm days brought two findings, both at one bank and for one day each. The hourly watch sent no message on them. In the 288 fortnights with a change, the monitoring never named a wrong cause.
+The 336 calm days after the reference brought two findings, both at one bank and for one day each. The hourly watch sent no message on them. In the 288 fortnights with a change, the monitoring never named a wrong cause.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/detection-dark.svg">
@@ -134,7 +140,7 @@ The 504 calm days brought two findings, both at one bank and for one day each. T
 
 At full strength eight of the twelve changes are found on their first day at all six banks, and the other four within six days. Small concept drift is the hard case. If fraudsters learn only a quarter as much, the scorecard finds 71% of the frauds in place of 79%, and two weeks of reports are too few to tell this from chance at four of six banks.
 
-The hourly watch is faster where the payments themselves change. At full strength it sent its message 3 or 4 hours after the data broke, after 3 to 6 hours for moved shopping, higher prices, new customers and the new habit, and after 27 to 42 hours for a wave of fraud, at five of six banks. It cannot see that fraudsters learn, because nothing in the payments of an hour shows it.
+The hourly watch is faster where the payments themselves change. At full strength it sent its message 4 or 5 hours after the data broke, after 4 to 7 hours for moved shopping, higher prices, new customers and the new habit, and after 28 to 43 hours for a wave of fraud, at five of six banks. It cannot see that fraudsters learn, because nothing in the payments of an hour shows it.
 
 ### What each cause looks like
 

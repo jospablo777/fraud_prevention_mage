@@ -83,7 +83,7 @@ Every comparison needs a "before".
 | The last few weeks | always recent | A slow change becomes the new "before", and nobody hears of it |
 | The days of the test | The scorecard was released because of its results on them | They stay the same until the next scorecard |
 
-The scorecard file names its test days, 42 to 55. The pipeline `set_reference` takes their payments from the lake once per version, keeps them on the volume of the service, and fits the monitors. The lake may forget these days later.
+The scorecard file names its test days, 42 to 55. The pipeline `set_reference` takes their payments from the lake once per version, and fits the monitors. On the volume of the service it keeps what later days are compared with: the monitors, the usual values of each shop and of the reports, and a sample of 20,000 payments. The lake may forget these days later.
 
 A fixed reference knows no seasons. Each December would look like drift, and that is one reason for drift to be [no alarm](#drift-alone-raises-no-alarm).
 
@@ -91,7 +91,7 @@ A fixed reference knows no seasons. Each December would look like drift, and tha
 
 Reports of fraud arrive for weeks. A verdict that uses all of them is right more often, and says nothing about what the monitor would have known in time.
 
-So the verdict on a day uses the payments and the reports up to its end. It is the same whether the day was judged at once or a week later. So the delays in [the measurements](monitoring.md#how-well-it-works) are real ones, and the lab can skip two weeks and still show what each morning would have brought. A day of the bank goes from 04:00 to 04:00 UTC, because the fewest cards pay at that hour.
+The verdict on a day therefore uses the payments and the reports up to its end. It is the same whether the day was judged at once or a week later. The delays in [the measurements](monitoring.md#how-well-it-works) are real ones, and the lab can skip two weeks and still show what each morning would have brought. A day of the bank goes from 04:00 to 04:00 UTC, because the fewest cards pay at that hour.
 
 `days_to_judge` compares the number of payments and reports that a verdict knew with the number that is there now. After an outage the late rows change these counts, and the days get a new verdict without anybody asking for it.
 
@@ -100,7 +100,7 @@ So the verdict on a day uses the payments and the reports up to its end. It is t
 NannyML's guide suggests: "We suggest Jensen-Shannon distance or Wasserstein distance for continuous features." [[4](#references)] This project uses the Kolmogorov-Smirnov statistic for numbers and the L-infinity distance for names. Two measurements and one reader speak for them:
 
 - With Jensen-Shannon and the usual limit of three standard deviations, the feature `hour_share` was outside on 18 of 21 calm days. It grows a little as the profiles of the cards fill, and its reference days hardly vary.
-- On 84 calm days of four banks no feature moved by more than 0.030. Changes of the simulated world at full strength move at least one feature by 0.09.
+- On 84 calm days of four banks no feature moved by more than 0.030. At full strength, each of the seven changes of purchases and messages moves at least one feature by 0.07 to 0.33. New kinds of fraud, a wave of fraud and trouble with the reports move none by more than 0.02.
 - A value of 0.12 has a meaning for people: at least 12% of the payments moved to other values.
 
 A feature counts as moved above the largest of three limits: NannyML's own, 0.04, and what chance does to a small bank (2 / √payments). Chance alone passes the last one on one day in 1,500 or fewer [[29](#references)].
@@ -134,7 +134,7 @@ Whoever wants to hear about drift finds it on the page Inputs. The messages leav
 
 A payment page that forgets the device moves the feature `device_days`, the feature moves the scores, and the scores triple the alerts. Four red lights for one fault make people search in four places.
 
-`diagnose` asks its questions in the order in which a problem travels: data, reports, performance, alerts, inputs. Broken data ends the search. What follows from a finding is marked as `follows` in the state of its question, with a sign of its own on the page. The rules are plain functions of ten lines, each with its title, its explanation, its advice and the measurements behind it.
+`diagnose` looks for broken data first, then at the reports, the fraud and the alerts, and last at the inputs. Broken data ends the search. What follows from a finding is marked as `follows` in the state of its question, with a sign of its own on the page. Each rule is a short function with its title, its explanation, its advice and the measurements behind it.
 
 Rules see only what somebody thought of. If two faults happen on one day and one of them breaks the data, the other one waits until the data is whole again.
 
@@ -144,10 +144,10 @@ A limit that is chosen and tested on the same days looks better than it is. The 
 
 | Question | Answer |
 | --- | --- |
-| How often does it call without a reason? | On 2 of 504 calm days, and never by the hour |
+| How often does it call without a reason? | On 2 of 336 calm days, and never by the hour |
 | How fast is it? | At full strength, eight of twelve changes are named on their first day at all banks, the others within six days |
 | How often does it name a wrong cause? | Never, in 288 runs of 14 days with a change |
-| What does it miss? | Weak concept drift. At a quarter of the full strength it found one of the two kinds of new fraud at two of six banks, and the other at one of six |
+| What does it miss? | Weak concept drift. At half strength it missed the new kind of fraud at two of six banks, and at one if it grew over 14 days. At a quarter it found this kind at one bank only, and fraudsters who learn at two. At this strength it also missed the holidays and the lost reports at one bank each |
 
 Lower limits would find weak changes earlier and call on more calm days. `make bench-monitor` measures both sides in 20 minutes, so anybody who changes a limit can see what it costs.
 
@@ -169,7 +169,7 @@ The dashboard runs on Streamlit. A page for the monitoring could have become ano
 | Shiny for Python | updates only what depends on an input | Linked charts, a grid of days and a view of a card's month would need custom JavaScript all the same |
 | Grafana | dashboards and alerts for time series | It draws numbers over time. A verdict in words, evidence below it and a simulated bank to play with do not fit in its panels |
 | The pages of Evidently | come with the library | They show the reports of Evidently, and neither reports of fraud nor causes |
-| A web app with a small API | free layout, instant response, 85 kB of scripts in total | The project has to write and test the pages itself |
+| A web app with a small API | free layout, instant response, 85 kB of compressed scripts in total | The project has to write and test the pages itself |
 
 The server is a FastAPI program that reads tables. It needs no pandas and no library of the monitoring, and its image has 198 MB. The pages are JavaScript modules with [Preact](https://preactjs.com), which "fully supports building applications without" a build step [[8](#references)]. The browser loads the files as they are in the folder. Nobody needs Node.js to change them, and there is no bundle to keep in step with its source.
 
@@ -181,7 +181,7 @@ In version 2.0 the dashboard had a page to control the simulator. A visitor of t
 
 Everything about the simulated bank is in Model watch now: its clock, its incidents and changes, its scenario files, and what became of every theft. The dashboard, the streams and the monitoring get only what a bank has. Whoever puts real payments in the place of the simulator can keep all three, and starts Model watch without the address of a simulator.
 
-The dashboard stays on Streamlit. It shows the bank live in tables and a few charts, and a script that runs again after a click is fast enough for them. For the work on a case there is [an app of its own](#analysts-get-a-web-app-of-their-own). Its page Model health begins with the verdict of the monitoring and links to it. The price is a second address for a visitor to know. A button on the first page of the dashboard leads there.
+The dashboard stays on Streamlit. It shows the bank live in tables and a few charts, and a script that runs again after a click is fast enough for them. For the work on a case there is [an app of its own](#analysts-get-a-web-app-of-their-own). Its page Model health begins with the verdict of the monitoring and links to Model watch. The price is a second address for a visitor to know. The first page of the dashboard has a button for it.
 
 ### The charts are part of the project
 
@@ -193,7 +193,7 @@ The price is that a new kind of chart has to be written first.
 
 ### Gray means usual
 
-On most days nothing is wrong, and the page should look like it. Usual values are gray. Two colors mean "changed" and "needs attention". They appear with an icon and a word, and no series uses them. Research for the displays of control rooms recommends the same: neutral backgrounds, and color for what is abnormal [[9](#references)].
+On most days nothing is wrong, and the page should look like it. Usual values are gray. Two colors mean "changed" and "needs attention". They appear with an icon and a word. The line of a measurement takes one of them only while its own value has changed or needs attention. Research for the displays of control rooms recommends the same: neutral backgrounds, and color for what is abnormal [[9](#references)].
 
 The order of a page follows Shneiderman's rule, "overview first, zoom and filter, then details on demand" [[10](#references)]: a sentence, four questions, a grid with all days, then the page of a question.
 
@@ -211,7 +211,7 @@ The addresses of the app are guarded as well, although it only listens on this c
 
 ### The tests open every page with real results
 
-A test with invented numbers proves that a page can draw invented numbers. The tests of Model watch fill a PostgreSQL with results that the real pipelines computed on a bank whose fraudsters learn, start the real API of the simulator, and open each page in Chromium: light, dark and on a phone. [axe-core](https://github.com/dequelabs/axe-core) looks for breaches of WCAG 2.2 on each of them [[13](#references)]. Another test opens the table behind every chart.
+The tests of Model watch use no invented numbers. They fill a PostgreSQL with results that the real pipelines computed on a bank whose fraudsters learn, start the real API of the simulator, and open each page in Chromium: light, dark and on a phone. [axe-core](https://github.com/dequelabs/axe-core) looks for breaches of WCAG 2.2 on each of them [[13](#references)]. Another test opens the table behind every chart.
 
 They need a browser and a database. `make test-postgres` brings the second one.
 
@@ -247,7 +247,7 @@ Changes can be hidden, and the lesson "mystery" starts one that nobody knows. Th
 
 ### The risk has the colors of a traffic light
 
-A queue has dozens of cases, and an analyst wants to see the likely thefts before reading a number.
+A queue can hold hundreds of cases, and an analyst wants to see the likely thefts before reading a number.
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -290,7 +290,7 @@ Version 2.0 drew a waterfall, in which each bar begins where the one before ends
 
 So the change costs no understanding, and it makes the lengths comparable. Red bars to the right raise the probability, and green bars to the left lower it. The sign of the number says the same.
 
-Ten features get a bar of their own, at least two of each direction, because an analyst also needs what speaks for the cardholder. The others share one bar. The line below the bars adds everything up.
+In the dashboard ten features get a bar of their own, and in the Case desk seven to ten. At least two of them lower the probability if there are as many, because an analyst also needs what speaks for the cardholder. The others share one bar. The line below the bars adds everything up.
 
 ### A probability comes with 100 payments like it
 
@@ -395,7 +395,7 @@ The page shows the vote, together with the number of closed alerts that had the 
 
 ### Practice measures whether the page helps
 
-Three published tests found no better decisions with reasons beside a score ([the table](interpretation.md#what-is-known-about-explanations)). A page that looks helpful proves nothing.
+Three published tests found no better decisions with reasons beside a score ([the table](interpretation.md#what-is-known-about-explanations)). Whether this page helps has to be measured.
 
 So the page Practice shows closed cases in three forms: the facts, the facts with the score, or both with the reasons. Each answer is stored with its form, its time and the truth. The price is patience. To see whether wrong decisions fall from 10% to 7% takes about 1,350 cases for each form.
 
