@@ -231,11 +231,6 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
         runner.alter(existing(number), hidden=False)
         return known()[number]
 
-    @app.get("/schemes")
-    async def schemes() -> list[dict[str, str]]:
-        """The kinds of fraud that the simulation knows."""
-        return [{"name": scheme.name, "story": scheme.story} for scheme in SCHEMES]
-
     @app.get("/days/{day}")
     def look_at_day(
         day: Annotated[int, Path(ge=0, le=10_000)],

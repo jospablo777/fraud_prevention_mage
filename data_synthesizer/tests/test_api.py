@@ -1,7 +1,7 @@
 import asyncio
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 from conftest import MemoryPublisher
 
@@ -23,7 +23,7 @@ async def client(settings, publisher):
     app = create_app(settings, publisher)
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client,
+        httpx2.AsyncClient(transport=httpx2.ASGITransport(app), base_url="http://test") as client,
     ):
         yield client
 
@@ -115,7 +115,7 @@ async def test_a_day_shows_the_truth_and_publishes_nothing(client, publisher, co
     day = (await client.get("/days/60", params={"only_fraud": True, "limit": 500})).json()
     fraud = sum(number for name, number in day["schemes"].items() if name != "genuine")
     assert fraud == len(day["sample"]) > 0
-    names = {scheme["name"] for scheme in (await client.get("/schemes")).json()}
+    names = {scheme["name"] for scheme in (await client.get("/world")).json()["schemes"]}
     for payment in day["sample"]:
         assert payment.pop("scheme") in names
         contract("payment").validate(payment)
