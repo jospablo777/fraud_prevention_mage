@@ -32,7 +32,7 @@ The project
 - MageML 0.9.13 replaces 0.9.9.
 - All images run on Python 3.12, because NannyML supports no newer one. The code also runs on 3.13 and 3.14.
 - `make check` needs 0.4 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
-- New pages: components, decisions, monitoring and the lab. Each lists its sources.
+- New pages: components, decisions, monitoring and the lab. Methods, numbers and ideas from elsewhere have a list of sources at the end of a page, and a comment where the code uses them.
 
 ## 2.0.2 (December 2026)
 

@@ -3,11 +3,13 @@
 | | |
 | --- | --- |
 | Gives | the probability that a card payment is fraud |
-| Kind of model | a sum of 17 curves and 8 tables of pairs, known as an explainable boosting machine |
+| Kind of model | a sum of 17 curves and 8 tables of pairs, known as an explainable boosting machine [[1](#references)], [[2](#references)] |
 | Trained on | days 0 to 34 of the simulated bank with seed 1: 1,599,220 payments, 2,760 of them fraud |
 | Tested on | days 42 to 55 of the same bank: 657,818 payments, 1,068 of them fraud |
 | Files | [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json), [model.json](../ml_and_experimentation/reports/model.json) with every number on this page |
 | Made for | this demonstration. Its training used no real payment |
+
+Mitchell and others proposed such pages [[3](#references)]. They say what a model is meant for, how it was tested, and how well it does for separate groups.
 
 ## Use
 
@@ -30,7 +32,7 @@ Do not use its tables on real payments. They describe the habits of simulated pe
 | Recall of the alerts | 70% | 78% | 79% |
 | Cost in euros | 42,684 | 31,911 | 32,325 |
 
-The ranges hold 95% of 500 bootstrap samples, which draw whole cards because the payments of one attack resemble each other. The cost adds 5 euros per review to the amount and a fee of 25 euros for each fraud without an alert. With no alerts at all it would be 176,676 euros.
+The boosted trees are CatBoost's [[4](#references)]. Average precision sums up the curve of precision and recall, which says more than an ROC curve when one payment in 600 is fraud [[5](#references)]. The ranges hold 95% of 500 bootstrap samples, which draw whole cards because the payments of one attack resemble each other [[6](#references)]. The cost adds 5 euros per review to the amount and a fee of 25 euros for each fraud without an alert. Bahnsen and others proposed such a measure [[7](#references)]. With no alerts at all it would be 176,676 euros.
 
 The trees cost 1.3% less. The streams use the scorecard all the same: it shows its reasons without a second model, and the service reads it without a machine learning library.
 
@@ -80,7 +82,7 @@ A bank does not know the truth. It knows what its cardholders reported. On day 5
 
 A review before the training repairs most of that. A first model looks for labels that seem out of place: 372 payments that look like fraud and have no report, and 228 reports about payments that look normal. Analysts settle these 600 cases with a call. The wrong labels fall from 553 to 210, and the average precision rises from 0.792 to 0.803. Training on the truth would give 0.809.
 
-The first model scores each card after a training on the other cards only. A model repeats the wrong labels that it was trained on. The simulation plays the part of the cardholder and always answers correctly, which a real call does not.
+The first model scores each card after a training on the other cards only. A model repeats the wrong labels that it was trained on. The method is that of Northcutt and others [[8](#references)], with two fixed limits in place of theirs. The simulation plays the part of the cardholder and always answers correctly, which a real call does not.
 
 The results on this page compare with the truth, which only a simulation has. The dashboard works with the reports, as a bank does. Its page Model health compares them with test results measured in the same way: a precision of 26% and a recall of 75%, one week after the payments.
 
@@ -134,3 +136,14 @@ The page Model health of the dashboard shows the latest verdict, and next to it
 ## Train it again
 
 `make train` simulates the 56 days, reviews the labels, trains the three models and writes the scorecard, the report and the samples that the pipeline's tests replay. It takes 13 minutes on an Apple M4 Pro and gives the same files each time. If the features of the stream and those of the training differ in one digit, these tests fail.
+
+## References
+
+1. H. Nori, S. Jenkins, P. Koch, R. Caruana, ["InterpretML: A Unified Framework for Machine Learning Interpretability"](https://arxiv.org/abs/1909.09223), 2019.
+2. Y. Lou, R. Caruana, J. Gehrke, G. Hooker, ["Accurate Intelligible Models with Pairwise Interactions"](https://doi.org/10.1145/2487575.2487579), KDD 2013.
+3. M. Mitchell and others, ["Model Cards for Model Reporting"](https://doi.org/10.1145/3287560.3287596), Conference on Fairness, Accountability, and Transparency, 2019.
+4. L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush, A. Gulin, ["CatBoost: unbiased boosting with categorical features"](https://arxiv.org/abs/1706.09516), 2018.
+5. T. Saito, M. Rehmsmeier, ["The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets"](https://doi.org/10.1371/journal.pone.0118432), PLOS ONE 10(3), 2015.
+6. C. A. Field, A. H. Welsh, ["Bootstrapping clustered data"](https://doi.org/10.1111/j.1467-9868.2007.00593.x), Journal of the Royal Statistical Society B 69(3), 2007.
+7. A. C. Bahnsen, A. Stojanovic, D. Aouada, B. Ottersten, ["Cost Sensitive Credit Card Fraud Detection Using Bayes Minimum Risk"](https://doi.org/10.1109/ICMLA.2013.68), ICMLA, 2013.
+8. C. G. Northcutt, L. Jiang, I. L. Chuang, ["Confident Learning: Estimating Uncertainty in Dataset Labels"](https://arxiv.org/abs/1911.00068), Journal of Artificial Intelligence Research 70, 2021.

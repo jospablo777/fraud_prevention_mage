@@ -74,7 +74,7 @@ The key decides who sees what. Kafka gives all messages with one key to one cons
 
 ## Exactly once
 
-A payment that is counted twice changes the profile of its card, and a lost alert leaves a fraud without a review. So the results of a batch and its position in Kafka commit together, and a crash leaves both or neither.
+A payment that is counted twice changes the profile of its card, and a lost alert leaves a fraud without a review. So the results of a batch and its position in Kafka commit together, and a crash leaves both or neither. Kafka can do this because "the consumer's position is stored as a message in an internal topic" [[1](#references)]. The log of a Delta table has a place for such a position too, "to avoid duplicating data in the face of failures" [[2](#references)].
 
 | Stream | What commits together |
 | --- | --- |
@@ -137,7 +137,7 @@ It also never asks the simulator, although the simulator knows every thief. The 
 
 ## Two clocks
 
-Simulated time runs 60 times as fast as the clock on the wall, and faster still when somebody skips a week. Every message carries the time of the bank in `event_time`.
+Simulated time runs 60 times as fast as the clock on the wall, and faster still when somebody skips a week. Every message carries the time of the bank in `event_time`. Akidau and others call these two event time and processing time [[3](#references)].
 
 | Uses the time of the bank | Uses the clock on the wall |
 | --- | --- |
@@ -171,7 +171,7 @@ A stack that somebody forgets on a laptop must not fill it. Each topic has a siz
 
 Every container has a memory limit. DuckDB may use 400 MB inside the monitoring, and a run judges at most 14 days, so a long pause does not need more memory than a short one.
 
-If the computer itself runs out of memory, Linux ends one of the processes. [compose.yaml](../compose.yaml) tells it which ones to take first: the check, then the monitoring, the two web apps and Kafka UI. They repeat their work after a restart. Kafka, the streams, PostgreSQL and the simulator come last.
+If the computer itself runs out of memory, Linux ends one of the processes. [compose.yaml](../compose.yaml) tells it which ones to take first [[4](#references)]: the check, then the monitoring, the two web apps and Kafka UI. They repeat their work after a restart. Kafka, the streams, PostgreSQL and the simulator come last. In a test that took all memory of a machine with 4 GB, Linux ended Kafka UI, the monitoring and both web apps before it touched Kafka. Everything ran again within a minute, and `make check` found every row.
 
 ## Who may do what
 
@@ -202,3 +202,10 @@ Afterwards `make check` finds every payment, alert and report once.
 ## One implementation
 
 The stream, the training, the monitoring, the dashboard and the check import the same modules: [features.py](../fraud_prevention_pipeline/features.py), [scorecard.py](../fraud_prevention_pipeline/scorecard.py) and [explanations.py](../fraud_prevention_pipeline/explanations.py). With a copy in each place, the copies could drift apart, and the model would score numbers that it was not trained on. A fourth module, [risk.py](../fraud_prevention_pipeline/risk.py), defines what people see of a score: its level, and the percentage points of each reason.
+
+## References
+
+1. Apache Kafka, ["Design"](https://kafka.apache.org/42/design/design/), section "Message Delivery Semantics".
+2. Delta Lake, ["Delta Transaction Log Protocol"](https://github.com/delta-io/delta/blob/master/PROTOCOL.md#transaction-identifiers), section "Transaction Identifiers".
+3. T. Akidau and others, ["The Dataflow Model"](https://doi.org/10.14778/2824032.2824076), Proceedings of the VLDB Endowment 8(12), 2015.
+4. Linux manual, [proc_pid_oom_score_adj(5)](https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html).

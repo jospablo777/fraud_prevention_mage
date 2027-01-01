@@ -4,7 +4,7 @@ The bank has 20,000 cards, 3,076 shops in 38 cities and about 46,000 payments a 
 
 ## Why simulate a bank
 
-A well-known public collection of card payments comes from the [Machine Learning Group of the ULB](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) in Brussels. It has 284,807 payments made on two days of September 2013, and 492 of them are fraud. To protect the cardholders, its authors turned the original columns into 28 principal components, `V1` to `V28`. Only the time, the amount and the label kept their meaning. There is no card number, so nobody can check whether a payment fits the ones before it.
+A well-known public collection of card payments comes from the [Machine Learning Group of the ULB](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) in Brussels [[1](#references)]. It has 284,807 payments made on two days of September 2013, and 492 of them are fraud. To protect the cardholders, its authors turned the original columns into 28 principal components, `V1` to `V28`. Only the time, the amount and the label kept their meaning. There is no card number, so nobody can check whether a payment fits the ones before it.
 
 Version 1 of this project trained a synthesizer on those columns and streamed the rows it made. An analyst who reads "`V14` is -6.6" learns nothing from it. The generated fraud was also of little use: version 1's model gives 97.7% of the 473 real frauds a probability above 0.2, and 0.26% of the generated ones.
 
@@ -28,7 +28,7 @@ Version 2 simulates the people. Cardholders have a home, a budget and habits. Sh
 | --- | --- |
 | 0.167% of the payments are fraud | the number of attacks per day |
 | payments per quarter of an hour, for cardholders and for fraudsters | the hours of purchases and of attacks |
-| the payment rate drifts by 18% around its trend, and forgets a drift within 40 seconds | bursts, different ones every day |
+| the payment rate drifts by 18% around its trend, and forgets a drift within 40 seconds | bursts, different ones every day. They follow the Ornstein-Uhlenbeck process [[2](#references)] |
 | 10,001 quantiles of the genuine amounts | the amounts of purchases |
 | 306 attacks, each with the seconds and the amounts of its payments | every simulated attack replays one |
 
@@ -59,9 +59,11 @@ An attack takes its gaps and its amounts from one of the 306 real ones, with som
 | `cloned_card` | A copy of the magnetic stripe pays in another city | 6% |
 | `remote_access` | A fraudster controls the victim's own phone | 0%, only in incidents |
 
+The yearly report of UK Finance has figures on most of these kinds: purchases with a stolen number, account takeovers, lost and stolen cards, and copies of the magnetic stripe [[3](#references)]. Stripe describes the tests: "Card testers create small amount payments, which cardholders are less likely to notice and report as fraudulent." [[4](#references)] In the European Union a bank may accept a contactless payment of up to 50 euros without a PIN [[5](#references)]. The shares in the table are assumptions.
+
 ### Reports
 
-A bank learns about fraud from its customers. Here five in six attacks are reported. Of the reported frauds, 70% are known within a day, 88% within a week, and the last ones after 45 days. One genuine payment in 20,000 is reported by mistake. The scorecard trains on these reports, so they limit how good its labels can be. The [model card](model-card.md#labels) measures by how much.
+A bank learns about fraud from its customers, and it waits for them. Research calls this wait verification latency [[6](#references)]. Here five in six attacks are reported. Of the reported frauds, 70% are known within a day, 88% within a week, and the last ones after 45 days. One genuine payment in 20,000 is reported by mistake. The scorecard trains on these reports, so they limit how good its labels can be. The [model card](model-card.md#labels) measures by how much.
 
 ## Compared with real payments
 
@@ -82,7 +84,7 @@ The simulated column holds the mean of three banks. The hours of payments correl
 
 ## How hard the fraud is to find
 
-A simulator can make fraud as obvious or as hidden as its author wants. Here one number decides. `imitation` is the chance that a fraudster copies a habit of the victim: the city, the device, the shop or the hour.
+A simulator can make fraud as obvious or as hidden as its author wants. Here one number decides. `imitation` is the chance that a fraudster copies a habit of the victim: the city, the device, the shop or the hour. Professional fraudsters do so, "to approximate legal forms and to counter detection systems" [[7](#references)].
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/difficulty-dark.svg">
@@ -93,7 +95,7 @@ The value 0.35 comes from an experiment. Boosted trees with one recipe were trai
 
 ## The same bank everywhere
 
-A day depends on the seed, on its number, and on the incidents and changes that somebody started. Each purpose and each day has a random generator of its own ([chance.py](../data_synthesizer/src/data_synthesizer/chance.py)), so you can compute any day alone. Three parts of the project depend on that:
+A day depends on the seed, on its number, and on the incidents and changes that somebody started. Each purpose and each day has a random generator of its own ([chance.py](../data_synthesizer/src/data_synthesizer/chance.py)), so you can compute any day alone. What would need a large table, such as the favorite shops of every card, is hashed with the last step of SplitMix64 [[8](#references)]. Three parts of the project depend on that:
 
 - The training reads the payments that the stream will carry, without Kafka.
 - The simulator can stop anywhere and go on without a gap or a repeated payment.
@@ -128,3 +130,14 @@ For the simulation a change is a number between 0 and 1 for each day ([changes.p
 Results on simulated payments describe the simulation. They show how the system behaves and how its parts compare. They do not say how much fraud this scorecard would find at a real bank.
 
 The people are simple, too. Nobody changes jobs or moves to another city, and no shop closes. Fraudsters change their ways if you [tell them to](monitoring-lab.md#concept-drift-the-same-payment-means-something-else). They never do it because a payment was stopped.
+
+## References
+
+1. A. Dal Pozzolo, O. Caelen, R. A. Johnson, G. Bontempi, ["Calibrating Probability with Undersampling for Unbalanced Classification"](https://doi.org/10.1109/SSCI.2015.33), IEEE Symposium Series on Computational Intelligence, 2015. The data are on [Kaggle](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud).
+2. G. E. Uhlenbeck, L. S. Ornstein, ["On the Theory of the Brownian Motion"](https://doi.org/10.1103/PhysRev.36.823), Physical Review 36(5), 1930.
+3. UK Finance, ["Annual Fraud Report 2026"](https://www.ukfinance.org.uk/system/files/2026-06/UK%20Finance%20Fraud%20Report%202026.pdf), pages 23 to 26.
+4. Stripe, ["Protect yourself from card testing"](https://docs.stripe.com/disputes/prevention/card-testing).
+5. [Commission Delegated Regulation (EU) 2018/389](https://eur-lex.europa.eu/eli/reg_del/2018/389/oj), article 11.
+6. A. Dal Pozzolo, G. Boracchi, O. Caelen, C. Alippi, G. Bontempi, ["Credit Card Fraud Detection: A Realistic Modeling and a Novel Learning Strategy"](https://doi.org/10.1109/TNNLS.2017.2736643), IEEE Transactions on Neural Networks and Learning Systems 29(8), 2018.
+7. C. Phua, V. Lee, K. Smith, R. Gayler, ["A Comprehensive Survey of Data Mining-based Fraud Detection Research"](https://arxiv.org/abs/1009.6119), 2010.
+8. G. L. Steele, D. Lea, C. H. Flood, ["Fast splittable pseudorandom number generators"](https://doi.org/10.1145/2660193.2660195), OOPSLA, 2014. The constants are those of S. Vigna's [splitmix64.c](https://prng.di.unimi.it/splitmix64.c).

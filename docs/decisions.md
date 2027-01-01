@@ -102,7 +102,7 @@ NannyML's guide suggests: "We suggest Jensen-Shannon distance or Wasserstein dis
 - On 84 calm days of four banks no feature moved by more than 0.030. Changes of the simulated world at full strength move at least one feature by 0.09.
 - A value of 0.12 has a meaning for people: at least 12% of the payments moved to other values.
 
-A feature counts as moved above the largest of three limits: NannyML's own, 0.04, and what chance does to a small bank (2 / √payments).
+A feature counts as moved above the largest of three limits: NannyML's own, 0.04, and what chance does to a small bank (2 / √payments). Chance alone passes the last one on one day in 1,500 or fewer [[29](#references)].
 
 The statistic is blind in the tail. If the largest 1% of the amounts explode, it moves by 0.01. That is why another check counts the amounts above the 99.9% quantile.
 
@@ -344,3 +344,4 @@ These decisions of version 2.0 are explained in [Architecture](architecture.md).
 26. D. Collaris, Y. Liang, M. C. Willemsen, A. Chatzimparmpas, J. J. van Wijk, ["Evaluating the utility of feature importance visualizations in SHAP"](https://doi.org/10.1177/14738716261434842), Information Visualization, 2026.
 27. U. Hoffrage, S. Lindsey, R. Hertwig, G. Gigerenzer, ["Communicating Statistical Information"](https://doi.org/10.1126/science.290.5500.2261), Science 290, 2000.
 28. E. A. Akl and others, ["Using alternative statistical formats for presenting risks and risk reductions"](https://doi.org/10.1002/14651858.CD006776.pub2), Cochrane Database of Systematic Reviews, 2011.
+29. P. Massart, ["The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality"](https://doi.org/10.1214/aop/1176990746), The Annals of Probability 18(3), 1990.

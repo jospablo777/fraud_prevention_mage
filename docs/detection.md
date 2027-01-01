@@ -21,7 +21,7 @@ The payment before it, the one of 51.27 euros, had already raised an alert with 
 
 ## What the stream remembers
 
-The stream keeps a profile of about 1 kB for each card: the payments of the last 24 hours, the shops, devices and countries with the time of their first use, and counts per category and time of day. The profile and the new payment give 17 features.
+The stream keeps a profile of about 1 kB for each card: the payments of the last 24 hours, the shops, devices and countries with the time of their first use, and counts per category and time of day. The profile and the new payment give 17 features. Whitrow and others describe the aggregation of earlier payments as a strategy for this task [[1](#references)], and Bahnsen and others added the hours at which a card usually pays [[2](#references)].
 
 | Group | Feature | What it tells |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ probability = 1 / (1 + exp(-points))
   <img alt="Points for the values of six features. A device known for less than an hour adds two points, one known for days takes up to three away." src="images/charts/curves-light.svg">
 </picture>
 
-The library [interpret](https://github.com/interpretml/interpret) fits these tables and calls the model an explainable boosting machine [[1](#references)]. Lou and others described how to choose the pairs [[2](#references)]. The training writes them to [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json), a file of 246 kB. The service reads it with NumPy and needs no machine learning library.
+The library [interpret](https://github.com/interpretml/interpret) fits these tables and calls the model an explainable boosting machine [[3](#references)]. Lou and others described how to choose the pairs [[4](#references)]. The training writes them to [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json), a file of 246 kB. The service reads it with NumPy and needs no machine learning library.
 
 The points are the explanation. Boosted trees need a second method, such as SHAP, to split a score among the features. Here the split is exact, because the score is the sum. A pair gives half of its points to each of its two features, so the points per feature still add up to the score.
 
@@ -77,7 +77,7 @@ The points are the explanation. Boosted trees need a second method, such as SHAP
 
 The points are log-odds, so one point multiplies the odds of fraud by 2.7. That is 1.7 percentage points for a payment at 1%, and 23 for one at 50%. Points say which reason is stronger, and little about the probability.
 
-The pages therefore show percentage points. The number of a feature says by how much the probability rises when its points come in, as a mean over all orders in which the features could come. These numbers are called Shapley values [[3](#references), [4](#references)].
+The pages therefore show percentage points. The number of a feature says by how much the probability rises when its points come in, as a mean over all orders in which the features could come. These numbers are called Shapley values [[5](#references), [6](#references)].
 
 The payment in the picture starts from 0.002%, the probability of an average payment. The shop, known for three minutes, adds 20.7 percentage points, the country 19.9 and the device 12.7. The short time since the last payment takes 6.0 away. With the other features the sum is 99.9%.
 
@@ -95,7 +95,7 @@ A review costs an analyst's time. A missed fraud costs its amount and a fee. An 
 probability × (amount + 25) > 5
 ```
 
-with a fee of 25 euros per fraud and 5 euros per review. Both numbers are assumptions of this project. A payment of 2 euros raises an alert at a probability of 19%, and one of 500 euros at 1%. Elkan described such rules in 2001: "it can be rational not to approve a large credit card transaction even if the transaction is most likely legitimate" [[5](#references)].
+with a fee of 25 euros per fraud and 5 euros per review. Both numbers are assumptions of this project. A payment of 2 euros raises an alert at a probability of 19%, and one of 500 euros at 1%. Elkan described such rules in 2001: "it can be rational not to approve a large credit card transaction even if the transaction is most likely legitimate" [[7](#references)].
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/review-cost-dark.svg">
@@ -108,7 +108,7 @@ Analysts can change the cost of a review in the dashboard while the stream runs.
 
 ## The rule for devices
 
-A bot that tests stolen numbers uses each card once. The scorecard judges one card at a time, so it sees one small payment. These payments share the bot's computer. So the stream `detect_card_testing` reads the payments again with the device as their key. When a device has paid with four cards within an hour, all of its payments in that hour become alerts, the first three included.
+A bot that tests stolen numbers [[8](#references)] uses each card once. The scorecard judges one card at a time, so it sees one small payment. These payments share the bot's computer. So the stream `detect_card_testing` reads the payments again with the device as their key. When a device has paid with four cards within an hour, all of its payments in that hour become alerts, the first three included.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/card-testing-dark.svg">
@@ -132,8 +132,11 @@ A new card has no habits. On its first day, 0.98% of the genuine payments raise 
 
 ## References
 
-1. H. Nori, S. Jenkins, P. Koch, R. Caruana, ["InterpretML: A Unified Framework for Machine Learning Interpretability"](https://arxiv.org/abs/1909.09223), 2019.
-2. Y. Lou, R. Caruana, J. Gehrke, G. Hooker, ["Accurate Intelligible Models with Pairwise Interactions"](https://doi.org/10.1145/2487575.2487579), KDD 2013.
-3. L. S. Shapley, ["A Value for N-Person Games"](https://doi.org/10.7249/P0295), RAND, 1952.
-4. S. M. Lundberg, S.-I. Lee, ["A Unified Approach to Interpreting Model Predictions"](https://arxiv.org/abs/1705.07874), 2017.
-5. C. Elkan, ["The Foundations of Cost-Sensitive Learning"](https://cseweb.ucsd.edu/~elkan/rescale.pdf), IJCAI, 2001.
+1. C. Whitrow, D. J. Hand, P. Juszczak, D. Weston, N. M. Adams, ["Transaction aggregation as a strategy for credit card fraud detection"](https://doi.org/10.1007/s10618-008-0116-z), Data Mining and Knowledge Discovery 18(1), 2009.
+2. A. C. Bahnsen, D. Aouada, A. Stojanovic, B. Ottersten, ["Feature engineering strategies for credit card fraud detection"](https://doi.org/10.1016/j.eswa.2015.12.030), Expert Systems with Applications 51, 2016.
+3. H. Nori, S. Jenkins, P. Koch, R. Caruana, ["InterpretML: A Unified Framework for Machine Learning Interpretability"](https://arxiv.org/abs/1909.09223), 2019.
+4. Y. Lou, R. Caruana, J. Gehrke, G. Hooker, ["Accurate Intelligible Models with Pairwise Interactions"](https://doi.org/10.1145/2487575.2487579), KDD 2013.
+5. L. S. Shapley, ["A Value for N-Person Games"](https://doi.org/10.7249/P0295), RAND, 1952.
+6. S. M. Lundberg, S.-I. Lee, ["A Unified Approach to Interpreting Model Predictions"](https://arxiv.org/abs/1705.07874), 2017.
+7. C. Elkan, ["The Foundations of Cost-Sensitive Learning"](https://cseweb.ucsd.edu/~elkan/rescale.pdf), IJCAI, 2001.
+8. Stripe, ["Protect yourself from card testing"](https://docs.stripe.com/disputes/prevention/card-testing).
