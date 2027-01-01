@@ -1,5 +1,6 @@
 """What the bank looks like from hour to hour. A verdict per day would notice a fault late."""
 
+import duckdb
 import numpy as np
 import pandas as pd
 
@@ -19,18 +20,18 @@ if "test" not in globals():
     from mage_ai.data_preparation.decorators import test
 
 MINUTES_LATE = 10  # An hour is over when it is so many minutes later at the bank.
-# While the stream catches up after a pause, one partition of Kafka can be this far behind another.
-# So the last hours are counted again in each run.
-APART = pd.Timedelta(hours=12)
 SMALLEST = 1e-6  # The stream keeps six decimals of a score, and the log-odds of 0 are infinite.
 
 
 @data_loader
 def hours_so_far(*args, **kwargs) -> pd.DataFrame:
     """One row per hour since the start of the reference. `is_new` marks those to store: hours
-    without a row in the table, or with more payments than it knows.
+    without a row in the database, or with another number of payments than it knows.
 
-    Empty if there is none, unless a change of level waits for a second look.
+    While the stream catches up, one partition of Kafka reaches the lake later than another. It
+    was 18 hours after a pause of 30 days. So each run counts the payments of all hours.
+
+    Empty if there is none to store, unless a change of level waits for a second look.
 
     `amount` is the geometric mean and `score` the mean of the log-odds, because a few large
     payments or a few likely frauds would rule any other mean.
@@ -62,18 +63,38 @@ def hours_so_far(*args, **kwargs) -> pd.DataFrame:
     first, last = (pd.Timestamp(day) + pd.Timedelta(hours=DAY_STARTS_AT) for day in reference)
     stored["hour"] = pd.to_datetime(stored.hour).dt.tz_localize(None)
     stored = stored[stored.hour >= first].pivot(index="hour", columns="signal", values="value")
-    before = stored[stored.index <= stored.index.max() - APART] if len(stored) else stored
-    after = before.index.max() + pd.Timedelta(hours=1) if len(before) else first
-    new = (
-        lake()
-        .execute(
-            f"""
+    payments = lake()
+    counted = payments.execute(
+        f"""
+        SELECT date_trunc('hour', event_time)::TIMESTAMP AS hour, count(*) AS payments
+        FROM payments($first, DATE '9999-12-30')
+        GROUP BY ALL
+        HAVING hour + INTERVAL {60 + MINUTES_LATE} MINUTE <= bank_clock()::TIMESTAMP
+        """,
+        {"first": reference[0]},
+    ).df()
+    known = stored.payments.reindex(counted.hour).to_numpy() if len(stored) else np.nan
+    waiting = counted.loc[counted.payments.to_numpy() != known, ["hour"]]
+    if waiting.empty and not unsure:
+        return nothing
+    new = _measured(payments, waiting) if len(waiting) else waiting
+    same = stored[~stored.index.isin(new.hour)].reset_index()
+    hours = pd.concat([same.assign(is_new=False), new.assign(is_new=True)])
+    hours = hours.sort_values("hour", ignore_index=True)
+    return hours.assign(is_reference=hours.hour < last + pd.Timedelta(days=1))
+
+
+def _measured(payments: duckdb.DuckDBPyConnection, waiting: pd.DataFrame) -> pd.DataFrame:
+    """The signals of some hours."""
+    days = (waiting.hour - pd.Timedelta(hours=DAY_STARTS_AT)).dt.date
+    return payments.execute(
+        f"""
         WITH paid AS (
-            SELECT *, greatest({SMALLEST}, least(1 - {SMALLEST}, {SCORE})) AS chance
-            FROM scored($day, DATE '9999-12-30')
-            WHERE event_time >= $after
+            SELECT *, date_trunc('hour', event_time)::TIMESTAMP AS hour,
+                greatest({SMALLEST}, least(1 - {SMALLEST}, {SCORE})) AS chance
+            FROM scored($first, $last)
         )
-        SELECT date_trunc('hour', event_time)::TIMESTAMP AS hour,
+        SELECT hour,
             count(*)::DOUBLE AS payments,
             count(*) FILTER (channel = 'online') / count(*) AS online,
             count(*) FILTER (channel = 'online' AND device_days IS NULL)
@@ -82,20 +103,11 @@ def hours_so_far(*args, **kwargs) -> pd.DataFrame:
             avg(ln(chance / (1 - chance))) AS score,
             count(*) FILTER (is_alert)::DOUBLE AS alerts
         FROM paid
-        GROUP BY ALL
-        HAVING hour + INTERVAL {60 + MINUTES_LATE} MINUTE <= bank_clock()::TIMESTAMP
-        ORDER BY hour
+        WHERE hour IN (FROM waiting)
+        GROUP BY hour
         """,
-            {"day": (after - pd.Timedelta(hours=DAY_STARTS_AT)).date(), "after": after.isoformat()},
-        )
-        .df()
-    )
-    known = stored.payments.reindex(new.hour).to_numpy() if len(stored) else np.nan
-    new["is_new"] = new.payments.to_numpy() != known
-    if not new.is_new.any() and not unsure:
-        return nothing
-    hours = pd.concat([before.reset_index().assign(is_new=False), new], ignore_index=True)
-    return hours.assign(is_reference=hours.hour < last + pd.Timedelta(days=1))
+        {"first": days.min(), "last": days.max()},
+    ).df()
 
 
 @test

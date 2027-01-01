@@ -261,8 +261,8 @@ def test_a_new_scorecard_is_compared_with_itself(new_bank, tmp_path, monkeypatch
 
 
 def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
-    """One of the partitions of Kafka is 12 hours behind the others, which is the most."""
-    late = pd.Timestamp("2026-03-05T16:00", tz="UTC")
+    """One of the partitions of Kafka is two and a half days behind the others."""
+    late = pd.Timestamp("2026-03-03T16:00", tz="UTC")
 
     def behind(paid: pd.DataFrame) -> pd.Series:
         return (paid.card_id.str[-1].astype(int) % 3 == 0) & (paid.event_time >= late)
@@ -270,7 +270,7 @@ def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
     def counted() -> int:
         [[payments]] = bank.rows(
             "SELECT sum(value)::int FROM monitoring.hours WHERE signal = 'payments'"
-            " AND hour >= '2026-03-05T16:00Z'"
+            " AND hour >= '2026-03-03T16:00Z'"
         )
         return payments
 
@@ -278,12 +278,13 @@ def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
     assert run_pipeline("watch_hours")["find_shifts"].signal.tolist() == ["payments"]
     assert bank.rows("SELECT * FROM monitoring.notices") == []
     first = counted()
-    bank.live(LAST, LAST, lambda paid: paid[behind(paid)])
+    days = pd.date_range(late.date(), LAST)
+    bank.live(days[0], LAST, lambda paid: paid[behind(paid)])
     assert run_pipeline("watch_hours")["find_shifts"].empty
     assert bank.rows("SELECT * FROM monitoring.notices") == []
-    paid = bank.payments_of(LAST, 40, 0.3)
+    times = pd.concat([bank.payments_of(day, 40, 0.3) for day in days]).event_time
     last = bank.rows("SELECT max(hour) FROM monitoring.hours")[0][0]
-    assert first < counted() == paid.event_time.between(late, last + pd.Timedelta(hours=1)).sum()
+    assert first < counted() == times.between(late, last + pd.Timedelta(hours=1)).sum()
 
 
 def test_the_hourly_watch_names_the_hour(bank) -> None:

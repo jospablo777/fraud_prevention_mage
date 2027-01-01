@@ -125,7 +125,7 @@ The verdict on a day comes too late for a field that broke at noon. `watch_hours
 
 A message follows if the change is large enough to matter to a person, such as 3 more payments in 100 without a device. It says what changed and since when.
 
-Each run counts the last 12 hours again. After a pause some payments reach the table later than others, and an hour with half of its payments looks like a change. A message goes out only when a second run has found the same change.
+Each run counts the payments in every hour of the Delta table, and measures an hour again if it has more of them than before. After a pause some payments reach the table later than others. They were 18 hours apart in a test with a pause of 30 days, and an hour with half of its payments looks like a change. A message goes out only when a second run has found the same change with the same numbers.
 
 ## How well it works
 

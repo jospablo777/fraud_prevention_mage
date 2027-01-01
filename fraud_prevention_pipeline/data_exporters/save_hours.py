@@ -13,8 +13,8 @@ if "data_exporter" not in globals():
 def save_hours(hours: pd.DataFrame, shifts: pd.DataFrame, *args, **kwargs) -> None:
     """Replaces the changes of level, because each run finds all of them again.
 
-    One is sure when the run before had found it as well. The first look may have come while the
-    stream was catching up, with a part of the payments.
+    One is sure when the run before had found it with the same value. The first look may have
+    come while the stream was catching up, with a part of the payments.
     """
     version = current().version
     new = hours[hours.is_new].drop(columns=["is_new", "is_reference"])
@@ -31,7 +31,7 @@ def save_hours(hours: pd.DataFrame, shifts: pd.DataFrame, *args, **kwargs) -> No
         known = set(
             cursor.execute(
                 "DELETE FROM monitoring.shifts WHERE model_version = %s"
-                " RETURNING signal, found_at, started_at",
+                " RETURNING signal, found_at, started_at, value",
                 [version],
             ).fetchall()
         )
@@ -42,7 +42,7 @@ def save_hours(hours: pd.DataFrame, shifts: pd.DataFrame, *args, **kwargs) -> No
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             [
-                (version, *row, (row.signal, row.found_at, row.started_at) in known)
+                (version, *row, (row.signal, row.found_at, row.started_at, row.value) in known)
                 for row in shifts.itertuples(index=False)
             ],
         )
