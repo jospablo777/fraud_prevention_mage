@@ -2,14 +2,17 @@
 # Three services from one project: `scoring` (the default), `monitoring` and `analysis`.
 ARG PYTHON=3.12.16
 
-# The full MageML environment: tests the scoring on its samples and exports the services.
+# MageML itself: tests the scoring on its samples and exports the services. The packages of the
+# monitoring and the analysis are absent here: an export writes the same files without them and
+# lists them as missing in its report. One of them, ruptures, needs a C compiler on Python 3.14.
 FROM python:${PYTHON}-slim-trixie AS export
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/mageml \
     PATH=/opt/mageml/bin:$PATH MAGE_DATA_DIR=/tmp/mage
 WORKDIR /src/fraud_prevention_pipeline
 COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-default-groups --group mageml --group scoring --no-install-project
 COPY . .
 RUN mage service test fraud-scoring --project "$PWD" \
     && mage service export fraud-scoring --project "$PWD" --out /export/scoring \
