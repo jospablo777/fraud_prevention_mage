@@ -93,7 +93,7 @@ The value 0.35 comes from an experiment. Boosted trees with one recipe were trai
 
 ## The same bank everywhere
 
-A day depends on the seed, on its number and on the incidents. Each purpose and each day has a random generator of its own ([chance.py](../data_synthesizer/src/data_synthesizer/chance.py)), so you can compute any day alone. Three parts of the project depend on that:
+A day depends on the seed, on its number, and on the incidents and changes that somebody started. Each purpose and each day has a random generator of its own ([chance.py](../data_synthesizer/src/data_synthesizer/chance.py)), so you can compute any day alone. Three parts of the project depend on that:
 
 - The training reads the payments that the stream will carry, without Kafka.
 - The simulator can stop anywhere and go on without a gap or a repeated payment.
@@ -108,7 +108,7 @@ Sixty days hold 2.8 million payments. The simulator computes them in 1.2 seconds
 
 ## Incidents
 
-The Simulator page of the dashboard starts trouble while you watch. So does the API, for example with `curl -X POST http://127.0.0.1:8000/incidents -H 'Content-Type: application/json' -d '{"kind": "number_leak"}'`.
+An incident is over within hours. The page Changes of Model watch (http://127.0.0.1:8502/changes) starts one while you watch. So does the API, for example with `curl -X POST http://127.0.0.1:8000/incidents -H 'Content-Type: application/json' -d '{"kind": "number_leak"}'`.
 
 | Incident | What happens | Where you see it |
 | --- | --- | --- |
@@ -117,8 +117,14 @@ The Simulator page of the dashboard starts trouble while you watch. So does the 
 | `remote_access` | A scheme that no training day contains | few alerts: the scorecard finds 26% of these payments |
 | `malformed` | A producer sends 40 broken messages | the topic `refused-payments`, each with a reason |
 
+## Changes that last
+
+A change lasts for days, or until somebody ends it: prices rise, shopping moves to the internet, fraudsters learn, a shop forgets a field. There are twelve of them, each with a strength, a shape and a first day. [The monitoring lab](monitoring-lab.md) describes them, and shows how to start one on a page or from a file.
+
+For the simulation a change is a number between 0 and 1 for each day ([changes.py](../data_synthesizer/src/data_synthesizer/changes.py)). The code that makes purchases, attacks, messages and reports reads it. At 0 the day is the one of the calm bank, bit by bit. So everything above stays true until somebody starts a change, and `make check` can compute a changed bank as well.
+
 ## What it cannot tell you
 
 Results on simulated payments describe the simulation. They show how the system behaves and how its parts compare. They do not say how much fraud this scorecard would find at a real bank.
 
-The people are simple, too. Nobody changes jobs or moves to another city, no shop closes, and the fraudsters never learn from the payments that were stopped.
+The people are simple, too. Nobody changes jobs or moves to another city, and no shop closes. Fraudsters change their ways if you [tell them to](monitoring-lab.md#concept-drift-the-same-payment-means-something-else). They never do it because a payment was stopped.

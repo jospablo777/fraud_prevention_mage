@@ -83,12 +83,33 @@ A stream that starts knows no card. Every device and every shop is new to it, as
 
 The training therefore begins on day 0, when the profiles are empty. It learns from `history_days` how much a new device means for a card it hardly knows. That brings the first day down to 586 alerts. The rest is a matter of memory, so the stack replays six weeks of payments before the live ones. After a replay of one week, the following week would still have 226 alerts a day in place of 164.
 
+## When the world changes
+
+The scorecard was trained on five calm weeks. [The monitoring study](monitoring.md#how-well-it-works) also measured what becomes of it when the bank changes. The numbers are medians of six banks that no training has seen, over the first 14 days of each change.
+
+| Change | Fraud found | Alerts that are right | Alerts a day | Missed a day |
+| --- | ---: | ---: | ---: | ---: |
+| None | 79% | 38% | 164 | €1,245 |
+| Half of the visits to shops become online payments | 79% | 26% | 235 | €1,274 |
+| Every purchase costs 40% more | 79% | 31% | 201 | €1,208 |
+| Three times as many cardholders travel | 80% | 29% | 212 | €1,240 |
+| 30% more cards, with an unknown past | 77% | 31% | 250 | €1,652 |
+| Thieves copy a habit of the victim with a chance of 95% in place of 35% | 42% | 24% | 136 | €5,448 |
+| 70% of the attacks, all but the bots, go through the victim's own phone | 61% | 32% | 150 | €4,359 |
+| 3% of the cardholders buy game credits in quick, equal payments | 79% | 4% | 1,420 | €1,208 |
+| Three times as many attacks | 79% | 64% | 293 | €3,435 |
+| 80% of the online shops send no device | 75% | 10% | 560 | €1,304 |
+| 10% of the shops send cents in place of euros | 81% | 9% | 677 | €2,048 |
+
+Prices, travel and a wave of fraud leave the share of found fraud as it is. The scorecard misses far more if thieves copy their victims or use the victim's phone. In three other cases about nine of ten alerts are false, or more: quick purchases in a game, missing devices and amounts in cents. Broken data needs a repair. New fraud and new habits need a rule, and later a new training.
+
 ## Monitoring
 
-The page Model health of the dashboard shows three things:
+The test days of the scorecard, 42 to 55, are the reference for its [monitoring](monitoring.md). Every later day is compared with them: the data, the 17 features, the scores and the reports of fraud. The verdicts are on the pages of Model watch.
 
-- precision and recall of a week of payments against the reports, next to the values of the test
-- the population stability index of each feature, against the training days with full profiles
+The page Model health of the dashboard shows the latest verdict, and next to it
+
+- precision and recall of a week of payments against the reports, with the values of the test
 - what other review costs would have done to the alerts of that week
 
 ## Limits
@@ -96,7 +117,7 @@ The page Model health of the dashboard shows three things:
 - The people are simulated, and so are their habits. [What it cannot tell you](simulation.md#what-it-cannot-tell-you) has the details.
 - New cards get more false alerts: 0.98% of their genuine payments on the first day, 0.34% in the first week and 0.22% later.
 - The model does not see which country or city a payment comes from. It sees how long the card knows the country, and that is enough to trouble travellers: 1.1% of their genuine payments in shops abroad raise an alert, against 0.03% of the payments in shops at home.
-- Fraudsters react to a detector. Those of the simulation do not.
+- It knows the fraud of its training days. Real fraudsters react to a detector, and the scorecard finds [about half as much](#when-the-world-changes) once they copy their victims.
 
 ## Train it again
 

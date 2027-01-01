@@ -1,0 +1,272 @@
+# Decisions
+
+This page records why the system is built as it is. Each entry has a problem, the options, the choice with its reasons, how it is built, and its price. Michael Nygard proposed such records in 2011: "The motivation behind previous decisions is visible for everyone, present and future." [[1](#references)]
+
+Numbers without a source were measured in this project. [Monitoring](monitoring.md#how-well-it-works) and the [benchmarks](../benchmarks/README.md) say how.
+
+| About | Decisions |
+| --- | --- |
+| The monitoring service | [a service of its own](#monitoring-is-a-service-of-its-own), [results in tables](#the-results-are-tables), [Python 3.12](#the-whole-project-runs-on-python-312), [four libraries](#four-libraries-with-one-job-each) |
+| The verdict on a day | [the reference](#the-reference-is-the-test-of-the-scorecard), [what a day may know](#a-verdict-uses-what-was-known-at-the-end-of-its-day), [comparing features](#features-are-compared-by-the-share-of-payments-that-moved), [reports](#reports-get-a-test-of-their-own), [drift and alarms](#drift-alone-raises-no-alarm), [one cause first](#one-cause-comes-first), [limits](#the-limits-were-tested-on-banks-that-did-not-set-them), [messages by the hour](#an-hourly-message-needs-a-size-that-matters) |
+| The web app | [an app of its own](#model-watch-is-a-web-app-of-its-own), [the dashboard](#the-dashboard-has-what-a-bank-has), [own charts](#the-charts-are-part-of-the-project), [color](#gray-means-usual), [addresses](#the-address-of-a-page-holds-its-state), [the monitor watches itself](#the-monitor-shows-its-own-failures), [tests](#the-tests-open-every-page-with-real-results) |
+| The lab | [changes as functions](#a-change-is-a-function-of-the-day), [scenario files](#a-scenario-is-a-file-and-the-pages-write-the-same-file), [sliders](#sliders-change-a-copy-of-today), [no shortcut to the truth](#the-monitor-never-reads-the-lab) |
+| The streams | [decisions of version 2.0](#the-streams) |
+
+## The monitoring service
+
+### Monitoring is a service of its own
+
+The streams score a payment within milliseconds and must not stop. The monitoring reads weeks of payments at a time, needs large libraries, and may be a minute late. So it runs as a second MageML service with its own image, exported from the same project.
+
+| Option | For | Against |
+| --- | --- | --- |
+| More pipelines in the scoring service | one container less | One image for both had 2.4 GB in place of 645 MB. An analysis that runs out of memory stops the scores |
+| A second MageML service | own image, own memory limit, own releases | up to 1.2 GB of memory while it fits its monitors |
+| A program with its own scheduler | free choice of tools | a second way to schedule, log, repeat and test next to MageML |
+
+[pyproject.toml](../fraud_prevention_pipeline/pyproject.toml) has a group of libraries per service, and the [Dockerfile](../fraud_prevention_pipeline/Dockerfile) a target per service. Both services share the modules for features and scores, so the monitoring explains a score with the function that made it. It reads the Delta table and the reports of fraud, writes to a schema of its own, and the scoring never waits for it.
+
+### The results are tables
+
+A verdict is used by the web app, by the messages to people and by the next verdict, which has to know since when a problem lasts. All of them read the PostgreSQL schema `monitoring`.
+
+| Option | For | Against |
+| --- | --- | --- |
+| The web app computes on request | no storage | Every visitor waits, and the app needs the libraries of the monitoring |
+| Prometheus | made for numbers over time | A verdict has sentences and evidence. The clock here is simulated, and a day can be judged twice |
+| The workspace of Evidently | comes with pages | It holds the reports of Evidently only |
+| Tables in the database that is there | SQL, transactions, one backup | the schema is a contract between two programs |
+
+The key of each row has the version of the scorecard and the day. A second verdict on a day replaces the first one in the same transaction as its measurements, so a run can be repeated at any time. The web app reads over a connection that cannot write. Its tests create the tables with the definitions of the pipelines, so a change that the pages do not know about fails a test.
+
+### The whole project runs on Python 3.12
+
+NannyML 0.13.1 supports Python up to 3.12. The images of version 2.0 used 3.14.
+
+One version for all services means one set of lock files, one version to test and one to debug. The speed does not depend on it: with 3.12 the scoring service took 24,243 and 25,046 payments a second in two runs, with 3.14 it took 23,343 and 24,591. The code still runs on 3.14. CI tests both, and leaves out the tests that need NannyML on the newer one.
+
+The price is two years of security fixes: they end in October 2028 for 3.12 and in October 2030 for 3.14. Evidently 0.7.23 adds a second limit, because it does not start with pandas 3.1. [Python versions](python-versions.md) has the details.
+
+### Four libraries with one job each
+
+Many libraries test for drift. Several of them on the same question would give several answers, so each has one job.
+
+| Question | Answered by | Reason |
+| --- | --- | --- |
+| Did a feature or the score change, day by day? | [NannyML](https://github.com/NannyML/nannyml) | It compares periods of time with a reference and derives its limits from it |
+| How much fraud does the scorecard find, before any report? | NannyML, with its confidence-based estimate | None of the others estimates performance without labels |
+| Are the payments of a day complete and valid? | [Evidently](https://github.com/evidentlyai/evidently) | It counts missing, unknown and extreme values, each with a test, and it writes a report for people |
+| Did a signal change within a day? | [River](https://github.com/online-ml/river), with ADWIN | It works on a stream and needs no window of a fixed length |
+| In which hour did that begin? | [ruptures](https://github.com/deepcharles/ruptures) | It looks back and splits the hours where the mean changed |
+| Did the reports of fraud change? | [a block of this project](../fraud_prevention_pipeline/transformers/count_reports.py) | None of the four compares labels that arrive over weeks |
+
+A comparison of open source tools on the data of two buildings came to a similar division: "Evidently AI stands out for its general data drift detection, whereas NannyML excels at pinpointing the precise timing of shifts and evaluating their consequent effects on predictive accuracy." [[2](#references)]
+
+Some candidates were left out:
+
+- Alibi Detect has many detectors. Its Business Source License says of itself that it "is not an Open Source license" [[3](#references)], and the monitoring was meant to be open source.
+- KSWIN and Page-Hinkley, two other detectors of River, did worse than ADWIN on the same hours of four banks.
+- NannyML can compress all features with a principal component analysis and compare the error of the way back. On four banks this found one change that the single features missed, a new habit at half strength, and the number of alerts shows that one as well. It missed that shopping moved to the internet.
+- MageML has monitors for NannyML and Evidently of its own. They run on its server, and an exported service does not include them.
+
+## The verdict on a day
+
+### The reference is the test of the scorecard
+
+Every comparison needs a "before".
+
+| Option | For | Against |
+| --- | --- | --- |
+| The days of the training | many of them | The model has seen them, so it does better there than it ever will again |
+| The last few weeks | always recent | A slow change becomes the new "before", and nobody hears of it |
+| The days of the test | The scorecard was released because of its results on them | They stay the same until the next scorecard |
+
+The scorecard file names its test days, 42 to 55. The pipeline `set_reference` takes their payments from the lake once per version, keeps them on the volume of the service, and fits the monitors. The lake may forget these days later.
+
+A fixed reference knows no seasons. Each December would look like drift, and that is one reason for drift to be [no alarm](#drift-alone-raises-no-alarm).
+
+### A verdict uses what was known at the end of its day
+
+Reports of fraud arrive for weeks. A verdict that uses all of them is right more often, and says nothing about what the monitor would have known in time.
+
+So the verdict on a day uses the payments and the reports up to its end. It is the same whether the day was judged at once or a week later. So the delays in [the measurements](monitoring.md#how-well-it-works) are real ones, and the lab can skip two weeks and still show what each morning would have brought. A day of the bank goes from 04:00 to 04:00 UTC, because the fewest cards pay at that hour.
+
+`days_to_judge` compares the number of payments and reports that a verdict knew with the number that is there now. After an outage the late rows change these counts, and the days get a new verdict without anybody asking for it.
+
+### Features are compared by the share of payments that moved
+
+NannyML's guide suggests: "We suggest Jensen-Shannon distance or Wasserstein distance for continuous features." [[4](#references)] This project uses the Kolmogorov-Smirnov statistic for numbers and the L-infinity distance for names. Two measurements and one reader speak for them:
+
+- With Jensen-Shannon and the usual limit of three standard deviations, the feature `hour_share` was outside on 18 of 21 calm days. It grows a little as the profiles of the cards fill, and its reference days hardly vary.
+- On 84 calm days of four banks no feature moved by more than 0.030. Changes of the simulated world at full strength move at least one feature by 0.09.
+- A value of 0.12 has a meaning for people: at least 12% of the payments moved to other values.
+
+A feature counts as moved above the largest of three limits: NannyML's own, 0.04, and what chance does to a small bank (2 / √payments).
+
+The statistic is blind in the tail. If the largest 1% of the amounts explode, it moves by 0.01. That is why another check counts the amounts above the 99.9% quantile.
+
+### Reports get a test of their own
+
+The usual way to measure a model is to wait for the labels. After a day the bank knows 58% of the frauds, and after a week 73%. A verdict that waits for a week comes after a week of missed fraud.
+
+The monitoring compares with what is *usually* known so soon after a payment. From the days before the reference ends it learns how many cards per payment have reported fraud after 0, 1, 2 and more days, with and without an alert. Then two questions have an answer on the first evening:
+
+| Question | Statistic | Low | High |
+| --- | --- | --- | --- |
+| Are there as many cards with fraud as usual? | z = (T − E) / √E | reports are late or lost | a wave of fraud |
+| Had as many of them an alert? | z = (C − T·p) / √(T·p·(1 − p)) | the scorecard misses new fraud | |
+
+T is the number of cards and E the usual one, C counts those with an alert and p is their usual share. Both are computed for the last 1, 2, 3, 5 and 7 days, and the furthest value counts against a limit of 3.5. On 84 calm days of four banks the values went from −2.80 to 3.06.
+
+A card counts once a day, however many payments a thief makes with it, because one theft is one event. Counting payments would have let a single long attack look like a trend.
+
+### Drift alone raises no alarm
+
+A finding is an alarm if somebody has to act, and a watch if it only says what changed. Broken data, missing reports, missed fraud and twice as many alerts are alarms. A feature that moved is a watch.
+
+Google's book on site reliability gives the principle: "it's better to spend much more effort on catching symptoms than causes" [[5](#references)]. Shankar and others describe what happened at a company that alerted on the data: "this method produced too many false positive alerts, and ML engineers thus silenced them." [[6](#references)] The simulated bank shows the same. When all prices rise by 40%, several features move on the first day, and the scorecard finds as much fraud as before.
+
+Whoever wants to hear about drift finds it on the page Inputs. The messages leave it out.
+
+### One cause comes first
+
+A payment page that forgets the device moves the feature `device_days`, the feature moves the scores, and the scores triple the alerts. Four red lights for one fault make people search in four places.
+
+`diagnose` asks its questions in the order in which a problem travels: data, reports, performance, alerts, inputs. Broken data ends the search. What follows from a finding is marked as `follows` in the state of its question, with a sign of its own on the page. The rules are plain functions of ten lines, each with its title, its explanation, its advice and the measurements behind it.
+
+Rules see only what somebody thought of. If two faults happen on one day and one of them breaks the data, the other one waits until the data is whole again.
+
+### The limits were tested on banks that did not set them
+
+A limit that is chosen and tested on the same days looks better than it is. The limits come from the banks 1 to 4. [benchmarks/monitor.py](../benchmarks/monitor.py) then simulates the banks 11 to 22, with other people, shops and attacks, and runs the same blocks on them.
+
+| Question | Answer |
+| --- | --- |
+| How often does it call without a reason? | On 2 of 504 calm days, and never by the hour |
+| How fast is it? | At full strength, eight of twelve changes are named on their first day at all banks, the others within six days |
+| How often does it name a wrong cause? | Never, in 288 runs of 14 days with a change |
+| What does it miss? | Weak concept drift. At a quarter of the full strength it found one of the two kinds of new fraud at two of six banks, and the other at one of six |
+
+Lower limits would find weak changes earlier and call on more calm days. `make bench-monitor` measures both sides in 20 minutes, so anybody who changes a limit can see what it costs.
+
+### An hourly message needs a size that matters
+
+The first version of the hourly watch wrote a message about a probability that fell from 0.0025% to 0.0023%. The detector was right. With 2,000 payments an hour it sees changes that nobody needs to hear of.
+
+River's detector still decides that something changed. A message follows only from a size on that a person would care about: 10% more payments, 50% more alerts, 3 more payments in 100 without a device. These numbers are choices, and they stand together at the top of [find_shifts.py](../fraud_prevention_pipeline/transformers/find_shifts.py).
+
+## The web app
+
+### Model watch is a web app of its own
+
+The analysts' dashboard runs on Streamlit. A page for the monitoring could have become another tab.
+
+| Option | For | Against |
+| --- | --- | --- |
+| Streamlit | is there already, pages in Python only | "when something on the screen needs to update, Streamlit reruns your Python script from top to bottom" [[7](#references)]. The lab has sliders that move a chart while you drag, and one selected day links all charts |
+| Shiny for Python | updates only what depends on an input | Linked charts, a grid of days and a view of a card's month would need custom JavaScript all the same |
+| Grafana | dashboards and alerts for time series | It draws numbers over time. A verdict in words, evidence below it and a simulated bank to play with do not fit in its panels |
+| The pages of Evidently | come with the library | They show the reports of Evidently, and neither reports of fraud nor causes |
+| A web app with a small API | free layout, instant response, 81 kB of scripts in total | The project has to write and test the pages itself |
+
+The server is a FastAPI program that reads tables. It needs no pandas and no library of the monitoring, and takes 253 MB as an image. The pages are JavaScript modules with [Preact](https://preactjs.com), which "fully supports building applications without" a build step [[8](#references)]. The browser loads the files as they are in the folder. Nobody needs Node.js to change them, and there is no bundle to keep in step with its source.
+
+One app holds the monitor and the lab. Two would show the same timeline twice, and a lesson is about looking from one to the other. In the code they are apart: without the address of a simulator the pages of the lab do not exist.
+
+### The dashboard has what a bank has
+
+In version 2.0 the analysts' dashboard had a page to control the simulator. A visitor of this project needs one, and an analyst at a bank has nothing like it.
+
+Everything about the simulated bank is in Model watch now: its clock, its incidents and changes, its scenario files, and what became of every theft. The dashboard, the streams and the monitoring get only what a bank has. Whoever puts real payments in the place of the simulator can keep all three, and starts Model watch without the address of a simulator.
+
+The dashboard stays the place where analysts work on cases, and it stays on Streamlit. Its pages show tables and a few charts, and a script that runs again after a click is fast enough for them. Its page Model health begins with the verdict of the monitoring and links to it. The price is a second address for a visitor to know.
+
+### The charts are part of the project
+
+[plot.js](../web_kit/kit/plot.js) draws axes, lines, bars, limits and events in 255 lines. Compressed it has 4 kB. ECharts 6.1 has 368 kB and Plotly 4.4 has 1,443 kB.
+
+Size is the smaller reason. A chart of the monitoring always shows the same things: a value, its usual level, its limits, the selected day, and the events of the lab. As one component it does that the same way on every page. Every chart has a table, a name for screen readers and a cursor for the arrow keys, because the component has them.
+
+The price is that a new kind of chart has to be written first.
+
+### Gray means usual
+
+On most days nothing is wrong, and the page should look like it. Usual values are gray. Two colors mean "changed" and "needs attention". They appear with an icon and a word, and no series uses them. Research for the displays of control rooms recommends the same: neutral backgrounds, and color for what is abnormal [[9](#references)].
+
+The order of a page follows Shneiderman's rule, "overview first, zoom and filter, then details on demand" [[10](#references)]: a sentence, four questions, a grid with all days, then the page of a question.
+
+### The address of a page holds its state
+
+Page, selected day and selected feature are part of the address. A link in a message or a chat opens exactly what its author saw, and the back button works.
+
+The pages ask for news every few seconds. The server answers with a hash of the content as `ETag`, and with an empty `304` if nothing changed [[11](#references)]. A connection that stays open (WebSocket or server-sent events) would save these requests and add a state that can break. All data of the monitor has 18 kB compressed.
+
+### The monitor shows its own failures
+
+A monitor that has stopped looks like a healthy model. So the page asks the service for its last runs. A pipeline that failed, a service that does not answer and a verdict that is late get a notice above everything else.
+
+The addresses of the app are guarded as well, although it only listens on this computer. Another web site open in the same browser could send requests to it. The server refuses changes that come from another site, going by the header `Sec-Fetch-Site` [[12](#references)]. The report of Evidently is a large page of foreign scripts, so it runs in a sandbox without access to the app.
+
+### The tests open every page with real results
+
+A test with invented numbers proves that a page can draw invented numbers. The tests of Model watch fill a PostgreSQL with results that the real pipelines computed on a bank whose fraudsters learn, start the real API of the simulator, and open each page in Chromium: light, dark and on a phone. [axe-core](https://github.com/dequelabs/axe-core) looks for breaches of WCAG 2.2 on each of them [[13](#references)]. Another test opens the table behind every chart.
+
+They need a browser and a database. `make test-postgres` brings the second one.
+
+## The lab
+
+### A change is a function of the day
+
+The simulated bank computes each day from its seed. `make check`, the training and the previews depend on that, and drift must not break it.
+
+A change therefore has a first day, a strength and a shape, and gives a level between 0 and 1 for each day. The code that makes purchases, attacks, messages and reports reads these levels. At level 0 it makes the payments of the calm bank, bit by bit. The alternative was to alter payments on their way to Kafka. That is simpler for a missing field and impossible for a thief who studies his victim.
+
+Because a day can be computed alone, the lab shows what a change will do before anybody starts it. A preview of a day takes about 0.2 seconds.
+
+### A scenario is a file, and the pages write the same file
+
+The user can describe the bank and its changes in a YAML file, or with the mouse. Both end in the same model, checked by the same code. The page can export its state as a file, so an exercise that somebody clicked together can go to a colleague or into Git.
+
+JSON would need no extra library. It has no comments and no long lines, and a teacher writes text. The [JSON Schema](../contracts/scenario.schema.json) comes from the code that reads the files. An editor with a YAML server uses it to complete names and mark errors, because the first line of each file names the schema [[14](#references)].
+
+### Sliders change a copy of today
+
+The page How a day is made has sliders for each step of the simulation. They change a copy of the current day and show it next to the calm one. The stream goes on without them. Whoever likes the result can start it as a change.
+
+A slider that acts on the live bank would leave a trail of half-meant changes in six weeks of payments, and no way back.
+
+### The monitor never reads the lab
+
+The simulator knows who the thieves are and what was changed. The monitoring gets nothing of that. It has the payments, the scores and the reports, as a bank does. The page Changes puts the truth next to the verdicts. [truth.py](../model_watch/src/model_watch/truth.py) takes it from the simulator, a day of thefts at a time, and looks up which of them had an alert.
+
+Changes can be hidden, and the lesson "mystery" starts one that nobody knows. The visitor guesses, the page reveals, and then shows how long the monitoring needed for the same answer.
+
+## The streams
+
+These decisions of version 2.0 are explained in [Architecture](architecture.md).
+
+| Decision | Alternative | Reason |
+| --- | --- | --- |
+| One service with five streams | a container per stream | They share one image and one engine. The streams still restart alone |
+| A scorecard in a JSON file | a model registry and a model server | One small file, versioned in Git with the code that reads it |
+| Profiles in the stream's state | a feature store or Redis | The profile commits with the position in Kafka, so both always agree |
+| Delta Lake with DuckDB | a data warehouse | Both run inside the containers, and the files stay readable for other tools |
+| A rule for bots | a graph model | Four cards on one device is a pattern that an analyst can check by eye |
+| Kafka in the middle | one large pipeline | Each stream can stop, restart and catch up without the others |
+
+## References
+
+1. M. Nygard, ["Documenting Architecture Decisions"](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions), 2011.
+2. R. Müller, M. Abdelaal, D. Stjelja, ["Open-Source Drift Detection Tools in Action: Insights from Two Use Cases"](https://arxiv.org/abs/2404.18673), 2024.
+3. Seldon Technologies, [license of Alibi Detect](https://github.com/SeldonIO/alibi-detect/blob/master/LICENSE), Business Source License 1.1.
+4. NannyML, ["Choosing Univariate Drift Detection Methods"](https://nannyml.readthedocs.io/en/stable/how_it_works/univariate_drift_comparison.html).
+5. R. Ewaschuk, ["Monitoring Distributed Systems"](https://sre.google/sre-book/monitoring-distributed-systems/), in *Site Reliability Engineering*, edited by B. Beyer, C. Jones, J. Petoff and N. R. Murphy, O'Reilly, 2016.
+6. S. Shankar, L. Fawaz, K. Gyllstrom, A. G. Parameswaran, ["Moving Fast With Broken Data"](https://arxiv.org/abs/2303.06094), 2023.
+7. Streamlit, ["Basic concepts"](https://docs.streamlit.io/get-started/fundamentals/main-concepts).
+8. Preact, ["No-Build Workflows"](https://preactjs.com/guide/v10/no-build-workflows/).
+9. P. Bullemer, D. V. Reising, J. Laberge, "Why Gray Backgrounds for DCS Operating Displays?", ASM Consortium.
+10. B. Shneiderman, "The Eyes Have It: A Task by Data Type Taxonomy for Information Visualizations", IEEE Symposium on Visual Languages, 1996.
+11. R. Fielding, M. Nottingham, J. Reschke, ["HTTP Semantics"](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match), RFC 9110, section 13.1.2, 2022.
+12. L. Weichselbaum, ["Protect your resources from web attacks with Fetch Metadata"](https://web.dev/articles/fetch-metadata), web.dev.
+13. W3C, ["Web Content Accessibility Guidelines (WCAG) 2.2"](https://www.w3.org/TR/WCAG22/), Recommendation of 12 December 2024.
+14. Red Hat, [YAML Language Server](https://github.com/redhat-developer/yaml-language-server).

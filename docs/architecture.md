@@ -1,20 +1,56 @@
 # Architecture
 
+This page shows the system as a whole: its parts, the two paths through it, and the rules that hold it together. [Components](components.md) opens each part, and [Decisions](decisions.md) has the reasons with the alternatives.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/system-dark.svg">
-  <img alt="A simulated bank sends payments and reports to Kafka. One MageML service with five streams scores them and writes to Delta Lake and PostgreSQL. Analysts work in a dashboard that reads both stores and sets the limit for alerts." src="images/diagrams/system-light.svg">
+  <img alt="A simulated bank sends payments and reports to Kafka. The scoring service scores them and writes to a Delta table and PostgreSQL. The monitoring service reads both and writes its verdicts to PostgreSQL. Analysts work in the dashboard. Whoever looks after the scorecard uses Model watch, which can also change the simulated bank." src="images/diagrams/system-light.svg">
 </picture>
 
-Payments go through Kafka into a MageML service that compares, scores and stores them. Analysts read the results in a dashboard. Three containers run the code of this project. The other three run Kafka, PostgreSQL and Kafka UI as published.
+The system does three jobs at three speeds. The scoring service gives every payment a score within milliseconds. The monitoring service compares every hour and every day with the days on which the scorecard was tested. The training makes a new scorecard when somebody asks for one.
 
 | Container | What it runs | Port |
-| --- | --- | --- |
+| --- | --- | ---: |
 | `simulator` | the simulated bank, a FastAPI service | 8000 |
 | `broker` | Apache Kafka in KRaft mode, one node | 9092 |
-| `scoring` | the MageML service: a Rust engine with Python workers | 8090 |
-| `postgres` | alerts, reports and decisions | none |
-| `dashboard` | Streamlit, with DuckDB for the Delta table | 8501 |
+| `scoring` | a MageML service: a Rust engine with Python blocks | 8090 |
+| `monitoring` | a second MageML service, with the libraries for drift | 8091 |
+| `postgres` | alerts, reports, decisions of the analysts, verdicts of the monitoring | none |
+| `watch` | Model watch, the pages of the monitoring and of the lab | 8502 |
+| `dashboard` | the pages of the analysts, in Streamlit | 8501 |
 | `kafka-ui` | a page to look into the topics | 8080 |
+
+Five of them run the code of this project. Kafka, PostgreSQL and Kafka UI run as published.
+
+Three kinds of people use it:
+
+| Who | Works with | Decides |
+| --- | --- | --- |
+| An analyst | the dashboard | whether a payment was fraud, case by case |
+| Whoever looks after the scorecard | Model watch | whether to repair a source, write a rule, train again or do nothing |
+| Whoever wants to learn | the lab in Model watch | what goes wrong at the bank |
+
+## From a payment to a decision
+
+1. The simulator sends a payment to the topic `payments`. Its key is the card.
+2. The stream `score_payments` compares it with the past of the card, adds up the points and compares the expected loss with the cost of a review. The score is in the topic `scored-payments` 45 ms after the payment, in the median.
+3. A suspicious payment also becomes an alert. It is in PostgreSQL after 0.2 seconds.
+4. All online payments go through Kafka once more, with their device as the key. The stream `detect_card_testing` finds bots that try one card after the other on the same device.
+5. Every five seconds `archive_scores` adds the scored payments to the Delta table.
+6. An analyst opens the case in the dashboard, reads the reasons and decides. Hours or weeks later the cardholder may report the payment, and the report arrives through a topic of its own.
+
+The [benchmarks](../benchmarks/README.md) say how the times were measured.
+
+## From a change to a verdict
+
+1. A payment page stops sending the device. The payments go on, and nothing breaks.
+2. The scorecard takes a missing device for a sign of fraud. The alerts multiply.
+3. The pipeline `watch_hours` compares each finished hour with the same hour of the test days. After three hours it writes a message.
+4. When the day is over, `judge_days` measures its data, inputs, scores and reports, and names the main cause: 465 shops stopped sending the device.
+5. Model watch shows the verdict within seconds. `tell_people` sends it to a chat, if there is an address for one.
+6. A person has the page repaired. If the fraud itself had changed, the answer would be `make train`, and the new scorecard would come with the next image.
+
+The path is slow on purpose. A day has to be over before it can be compared, and fraud has to be reported before anybody can count it. [Monitoring](monitoring.md) explains each measurement.
 
 ## The streams
 
@@ -23,7 +59,7 @@ Payments go through Kafka into a MageML service that compares, scores and stores
   <img alt="The five streams with their topics, blocks and stores." src="images/diagrams/streams-light.svg">
 </picture>
 
-Each box in the picture is a file in [fraud_prevention_pipeline](../fraud_prevention_pipeline). MageML exports the pipelines as one service: its engine reads Kafka, calls the Python blocks and writes the results.
+Each box in the picture is a file in [fraud_prevention_pipeline](../fraud_prevention_pipeline). MageML exports the pipelines as a service: its engine reads Kafka, calls the Python blocks and writes the results.
 
 | Topic | Key | Written by | Read by |
 | --- | --- | --- | --- |
@@ -34,9 +70,7 @@ Each box in the picture is a file in [fraud_prevention_pipeline](../fraud_preven
 | `fraud-alerts` | card | `score_payments`, `detect_card_testing` | `store_alerts` |
 | `refused-payments` | none | `score_payments` | people, in Kafka UI |
 
-The key decides who sees what. Kafka gives all messages with one key to one consumer, in order. Keyed by card, a payment meets the profile of its card. Keyed by device, the payments of a bot meet each other. So the online payments go through Kafka a second time, with the device as their key.
-
-Every message follows a JSON Schema in [contracts](../contracts). The simulator's tests and the pipeline's tests check their messages against the same files.
+The key decides who sees what. Kafka gives all messages with one key to one consumer, in order. Keyed by card, a payment meets the profile of its card. Keyed by device, the payments of a bot meet each other.
 
 ## Exactly once
 
@@ -75,15 +109,78 @@ Real payments do not wait for a stream. With them, this rule could miss alerts a
 
 `card_features` checks each payment before it touches the profile. A message that breaks the contract goes to `refused-payments` with the reason, the partition and the offset, and the stream goes on. An error in the code stops the stream instead. The service then reports itself as unhealthy, and no payment is skipped.
 
-## Two stores
+## What is stored where
 
-The Delta table holds every payment with its features and its score, partitioned by day. It is written in batches and read in large pieces: charts, drift, the history of a card. PostgreSQL holds the alerts, the reports and the decisions of the analysts, few rows that change one at a time.
+| Store | Holds | Written by | Read by | Kept |
+| --- | --- | --- | --- | --- |
+| Kafka | messages on their way | simulator, streams | streams | a day |
+| Delta table | every payment with features and score | `archive_scores` | dashboard, monitoring, check | 30 days |
+| PostgreSQL, `public` | alerts, reports, decisions | two streams, dashboard | dashboard, monitoring, lab | for good |
+| PostgreSQL, `monitoring` | verdicts and measurements | monitoring | Model watch, dashboard | for good |
+| Volume of `scoring` | profiles of the cards, positions in Kafka | the engine | the engine | as long as the topics |
+| Volume of `monitoring` | payments of the test days, fitted monitors | `set_reference` | monitoring | until the next scorecard |
+
+The Delta table is written in batches and read in large pieces: charts, distributions, the history of a card. PostgreSQL has few rows that change one at a time.
 
 `archive_scores` commits every five seconds, which adds up to 17,000 small files a day. The pipeline `maintain_lake` runs every ten minutes. It drops the days beyond the retention, merges the files of each day into one and deletes the old ones after an hour.
 
+## The monitoring stands next to the stream
+
+A monitor must not slow down or stop what it watches. Four rules follow from that:
+
+- It has its own container, image and memory limit. If its libraries need 1.2 GB for a moment, the scores do not notice.
+- It reads what the stream has stored: the Delta table, mounted read-only, and the reports in PostgreSQL. No block of the stream calls it or waits for it.
+- It writes to its own schema only.
+- It explains a score with the function that made it, because both images contain the same [scorecard.py](../fraud_prevention_pipeline/scorecard.py).
+
+It also never asks the simulator, although the simulator knows every thief. The lab shows that truth on a page of its own, next to the verdicts.
+
+## Two clocks
+
+Simulated time runs 60 times as fast as the clock on the wall, and faster still when somebody skips a week. Every message carries the time of the bank in `event_time`.
+
+| Uses the time of the bank | Uses the clock on the wall |
+| --- | --- |
+| features, such as payments in an hour | waiting times and repeated attempts |
+| the day of a payment in the Delta table | the schedules of the pipelines |
+| the days and hours of the monitoring | how long Kafka keeps a message |
+| the memory of a device, which ends after a day | the measured latency |
+
+So the monitoring asks the data whether a day is over. It is, as soon as the table has payments from an hour after its end and a report has arrived since. After six hours without any report it stops waiting, because missing reports are one of the things it has to find.
+
+A day of the bank goes from 04:00 to 04:00 UTC, when the fewest people pay.
+
+## Contracts
+
+The parts meet at eight interfaces. Each has a description that a program can check:
+
+| Between | Described in | Checked by |
+| --- | --- | --- |
+| Simulator, streams | JSON Schemas in [contracts](../contracts) | the tests of both sides, against the same files |
+| Training, stream, monitoring, dashboard | [scorecard.json](../fraud_prevention_pipeline/models/scorecard.json) | samples with known scores, replayed through the blocks |
+| Streams, PostgreSQL | [schema.sql](../infra/postgres/schema.sql) | tests that write to a real database |
+| Stream, Delta table and its readers | [scored-payment.schema.json](../contracts/scored-payment.schema.json) | the tests of the block, and `make check` |
+| Monitoring, Model watch | `TABLES` in [monitoring.py](../fraud_prevention_pipeline/monitoring.py) | Model watch creates these tables in its tests |
+| Simulator, Model watch | the HTTP API, with its own OpenAPI page | tests that start the real API |
+| A scenario file, simulator | [scenario.schema.json](../contracts/scenario.schema.json) | a test that compares it with the code |
+| Dashboard, scoring service | the API of a MageML service | a stand-in in the dashboard's tests, the real service in `make check` |
+
 ## Limits on disk and memory
 
-A stack that somebody forgets on a laptop must not fill it. Each topic has a size limit (less than 3 GB for all of them), the lake keeps 30 days, the logs of a container stop at 30 MB, and every container has a memory limit.
+A stack that somebody forgets on a laptop must not fill it. Each topic has a size limit, and all of them together stay below 3 GB. The Delta table keeps 30 days. The logs of a container stop at 30 MB. The monitoring service forgets its runs after two days and keeps no outputs of their blocks.
+
+Every container has a memory limit. DuckDB may use 400 MB inside the monitoring, and a run judges at most 14 days, so a long pause does not need more memory than a short one.
+
+## Who may do what
+
+All ports listen on 127.0.0.1, so nobody else in the network reaches them. Inside, each part gets what it needs:
+
+- The two MageML services ask for a token. One token reads, another one also changes.
+- Model watch reads PostgreSQL over a connection that cannot write. It passes only listed requests on to the simulator, and refuses changes that another web site sends.
+- Kafka UI is set to read only.
+- The dashboard and the monitoring have the Delta table mounted read-only.
+
+The tokens and the password come from `.env`. The defaults are safe on one computer and nowhere else. [Operations](operations.md#what-a-real-deployment-would-need) lists what a bank would add.
 
 ## When something breaks
 
@@ -93,22 +190,13 @@ A stack that somebody forgets on a laptop must not fill it. Each topic has a siz
 | --- | --- | --- |
 | Scoring service | 1.4 s without scores | Kafka drops the open transaction. The new process loads the profiles of the last commit and reads the batch again |
 | Simulator | 2.6 s without payments | It reads its clock from Kafka and goes on from there |
-| PostgreSQL, for 20 s | alerts wait 22 to 28 s, scores do not | The alerts stay in Kafka until the table takes them. The dashboard says that the database does not answer |
+| PostgreSQL, for 20 s | alerts wait 22 to 28 s, scores do not | The alerts stay in Kafka until the table takes them. Both web apps say that the database does not answer |
 | Kafka | 13 s without scores | The broker starts in 12 s, and the streams find it within a second. Simulated time stands still until then |
+| Monitoring service | no verdicts, and nothing else | The pages say that it is silent. After the restart the next run, at most a minute later, judges up to 14 waiting days. The verdicts are the same as without the pause |
+| Model watch or the dashboard | no pages | They keep nothing, so a restart is all they need |
 
 Afterwards `make check` finds every payment, alert and report once.
 
 ## One implementation
 
-The stream, the training, the dashboard and the check import the same three modules: [features.py](../fraud_prevention_pipeline/features.py), [scorecard.py](../fraud_prevention_pipeline/scorecard.py) and [explanations.py](../fraud_prevention_pipeline/explanations.py). With a copy in each place, the copies could drift apart, and the model would score numbers that it was not trained on.
-
-## Decisions
-
-| Decision | Alternative | Reason |
-| --- | --- | --- |
-| One service with six pipelines | a container per pipeline | They share one image and one engine. The streams still restart alone |
-| A scorecard in a JSON file | a model registry and a model server | One small file, versioned in Git with the code that reads it |
-| Profiles in the stream's state | a feature store or Redis | The profile commits with the position in Kafka, so both always agree |
-| Delta Lake with DuckDB | a data warehouse | Both run inside the containers, and the files stay readable for other tools |
-| A rule for bots | a graph model | Four cards on one device is a pattern that an analyst can check by eye |
-| Kafka in the middle | one large pipeline | Each stream can stop, restart and catch up without the others |
+The stream, the training, the monitoring, the dashboard and the check import the same three modules: [features.py](../fraud_prevention_pipeline/features.py), [scorecard.py](../fraud_prevention_pipeline/scorecard.py) and [explanations.py](../fraud_prevention_pipeline/explanations.py). With a copy in each place, the copies could drift apart, and the model would score numbers that it was not trained on.

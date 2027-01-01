@@ -2,7 +2,34 @@
 
 ## Unreleased
 
+This will be version 2.1.0. A running system of version 2.0 keeps its data with `make up`, and the monitoring judges the days that it finds.
+
+The monitoring
+
+- A second MageML service compares every day with the days on which the scorecard was tested, with NannyML, Evidently, River and ruptures. It names one cause for each problem, says since when it lasts, and tells people once.
+- A test for reports of fraud says on the first evening whether fewer frauds are found than usual, although most reports are still missing by then.
+- `make bench-monitor` measures how fast and how reliable all this is: twelve banks, twelve changes, and 504 calm days with two findings.
+
+Model watch
+
+- A web app of its own shows the verdicts at http://127.0.0.1:8502, with the measurements behind them and what to do. It works with the keyboard, on a phone, and in a light and a dark theme.
+
+The lab
+
+- The simulated bank can change: twelve kinds of data drift, concept drift, label shift, broken data and trouble with reports, each at any strength and in four shapes.
+- A YAML file or the pages of Model watch start the changes. Nine lessons have a task and an answer, and a mystery has none.
+- The page of the bank shows how a day is made, and what a change would do to it before it starts.
+- What became of every theft stands next to what the monitoring said.
+
+The dashboard
+
+- Its page Simulator moved to Model watch. Model health begins with the verdict of the monitoring.
+
+The project
+
 - MageML 0.9.13 replaces 0.9.9.
+- All images run on Python 3.12, because NannyML supports no newer one. The code also runs on 3.13 and 3.14.
+- New pages: components, decisions, monitoring and the lab. Each lists its sources.
 
 ## 2.0.2 (December 2026)
 

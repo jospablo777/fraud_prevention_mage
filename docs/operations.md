@@ -9,10 +9,14 @@ You need Docker with 4 GB of memory and Compose 2.17 or newer. `make` is a conve
 | `make up` | builds the images and starts everything |
 | `make down` | stops the containers and keeps the data |
 | `make clean` | removes containers, data and images. The build cache stays: `docker builder prune` clears it for all your projects |
+| `make up SCENARIO=05-fraudsters-learn` | the same with a bank from the folder [scenarios](../scenarios) |
+| `make scenario FILE=my-lesson.yaml` | takes the changes of a file to the running bank |
 | `make logs` | follows the logs |
 | `make check` | compares every stored row with the simulation |
 
-The first start publishes six weeks of payments at once, so that the stream knows its cards. That takes about 90 seconds on a laptop with six processors for Docker. After that a simulated day passes in 24 minutes.
+The first start publishes six weeks of payments at once, so that the stream knows its cards. That takes about 90 seconds on a laptop with six processors for Docker. The monitoring then learns what is usual and judges the first two weeks, which it finishes three to four minutes after the start. After that a simulated day passes in 24 minutes.
+
+All containers together used 3.0 GB of memory at most, measured with 4 GB for Docker during a first start and a skip of two weeks.
 
 ## Settings
 
@@ -27,6 +31,8 @@ Copy `.env.example` to `.env` and change what you need. The most useful ones:
 | `FRAUD_SHARE` | that of the real data | share of the payments that are fraud |
 | `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts |
 | `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table |
+| `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes |
+| `ALERT_WEBHOOK_URL` | none | address to which every new alarm of the monitoring goes, as `{"text": "..."}` |
 | `DASHBOARD_PORT` and others | 8501 | ports on your computer |
 
 A bank is fixed once its first payment is out. If you change its seed, cards or fraud later, the simulator refuses to go on and says so. Run `make clean` first.
@@ -37,11 +43,13 @@ Every port listens on 127.0.0.1 only.
 
 | Where | What you find |
 | --- | --- |
-| http://127.0.0.1:8501 | the dashboard |
+| http://127.0.0.1:8501 | the dashboard of the analysts |
+| http://127.0.0.1:8502 | Model watch: the [monitoring](monitoring.md) and the [lab](monitoring-lab.md) |
 | http://127.0.0.1:8080 | Kafka UI: topics, messages, consumer groups |
 | http://127.0.0.1:8000/docs | the API of the simulator, to try in the browser |
 | http://127.0.0.1:8000/metrics | counters of the simulator for Prometheus |
 | http://127.0.0.1:8090/metrics | those of the streams |
+| http://127.0.0.1:8091/metrics | those of the monitoring |
 | http://localhost:6789 | the MageML editor, after `make editor`. Sign in as `admin@admin.com` with the password `admin` |
 
 Two tutorials show how to use them:
@@ -51,7 +59,7 @@ Two tutorials show how to use them:
 
 ## Change the cost of a review
 
-The page Model health does this, and so does the API. The change applies to the next batch of payments, without a restart. The service keeps who changed it, when and why.
+The page Model health of the dashboard does this, and so does the API. The change applies to the next batch of payments, without a restart. The service keeps who changed it, when and why.
 
 ```bash
 curl -X PUT http://127.0.0.1:8090/v1/streams/score_payments/broadcast/review_cost \
@@ -59,14 +67,15 @@ curl -X PUT http://127.0.0.1:8090/v1/streams/score_payments/broadcast/review_cos
   -d '{"value": 8, "by": "your name", "reason": "fewer analysts this week"}'
 ```
 
-`make check` asks for a stack that still has the cost of the scorecard, because it computes the alerts with that one.
+`make check` asks for a stack that still has the cost of the scorecard, because it computes the alerts with that one. The monitoring notices the change as well. It says on every day that the alerts follow another cost than those of its reference.
 
 ## Release a new scorecard
 
-1. Run `make train`. It writes the scorecard, its report and the samples for the tests.
-2. Compare the results in [model.json](../ml_and_experimentation/reports/model.json) with the committed ones: `git diff ml_and_experimentation/reports`.
-3. Run `make test`.
-4. Run `make up`. It builds the images again and replaces the containers that changed.
+1. Raise `VERSION` in [train.py](../ml_and_experimentation/src/fraud_ml/train.py). The monitoring sets a new reference for each version.
+2. Run `make train`. It writes the scorecard, its report and the samples for the tests.
+3. Compare the results in [model.json](../ml_and_experimentation/reports/model.json) with the committed ones: `git diff ml_and_experimentation/reports`.
+4. Run `make test`.
+5. Run `make up`. It builds the images again and replaces the containers that changed.
 
 The profiles of the cards survive a new scorecard. If you change what [features.py](../fraud_prevention_pipeline/features.py) stores in a profile, run `make clean` before `make up`, because the old profiles no longer fit.
 
@@ -81,12 +90,28 @@ curl -X POST -H "Authorization: Bearer local-only" \
 
 The answer says how many days and files the table has, and what was merged and deleted.
 
+## Housekeeping of the monitoring
+
+Its pipelines look for work every minute. To see what they did last:
+
+```bash
+curl -s -H "Authorization: Bearer local-only-read" "http://127.0.0.1:8091/v1/runs?limit=6" | python3 -m json.tool
+```
+
+To judge the days again, for example after a change of a limit, delete their verdicts. The next runs write new ones, 14 days at a time. This only works for the 30 days that are still in the Delta table:
+
+```bash
+docker compose exec postgres psql -U fraud -d fraud -c "DELETE FROM monitoring.days WHERE day > '2026-03-01'"
+```
+
 ## When something is wrong
 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | `make up` stops with "port is already allocated" | another program uses the port | set the port in `.env` |
-| The simulator page says that the scoring is far behind | the scoring service is down or still starting | `docker compose logs scoring` |
+| The clock of the simulated bank says "Waits for the scoring" | the scoring service is down or still starting | `docker compose logs scoring` |
+| Model watch says "The monitoring itself has a problem" | its service stopped, or a block raised an error | `docker compose logs monitoring` |
+| Model watch still has no verdict after five minutes | with `HISTORY_DAYS` below 5 the days of the test are missing, and the first seven live days take their place | skip a week on the page Changes |
 | The simulator reports "payments of another simulation" | the bank's settings changed, the data did not | `make clean`, or the old settings |
 | A container ends with exit code 137 | Docker ran out of memory | give Docker 4 GB, or set fewer `CARDS` |
 | `scoring` is unhealthy and the log names a block | the code of a block failed, and the stream stopped before the payment | fix it and run `make up`. The stream goes on with the same payment |

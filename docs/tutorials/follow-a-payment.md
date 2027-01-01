@@ -8,10 +8,12 @@ Start the system with `make up` in the root folder and wait until the dashboard 
 
 | Address | What you find |
 | --- | --- |
-| http://127.0.0.1:8501 | the dashboard |
+| http://127.0.0.1:8501 | the dashboard of the analysts |
+| http://127.0.0.1:8502 | Model watch: the monitoring, and the pages of the simulated bank |
 | http://127.0.0.1:8080 | Kafka UI: topics, messages, consumer groups |
 | http://127.0.0.1:8000/docs | the API of the simulator, to try in the browser |
 | http://127.0.0.1:8090/v1/streams | the API of the live streams. It needs a token, see below |
+| http://127.0.0.1:8091/v1/runs | the same for the monitoring: its last runs |
 
 None of the pages asks you to sign in. They listen on your computer only.
 
@@ -44,7 +46,7 @@ The other topics show the way of a payment:
 | `fraud-reports` | what cardholders report, hours or days later |
 | `refused-payments` | broken messages, each with a reason |
 
-`refused-payments` is empty at first. Start the incident "Broken messages" on the Simulator page of the dashboard to fill it.
+`refused-payments` is empty at first. Start the incident "Broken messages" on the [page Changes](http://127.0.0.1:8502/changes) of Model watch to fill it.
 
 The page [Consumers](http://127.0.0.1:8080/ui/clusters/fraud-prevention/consumer-groups) has a group for each stream, with the number of messages that it has not read yet.
 
