@@ -29,7 +29,7 @@
         "cards": {
           "anyOf": [
             {
-              "maximum": 100000,
+              "maximum": 60000,
               "minimum": 100,
               "type": "integer"
             },
@@ -183,7 +183,7 @@
     },
     "ScenarioDay": {
       "description": "1 is the first live day if the bank starts with this file, and the next day if it is running already",
-      "maximum": 365,
+      "maximum": 10000,
       "minimum": 1,
       "type": "integer"
     },

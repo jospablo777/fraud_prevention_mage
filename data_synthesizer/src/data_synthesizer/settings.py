@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from data_synthesizer.scenario import Scenario, files
+from data_synthesizer.scenario import MOST_CARDS, MOST_PAYMENTS, MOST_PER_CARD, Scenario, files
 from data_synthesizer.simulation import IMITATION
 
 
@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     reports_topic: str = "fraud-reports"
     clock_topic: str = "simulator-clock"
     auto_start: bool = True
+    allowed_hosts: str = Field(
+        default="127.0.0.1,localhost", description="Names of this server, with commas"
+    )
 
     scenario: str = Field(
         default="", description="File of the folder, without its ending, that the bank starts with"
@@ -28,8 +31,10 @@ class Settings(BaseSettings):
     scenarios_folder: Path = Path("/scenarios")
 
     seed: int = Field(default=1, ge=0, description="Another seed is another bank")
-    cards: int = Field(default=20_000, ge=100, le=100_000)
-    payments_per_day: float = Field(default=2.5, gt=0, description="Of a card, on average")
+    cards: int = Field(default=20_000, ge=100, le=MOST_CARDS)
+    payments_per_day: float = Field(
+        default=2.5, gt=0, le=MOST_PER_CARD, description="Of a card, on average"
+    )
     imitation: float = Field(
         default=IMITATION, ge=0, le=1, description="Chance that a fraudster copies a habit"
     )
@@ -61,6 +66,12 @@ class Settings(BaseSettings):
             raise ValueError(f"{folder} has no scenario {name}. It has: {', '.join(found)}")
         bank = Scenario.read(found[name].read_text()).bank
         return bank.model_dump(exclude_none=True) | given
+
+    @model_validator(mode="after")
+    def _fits_the_containers(self) -> Self:
+        if self.cards * self.payments_per_day > MOST_PAYMENTS:
+            raise ValueError(f"A bank has {MOST_PAYMENTS:,} payments a day at most")
+        return self
 
     def first_scenario(self) -> Scenario | None:
         """What the bank starts with. None if it starts calm."""

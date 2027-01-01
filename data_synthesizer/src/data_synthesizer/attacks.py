@@ -107,7 +107,9 @@ CAREFUL, TAKEN_OVER, WAVE = 0.95, 0.7, 2.0
 
 # Fraudulent payments are numbered from here, so they never meet the numbers of purchases.
 FIRST_NUMBER = 1 << 32
-ATTACKS_PER_DAY_LIMIT = 100_000
+# A day has a hundred series of attacks. The next hundred get the numbers of a day that no
+# simulation reaches.
+ATTACKS_PER_SERIES, SERIES_PER_DAY, FURTHER_DAYS = 100_000, 100, 10_000_000
 
 
 class Attacks:
@@ -188,7 +190,9 @@ class Attacks:
         `series` tells apart several groups of attacks on one day.
         """
         world, count = self.world, len(scheme)
-        first = (day * 100 + series) * ATTACKS_PER_DAY_LIMIT
+        further, place = divmod(series, SERIES_PER_DAY)
+        numbered = (day + further * FURTHER_DAYS) * SERIES_PER_DAY + place
+        first = numbered * ATTACKS_PER_SERIES
         online, near, known_shop, known_device = (
             np.array([getattr(kind, trait) for kind in SCHEMES])[scheme]
             for trait in ("online", "near_cardholder", "known_shop", "known_device")

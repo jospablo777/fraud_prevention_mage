@@ -123,7 +123,7 @@ An incident is over within hours. The page Changes of Model watch (http://127.0.
 
 A change lasts for days, or until somebody ends it: prices rise, shopping moves to the internet, fraudsters learn, a shop forgets a field. There are twelve of them, each with a strength, a shape and a first day. [The monitoring lab](monitoring-lab.md) describes them, and shows how to start one on a page or from a file.
 
-For the simulation a change is a number between 0 and 1 for each day ([changes.py](../data_synthesizer/src/data_synthesizer/changes.py)). The code that makes purchases, attacks, messages and reports reads it. At 0 the day is the one of the calm bank, bit by bit. So everything above stays true until somebody starts a change, and `make check` can compute a changed bank as well.
+For the simulation a change is a number between 0 and 1 for each day ([changes.py](../data_synthesizer/src/data_synthesizer/changes.py)). The code that makes purchases, attacks, messages and reports reads it. At 0 the day is the one of the calm bank, bit by bit, and customers who have joined the bank stay there. So everything above stays true until somebody starts a change, and `make check` can compute a changed bank as well.
 
 ## What it cannot tell you
 

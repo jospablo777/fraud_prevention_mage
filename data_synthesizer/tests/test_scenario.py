@@ -8,6 +8,7 @@ from conftest import CONTRACTS, MemoryPublisher
 from pydantic import ValidationError
 
 from data_synthesizer.changes import KINDS, Change
+from data_synthesizer.rhythm import day_start
 from data_synthesizer.runner import Runner
 from data_synthesizer.scenario import Scenario, files, saved, schema
 from data_synthesizer.settings import Settings
@@ -98,6 +99,26 @@ def test_a_saved_bank_makes_the_same_payments() -> None:
             np.testing.assert_array_equal(ours, theirs)
 
 
+def test_a_saved_bank_may_have_run_for_years() -> None:
+    day = LIVE_DAY + 3_000
+    late, hour = day_start(day) + 86_400_000 - 1, 3_600_000
+    bank = Simulation(cards=1_000, payments_per_day=20)
+    bank.changes = [
+        Change("price_rise", LIVE_DAY, end_day=LIVE_DAY + 1),
+        Change("fraud_wave", day, 0.01, "recurring", 90, end_day=day + 400),
+        Change("game_credits", day, end_day=day - 1),
+        Change("slow_reports", day, end_day=day),
+    ]
+    bank.incidents = [
+        Incident("malformed", day_start(LIVE_DAY), 1, 1),
+        Incident("remote_access", late - 4 * hour, 2_000, 1_440),
+        Incident("remote_access", late, 2_000, 1_440),
+    ]
+    scenario = Scenario.read(saved("Old", bank, history_days=56, speed=100_000))
+    assert scenario.incidents_from(LIVE_DAY) == bank.incidents
+    assert scenario.changes_from(LIVE_DAY) == bank.changes[:2]
+
+
 def test_a_saved_bank_keeps_the_secret_of_a_hidden_change() -> None:
     bank = Simulation(cards=1_000, changes=[Change("fraud_wave", 57, hidden=True)])
     text = saved("", bank, history_days=7, speed=60)
@@ -114,6 +135,18 @@ def test_a_variable_wins_over_the_scenario(folder, monkeypatch) -> None:
     assert (Settings().seed, Settings().cards) == (2, 1_500)
     monkeypatch.setenv("SCENARIO", "three")
     with pytest.raises(ValidationError, match=r"no scenario three\. It has: two"):
+        Settings()
+
+
+@pytest.mark.usefixtures("settings")
+def test_a_bank_that_the_containers_have_no_memory_for_is_refused(monkeypatch) -> None:
+    monkeypatch.setenv("CARDS", "60000")
+    assert Settings().cards == 60_000
+    monkeypatch.setenv("PAYMENTS_PER_DAY", "2.6")
+    with pytest.raises(ValidationError, match="A bank has 150,000 payments a day at most"):
+        Settings()
+    monkeypatch.setenv("CARDS", "60001")
+    with pytest.raises(ValidationError, match="less than or equal to 60000"):
         Settings()
 
 

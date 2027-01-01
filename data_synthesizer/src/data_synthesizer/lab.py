@@ -7,7 +7,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException, Path, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -16,7 +16,15 @@ from data_synthesizer.attacks import SCHEMES
 from data_synthesizer.changes import NAMES
 from data_synthesizer.rhythm import day_of
 from data_synthesizer.runner import Runner
-from data_synthesizer.scenario import Bank, Scenario, Strength, files, saved
+from data_synthesizer.scenario import (
+    LAST_DAY,
+    MOST_PAYMENTS,
+    Bank,
+    Scenario,
+    Strength,
+    files,
+    saved,
+)
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import LIVE_DAY, Simulation
 from data_synthesizer.studio import cardholder, compare, picture, truth
@@ -24,14 +32,11 @@ from data_synthesizer.world import CATEGORIES, CITIES
 
 YAML = "application/yaml"
 
-# Payments of a day, for a preview of another bank. It needs its memory next to the running one.
-LARGEST_PREVIEW = 150_000
-
 
 class Preview(BaseModel):
     changes: dict[str, Strength] = Field(default={}, description="Strength by kind")
     bank: Bank = Bank()
-    day: int | None = Field(default=None, ge=0, le=10_000, description="Default: today")
+    day: int | None = Field(default=None, ge=0, le=LAST_DAY, description="Default: today")
 
 
 class ScenarioFile(BaseModel):
@@ -52,8 +57,22 @@ class Loaded(BaseModel):
     incidents: int
 
 
+def knows_the_day(runner: Runner) -> Callable[[], None]:
+    """For the requests that start or end something, which need a day to do it on."""
+
+    def check() -> None:
+        if runner.connecting:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Kafka has not told yet which day it is at the bank. Try again in a moment",
+            )
+
+    return check
+
+
 def router(runner: Runner, settings: Settings) -> APIRouter:
     api = APIRouter()
+    day_known = [Depends(knows_the_day(runner))]
     studio = ThreadPoolExecutor(1, "studio")
     calm_day = last_only(lambda day: picture(runner.simulation.altered([]), day))
     other_bank = last_only(lambda *parameters: Simulation(**dict(parameters)))
@@ -64,7 +83,7 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
 
     def bank() -> dict[str, float]:
         """The settings of this bank. The share of fraud is a number also if nobody chose one."""
-        chosen = runner.simulation.parameters | {"history_days": settings.history_days}
+        chosen = runner.simulation.parameters | {"history_days": runner.history_days}
         if chosen["fraud_share"] is None:
             chosen["fraud_share"] = calibration.load().fraud_share
         return chosen
@@ -123,10 +142,10 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
             )
         here = runner.simulation.parameters
         asked = here | wanted.bank.model_dump(exclude_none=True, exclude={"history_days"})
-        if asked != here and asked["cards"] * asked["payments_per_day"] > LARGEST_PREVIEW:
+        if asked["cards"] * asked["payments_per_day"] > MOST_PAYMENTS:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                f"A preview of another bank has {LARGEST_PREVIEW:,} payments a day at most",
+                f"A bank has {MOST_PAYMENTS:,} payments a day at most",
             )
         day = day_of(runner.time_ms) if wanted.day is None else wanted.day
 
@@ -138,7 +157,7 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
 
     @api.get("/days/{day}")
     async def look_at_day(
-        day: Annotated[int, Path(ge=0, le=10_000)],
+        day: Annotated[int, Path(ge=0, le=LAST_DAY)],
         limit: Annotated[int, Query(ge=0, le=10_000)] = 20,
         only_fraud: bool = False,
     ) -> dict[str, Any]:
@@ -164,20 +183,22 @@ def router(runner: Runner, settings: Settings) -> APIRouter:
     def scenario_text(name: str) -> str:
         return _text(settings, name)
 
-    @api.post("/scenarios/{name}/start", status_code=status.HTTP_201_CREATED)
+    @api.post(
+        "/scenarios/{name}/start", status_code=status.HTTP_201_CREATED, dependencies=day_known
+    )
     async def start_scenario(name: str) -> Loaded:
         """Load a file of the folder. Its first day is the next one."""
         return load(_read(_text(settings, name)))
 
-    @api.post("/scenario", status_code=status.HTTP_201_CREATED)
+    @api.post("/scenario", status_code=status.HTTP_201_CREATED, dependencies=day_known)
     async def load_scenario(text: Annotated[bytes, Body(media_type=YAML)]) -> Loaded:
         """Load a scenario from its text. It replaces the changes in force."""
         return load(_read(text))
 
-    @api.get("/scenario", response_class=PlainTextResponse)
+    @api.get("/scenario", response_class=PlainTextResponse, dependencies=day_known)
     async def save_scenario() -> PlainTextResponse:
         """This bank as a file. A bank that starts with it makes the same payments."""
-        text = saved(runner.scenario, runner.simulation, settings.history_days, runner.clock.speed)
+        text = saved(runner.scenario, runner.simulation, runner.history_days, runner.clock.speed)
         return PlainTextResponse(text, media_type=YAML)
 
     return api

@@ -23,6 +23,13 @@ HOUR_MS = 3_600_000
 SUFFIX = ".yaml"
 SCHEMA_LINE = "# yaml-language-server: $schema=../contracts/scenario.schema.json\n"
 
+# The largest bank has three times the cards and the daily payments of the standard one. The
+# memory limits in compose.yaml were tested up to here.
+MOST_CARDS, MOST_PAYMENTS = 60_000, 150_000
+MOST_PER_CARD = 20
+# A file written by hand starts within weeks. A saved one may come from a bank that ran for years.
+LAST_DAY = 10_000
+
 type Kind = Literal[*NAMES]
 type IncidentKind = Literal["testing_campaign", "number_leak", "remote_access", "malformed"]
 type Strength = Annotated[float, Field(gt=0, le=1, description="1 is the full effect")]
@@ -41,7 +48,7 @@ type ScenarioDay = Annotated[
     int,
     Field(
         ge=1,
-        le=365,
+        le=LAST_DAY,
         description="1 is the first live day if the bank starts with this file, and the next "
         "day if it is running already",
     ),
@@ -80,9 +87,9 @@ class Bank(Strict):
     """What holds from the first payment on. Environment variables of these names win."""
 
     seed: int | None = Field(default=None, ge=0, description="Another seed is another bank")
-    cards: int | None = Field(default=None, ge=100, le=100_000)
+    cards: int | None = Field(default=None, ge=100, le=MOST_CARDS)
     payments_per_day: float | None = Field(
-        default=None, gt=0, le=20, description="Of a card, on average"
+        default=None, gt=0, le=MOST_PER_CARD, description="Of a card, on average"
     )
     imitation: float | None = Field(
         default=None, ge=0, le=1, description="Chance that a fraudster copies a habit"
@@ -152,9 +159,8 @@ def saved(title: str, simulation: Simulation, history_days: int, speed: float) -
     changes: list[dict[str, Any]] = []
     hidden = 0
     for change in simulation.changes:
-        ended = change.end_day is not None and change.end_day <= change.start_day
-        hidden += change.hidden and not ended
-        if ended or change.hidden:
+        hidden += change.hidden and not change.called_off
+        if change.called_off or change.hidden:
             continue
         entry = ScenarioChange(
             kind=change.kind,
@@ -165,19 +171,18 @@ def saved(title: str, simulation: Simulation, history_days: int, speed: float) -
             last_day=None if change.end_day is None else change.end_day - LIVE_DAY,
         )
         changes.append(entry.model_dump(exclude_defaults=True))
-    incidents = []
+    incidents: list[dict[str, Any]] = []
     for incident in simulation.incidents:
         day = day_of(incident.start_ms)
         hour = ((incident.start_ms - day_start(day)) / HOUR_MS + START_HOUR) % 24
-        incidents.append(
-            {
-                "kind": incident.kind,
-                "day": day - LIVE_DAY + 1,
-                "hour": round(hour, 7),  # less than a millisecond
-                "attacks": incident.attacks,
-                "minutes": incident.minutes,
-            }
+        entry = ScenarioIncident(
+            kind=incident.kind,
+            day=day - LIVE_DAY + 1,
+            hour=round(hour, 7),  # less than a millisecond
+            attacks=incident.attacks,
+            minutes=incident.minutes,
         )
+        incidents.append(entry.model_dump())
     bank = {name: value for name, value in simulation.parameters.items() if value is not None}
     content = {
         "title": title or "My scenario",

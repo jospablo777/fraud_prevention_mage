@@ -1,4 +1,12 @@
-"""HTTP API: health, the clock, incidents, changes and metrics."""
+"""HTTP API: health, the clock, incidents, changes and metrics.
+
+Anybody on this computer may steer the bank, but no web site that is open in a browser.
+Sources:
+  Weichselbaum (2020), Protect your resources from web attacks with Fetch Metadata,
+      https://web.dev/articles/fetch-metadata
+  Jackson et al. (2007), Protecting Browsers from DNS Rebinding Attacks, on servers that check
+      the name in the address of a request, https://doi.org/10.1145/1315245.1315298
+"""
 
 from __future__ import annotations
 
@@ -8,12 +16,13 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any, get_args
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query, Response, status
-from fastapi.responses import PlainTextResponse
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response, status
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from data_synthesizer.changes import FAMILIES, KINDS, NAMES, Change, Shape
-from data_synthesizer.lab import router
+from data_synthesizer.lab import knows_the_day, router
 from data_synthesizer.payments import timestamps
 from data_synthesizer.publisher import KafkaPublisher, Publisher
 from data_synthesizer.rhythm import day_of, day_start
@@ -21,6 +30,8 @@ from data_synthesizer.runner import Runner
 from data_synthesizer.scenario import Attacks, IncidentKind, Kind, Minutes, ShapeDays, Strength
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import Incident, Simulation
+
+type ChangeNumber = Annotated[int, Path(ge=0)]
 
 
 class NewIncident(BaseModel):
@@ -102,7 +113,19 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
         await runner.stop()
 
     app = FastAPI(title="Payment simulator", version="2.1.0", lifespan=lifespan)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts.split(","))
     app.include_router(router(runner, settings))
+    day_known = [Depends(knows_the_day(runner))]
+
+    @app.middleware("http")
+    async def guard(request: Request, answer) -> Response:
+        """A browser says from which site a request comes. Other programs say nothing."""
+        origin = request.headers.get("Sec-Fetch-Site", "none")
+        if request.method not in ("GET", "HEAD") and origin not in ("same-origin", "none"):
+            return JSONResponse(
+                {"detail": "Another web site may not do that"}, status.HTTP_403_FORBIDDEN
+            )
+        return await answer(request)
 
     def current() -> Status:
         totals = runner.totals
@@ -163,12 +186,12 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
         runner.clock.change(speed=change.speed)
         return current()
 
-    @app.post("/incidents", status_code=status.HTTP_201_CREATED)
+    @app.post("/incidents", status_code=status.HTTP_201_CREATED, dependencies=day_known)
     async def add_incident(incident: NewIncident) -> StartedIncident:
         """Start a burst of attacks, or of malformed messages, at the current simulated time."""
         return _started(runner.add(incident.kind, incident.attacks, incident.minutes))
 
-    @app.post("/skip")
+    @app.post("/skip", dependencies=day_known)
     async def skip(ahead: Skip) -> Status:
         """Publish the next days at full speed, as the ones before the first live day."""
         runner.skip(ahead.days)
@@ -197,14 +220,14 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
     ) -> list[StartedChange]:
         return known(reveal)
 
-    @app.post("/changes", status_code=status.HTTP_201_CREATED)
+    @app.post("/changes", status_code=status.HTTP_201_CREATED, dependencies=day_known)
     async def start_change(new: NewChange) -> StartedChange:
         """Change the bank from the next day on. Payments already sent stay as they are."""
         start = runner.next_day + new.in_days - 1
         change = Change(new.kind, start, new.strength, new.shape, new.days, hidden=new.hidden)
         return _changed(runner.change(change), change)
 
-    @app.post("/changes/mystery", status_code=status.HTTP_201_CREATED)
+    @app.post("/changes/mystery", status_code=status.HTTP_201_CREATED, dependencies=day_known)
     async def start_mystery() -> StartedChange:
         """A change that nobody names. It starts within five days."""
         luck = random.SystemRandom()
@@ -212,21 +235,27 @@ def create_app(settings: Settings | None = None, publisher: Publisher | None = N
         change = Change(luck.choice(NAMES), start, luck.choice((0.5, 0.75, 1.0)), hidden=True)
         return _changed(runner.change(change), change)
 
-    @app.post("/calm")
+    @app.post("/calm", dependencies=day_known)
     async def calm() -> Status:
-        """From the next day on, no change is in force. Planned ones never start."""
+        """From the next day on, no change is in force. Planned ones never start.
+
+        Customers who have joined the bank stay.
+        """
         runner.end_changes()
         return current()
 
-    @app.post("/changes/{number}/end")
-    async def end_change(number: int) -> StartedChange:
-        """The next day is without the change, as after a repair."""
+    @app.post("/changes/{number}/end", dependencies=day_known)
+    async def end_change(number: ChangeNumber) -> StartedChange:
+        """The next day is without the change, as after a repair.
+
+        If it lets customers join, no more of them do, and the others stay.
+        """
         change = simulation.changes[existing(number)]
         runner.alter(number, end_day=min(runner.next_day, change.end_day or runner.next_day))
         return known()[number]
 
-    @app.post("/changes/{number}/reveal")
-    async def reveal_change(number: int) -> StartedChange:
+    @app.post("/changes/{number}/reveal", dependencies=day_known)
+    async def reveal_change(number: ChangeNumber) -> StartedChange:
         runner.alter(existing(number), hidden=False)
         return known()[number]
 

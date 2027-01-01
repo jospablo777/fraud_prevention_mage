@@ -101,7 +101,10 @@ class Purchases:
         rng = draws(world.seed, Purpose.PURCHASES, day)
 
         occasions = rng.poisson(people.payments_per_day / STEPS_PER_OCCASION)
-        occasions[people.opened > day] = 0
+        # Every card pays on the reference days, also one that opens late or never. So the
+        # amounts stay the same if a change of the bank ends before all its cards are open.
+        if day not in REFERENCE_DAYS:
+            occasions[people.opened > day] = 0
         who = np.repeat(np.arange(len(people)), occasions)
         usual = people.usual_time[who, rng.integers(0, 2, len(who))]
         rank = (usual + USUAL_TIME_SPREAD * rng.standard_normal(len(who))) % 1

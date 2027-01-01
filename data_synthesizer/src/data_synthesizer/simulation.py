@@ -184,11 +184,22 @@ class Simulation:
         return _within(Reports.concat(parts), day)
 
     def populations(self, day: int) -> list[Population]:
-        """The bank's own cardholders and those who joined it."""
+        """The bank's own cardholders and those who joined it.
+
+        The number of a joining bank decides who its people are. It counts these banks by their
+        first day and leaves out what was called off. So nothing that somebody plans or cancels
+        gives other people to a bank that is here already.
+        """
+        joining = [
+            change
+            for change in self.changes
+            if change.kind == "new_customers" and not change.called_off
+        ]
+        joining.sort(key=lambda change: change.start_day)
         joined = [
             self._joined(number, change)
-            for number, change in enumerate(self.changes)
-            if change.kind == "new_customers" and change.start_day <= day
+            for number, change in enumerate(joining)
+            if change.start_day <= day
         ]
         return [self._bank, *joined]
 

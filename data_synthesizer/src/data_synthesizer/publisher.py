@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections import deque
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
@@ -16,6 +17,7 @@ from data_synthesizer.outbox import Message
 from data_synthesizer.settings import Settings
 
 CLOCK = b"clock"
+CLOCK_SECONDS = 30.0  # that Kafka may take to send it
 
 
 class Publisher(Protocol):
@@ -142,7 +144,12 @@ class KafkaPublisher:
                     await client()
 
     async def _read_clock(self) -> dict[str, Any] | None:
-        """The newest record of the clock's topic, which Kafka compacts to a few records."""
+        """The newest record of the clock's topic, which Kafka compacts to a few records.
+
+        An empty answer does not tell that the topic has ended. A broker that has just started
+        may need longer than the timeout, and a simulator without its clock would send all
+        payments again.
+        """
         consumer = AIOKafkaConsumer(
             bootstrap_servers=self._bootstrap,
             isolation_level="read_committed",
@@ -153,9 +160,13 @@ class KafkaPublisher:
             partition = TopicPartition(self._clock_topic, 0)
             consumer.assign([partition])
             await consumer.seek_to_beginning(partition)
-            newest = None
-            while batch := await consumer.getmany(partition, timeout_ms=1000):
-                newest = batch[partition][-1].value
+            [end] = (await consumer.end_offsets([partition])).values()
+            newest, deadline = None, time.monotonic() + CLOCK_SECONDS
+            while await consumer.position(partition) < end:
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Kafka did not send the clock of the simulator")
+                if batch := await consumer.getmany(partition, timeout_ms=1000):
+                    newest = batch[partition][-1].value
             return orjson.loads(newest) if newest else None
         finally:
             await consumer.stop()

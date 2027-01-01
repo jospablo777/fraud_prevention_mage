@@ -6,7 +6,8 @@ in the terms of the literature.
 
 `Levels` says how much of each kind is in force on a day. The modules that make purchases,
 attacks, messages and reports read it. At level 0 they give the payments of the calm bank,
-bit by bit, and at any level two runs give the same ones.
+bit by bit, and at any level two runs give the same ones. Customers who have joined stay when
+their change ends.
 
 Sources of the families and the shapes:
   Gama et al. (2014), A survey on concept drift adaptation, https://doi.org/10.1145/2523813
@@ -70,7 +71,8 @@ KINDS = (
         "new_customers",
         DATA_DRIFT,
         "New customers arrive",
-        "The bank takes over the cards of another bank and knows nothing of their past",
+        "The bank takes over the cards of another bank and knows nothing of their past. They "
+        "stay when the change ends",
     ),
     # Professional fraudsters "approximate legal forms": Phua et al. (2010),
     # https://arxiv.org/abs/1009.6119
@@ -147,6 +149,11 @@ class Change:
     days: int = 14  # that a gradual change grows, and that the last two shapes stay
     end_day: int | None = None  # the first day without it, if somebody repaired it
     hidden: bool = False  # the lab asks its visitor to find it
+
+    @property
+    def called_off(self) -> bool:
+        """Somebody ended it before its first day."""
+        return self.end_day is not None and self.end_day <= self.start_day
 
     def level(self, day: int) -> float:
         """How much of the change is in force on a day, from 0 to its strength."""

@@ -1,6 +1,6 @@
 """Every change must act from its first day on, do what its name says, and nothing else."""
 
-from dataclasses import astuple, fields
+from dataclasses import astuple, fields, replace
 
 import numpy as np
 import pytest
@@ -268,6 +268,51 @@ def test_a_repair_brings_the_old_bank_back() -> None:
     simulation, calm = bank(Change("missing_devices", START, end_day=START + 2)), bank()
     assert not same(simulation.payments(START + 1), calm.payments(START + 1))
     assert same(simulation.payments(START + 2), calm.payments(START + 2))
+
+
+@pytest.mark.parametrize("end_day", [START - 1, START])
+@pytest.mark.parametrize("name", NAMES)
+def test_a_change_that_was_called_off_never_happens(name, end_day) -> None:
+    change = Change(name, START, end_day=end_day)
+    assert change.called_off
+    assert not Change(name, START, end_day=START + 1).called_off
+    cancelled, calm = bank(change), bank()
+    assert same(cancelled.payments(START + 1), calm.payments(START + 1))
+    assert same(cancelled.reports(START + 1), calm.reports(START + 1))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_an_end_leaves_the_days_before_it_alone(name) -> None:
+    """Those days are sent. The change was still growing when somebody ended it."""
+    growing = bank(Change(name, START, shape="gradual", days=14))
+    ended = bank(Change(name, START, shape="gradual", days=14, end_day=START + 3))
+    for day in (START, START + 2):
+        assert same(ended.payments(day), growing.payments(day))
+        assert same(ended.reports(day), growing.reports(day))
+
+
+@pytest.mark.parametrize("cards", [100, 1_000])
+@pytest.mark.parametrize("seed", [1, 14, 37])
+def test_a_bank_may_join_without_a_customer(seed, cards) -> None:
+    """With so few of them, chance decides if one comes at all. None does for 14 and 37."""
+    simulation = Simulation(seed, cards=cards, changes=[Change("new_customers", START, 1e-4)])
+    cards_of_others = simulation.payments(START).card >= cards
+    assert cards_of_others.any() == (seed == 1)
+
+
+def test_plans_give_nobody_else_s_people_to_a_bank_that_has_joined() -> None:
+    here = Change("new_customers", START)
+    plan = Change("new_customers", START + 9)
+    alone = bank(here).payments(START + 2)
+    for changes in (
+        [plan, here],
+        [replace(plan, end_day=START + 1), here],
+        [Change("price_rise", START + 9), here],
+    ):
+        assert same(bank(*changes).payments(START + 2), alone)
+    both = bank(plan, here).payments(START + 10)
+    assert len(np.unique(both.number)) == len(both)
+    assert len(np.unique(both.card // CARDS)) == 3
 
 
 def test_levels_are_cheap_to_compare() -> None:

@@ -165,6 +165,14 @@ def test_an_incident_leaves_the_past_alone(days) -> None:
     ).any()
 
 
+def test_the_hundredth_incident_has_payments_of_its_own() -> None:
+    simulation, noon = Simulation(cards=1_000), day_start(39) + 8 * 3_600_000
+    simulation.incidents += [Incident("number_leak", noon, attacks=1, minutes=60)] * 205
+    both = Payments.concat([simulation.payments(39), simulation.payments(40)])
+    assert len(np.unique(both.number)) == len(both)
+    assert len(np.unique(both.attack[both.scheme != GENUINE])) >= 205
+
+
 def test_new_cards_start_to_pay_on_their_first_day(simulation, payments) -> None:
     opened = simulation.world.cardholders.opened
     day = (payments.time_ms - day_start(0)) // DAY_MS

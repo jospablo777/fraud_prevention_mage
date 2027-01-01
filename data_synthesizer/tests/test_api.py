@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from conftest import MemoryPublisher
 
-from data_synthesizer import lab
+from data_synthesizer import lab, runner
 from data_synthesizer.api import create_app
 from data_synthesizer.simulation import Simulation
 from data_synthesizer.studio import compare, picture
@@ -29,7 +29,9 @@ async def client(settings, publisher):
     app = create_app(settings, publisher)
     async with (
         app.router.lifespan_context(app),
-        httpx2.AsyncClient(transport=httpx2.ASGITransport(app), base_url="http://test") as client,
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app), base_url="http://localhost"
+        ) as client,
     ):
         yield client
 
@@ -60,6 +62,46 @@ async def test_health_fails_while_kafka_does(client, publisher) -> None:
     await client.post("/start")
     answer = await eventually(client, "/health", lambda answer: answer.status_code == 503)
     assert "no broker" in answer.json()["error"]
+
+
+async def test_nothing_starts_before_kafka_tells_the_day(client, publisher, monkeypatch) -> None:
+    """It would get the date of the first live day, and the stored changes would be unknown."""
+    monkeypatch.setattr(runner, "FIRST_RETRY_SECONDS", 0.05)
+    publisher.away = True
+    await client.post("/start")
+    await eventually(client, "/health", lambda answer: answer.status_code == 503)
+    requests = {
+        "/incidents": {"kind": "number_leak"},
+        "/skip": {"days": 1},
+        "/changes": {"kind": "price_rise"},
+        "/changes/mystery": None,
+        "/scenarios/01-calm/start": None,
+        "/calm": None,
+    }
+    for path, body in requests.items():
+        answer = await client.post(path, json=body)
+        assert answer.status_code == 503, path
+        assert "Try again in a moment" in answer.json()["detail"]
+    assert (await client.get("/scenario")).status_code == 503
+    publisher.away = False
+    await eventually(client, "/health", lambda answer: answer.status_code == 200)
+    for path, body in requests.items():
+        assert (await client.post(path, json=body)).is_success, path
+    assert (await client.get("/scenario")).is_success
+
+
+async def test_a_restart_keeps_the_first_day_of_the_bank(settings, publisher) -> None:
+    """HISTORY_DAYS counts for the first start. `make check` computes the bank from its answer."""
+    settings.speed = 5_000
+    for settings.history_days in (1, 7):
+        app = create_app(settings, publisher)
+        transport = httpx2.ASGITransport(app)
+        async with (
+            app.router.lifespan_context(app),
+            httpx2.AsyncClient(transport=transport, base_url="http://localhost") as client,
+        ):
+            await eventually(client, "/status", lambda answer: answer.json()["payments"] > 0)
+            assert (await client.get("/world")).json()["settings"]["history_days"] == 1
 
 
 async def test_speed_changes_and_is_validated(client) -> None:
@@ -179,18 +221,7 @@ async def test_a_preview_sends_nothing(client, publisher) -> None:
     huge = {"bank": {"cards": 60_000, "payments_per_day": 2.6}}
     answer = await client.post("/preview", json=huge)
     assert answer.status_code == 422
-    assert answer.json()["detail"] == (
-        "A preview of another bank has 150,000 payments a day at most"
-    )
-
-
-async def test_a_large_bank_shows_its_own_days(client, monkeypatch) -> None:
-    """The limit is for other banks. The page of the bank begins with the running one."""
-    monkeypatch.setattr(lab, "LARGEST_PREVIEW", 100)  # the bank of these tests makes 5,000
-    for wanted in ({}, {"changes": {"price_rise": 0.5}}):
-        assert (await client.post("/preview", json=wanted)).status_code == 200
-    other = await client.post("/preview", json={"bank": {"imitation": 0.1}})
-    assert other.status_code == 422
+    assert answer.json()["detail"] == "A bank has 150,000 payments a day at most"
 
 
 async def test_days_are_computed_one_at_a_time(client, monkeypatch) -> None:
@@ -243,3 +274,15 @@ async def test_the_page_can_ask_who_a_cardholder_is(client) -> None:
     assert world["settings"]["cards"] == 2_000
     assert world["settings"]["fraud_share"] == pytest.approx(0.00167, rel=0.01)
     assert sum(city["home"] for city in world["cities"]) == pytest.approx(1)
+
+
+async def test_a_web_site_cannot_steer_the_bank(client) -> None:
+    """A page of another site can send a request without content to every port of a computer."""
+    for origin in ("cross-site", "same-site"):
+        headers = {"Sec-Fetch-Site": origin}
+        assert (await client.post("/changes/mystery", headers=headers)).status_code == 403
+        assert (await client.get("/status", headers=headers)).status_code == 200
+    assert (await client.get("/status")).json()["changes"] == []
+    renamed = {"Host": "shop.example", "Sec-Fetch-Site": "same-origin"}
+    assert (await client.post("/start", headers=renamed)).status_code == 400
+    assert (await client.get("/status", headers=renamed)).status_code == 400

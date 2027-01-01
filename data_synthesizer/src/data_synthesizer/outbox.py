@@ -26,7 +26,7 @@ DAMAGES: tuple[Callable[[dict[str, Any]], bytes], ...] = (
     lambda payment: orjson.dumps(payment | {"amount": f"{payment['amount']} EUR"}),
     lambda payment: orjson.dumps(payment | {"event_time": "yesterday"}),
     lambda payment: orjson.dumps(payment | {"latitude": 123.4}),
-    lambda payment: orjson.dumps(payment | {"category": "casino"}),
+    lambda payment: orjson.dumps(payment | {"category": None}),
     lambda payment: orjson.dumps({k: v for k, v in payment.items() if k != "merchant_id"}),
 )
 

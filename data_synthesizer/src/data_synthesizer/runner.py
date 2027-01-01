@@ -48,8 +48,11 @@ class Runner:
         self.last_error: str | None = None
         self.waiting = False  # for the reader group
         self.live_from = day_start(LIVE_DAY)  # the days before it go out at full speed
+        self.history_days = settings.history_days
         # Everything up to this millisecond is sent, the millisecond itself included
-        self.position = day_start(LIVE_DAY - settings.history_days) - 1
+        self.position = day_start(LIVE_DAY - self.history_days) - 1
+        # Everything up to this one is sent or on its way
+        self._taken = self.position
         self._lead_ms = round(settings.max_lead_hours * 3_600_000)
         self._read_until = self.position  # by the reader group, as far as this process knows
         self.clock = Clock(self.live_from, settings.speed)
@@ -67,6 +70,11 @@ class Runner:
         """False while Kafka refuses messages, or after the loop ended by itself."""
         ended = self._task is not None and self._task.done()
         return self.last_error is None and not ended
+
+    @property
+    def connecting(self) -> bool:
+        """True until Kafka has told where the simulation stands."""
+        return self.running and not self._known
 
     @property
     def time_ms(self) -> int:
@@ -93,16 +101,20 @@ class Runner:
         await self.publisher.stop()
 
     def add(self, kind: str, attacks: int, minutes: int) -> Incident:
-        """Start an incident now. Messages already sent stay as they are."""
-        incident = Incident(kind, max(self.position, self.clock.now()), attacks, minutes)
+        """Start an incident now, after the messages that are sent or on their way.
+
+        During the first replay it waits for the live payments. The days before them show what
+        is usual.
+        """
+        incident = Incident(kind, max(self._taken, day_start(LIVE_DAY)), attacks, minutes)
         self.simulation.incidents.append(incident)
         self._days.clear()
         return incident
 
     @property
     def next_day(self) -> int:
-        """The first day of which nothing is sent. Changes start and end on such days."""
-        return day_of(self.position) + 1
+        """The first live day of which nothing is on its way. Changes start and end on such days."""
+        return max(day_of(self._taken) + 1, LIVE_DAY)
 
     def change(self, change: Change) -> int:
         """Start a change on `next_day` or later. Returns its number."""
@@ -120,7 +132,7 @@ class Runner:
         self.live_from = day_start(day_of(max(self.time_ms, self.live_from)) + days)
 
     def end_changes(self) -> None:
-        """From `next_day` on the bank is calm, planned changes included."""
+        """From `next_day` on no change is in force, planned ones included."""
         for number, change in enumerate(self.simulation.changes):
             self.alter(number, end_day=min(change.end_day or self.next_day, self.next_day))
 
@@ -164,13 +176,9 @@ class Runner:
                     f"Kafka holds payments of another simulation: {stored['simulation']}. Use "
                     "its settings, or remove the volumes and start again"
                 )
+            self.position = self._taken = stored["time_ms"]
             if not self._known:
-                # Before the ones that somebody started while this process had no broker
-                self.simulation.incidents[:0] = [Incident(**one) for one in stored["incidents"]]
-                self.simulation.changes[:0] = [Change(**one) for one in stored.get("changes", [])]
-                self.scenario = self.scenario or stored.get("scenario", "")
-                self._days.clear()
-            self.position = stored["time_ms"]
+                self._remember(stored)
             # The group may be as far behind as the limit allows. `_limit` asks before the
             # next payment goes out.
             self._read_until = self.position - self._lead_ms
@@ -178,6 +186,24 @@ class Runner:
             self.load(scenario, LIVE_DAY)
         self._known = True
         self.clock.change(time_ms=max(self.position, self.live_from))
+
+    def _remember(self, stored: dict[str, Any]) -> None:
+        """Take over what an earlier process knew about the bank.
+
+        Somebody may have started more while this one had no broker. That comes after the
+        stored ones, and not before the next day, because the days until then are sent.
+        """
+        bank, next_day = self.simulation, self.next_day
+        bank.incidents[:] = [Incident(**one) for one in stored["incidents"]] + [
+            replace(one, start_ms=max(one.start_ms, self.position)) for one in bank.incidents
+        ]
+        bank.changes[:] = [Change(**one) for one in stored.get("changes", [])] + [
+            replace(one, start_day=max(one.start_day, next_day)) for one in bank.changes
+        ]
+        self.history_days = stored.get("history_days", self.history_days)
+        self.live_from = max(self.live_from, stored.get("live_from", 0))
+        self.scenario = self.scenario or stored.get("scenario", "")
+        self._days.clear()
 
     async def _advance(self) -> None:
         """Publish what happened since the last tick, or the next piece of the history."""
@@ -194,9 +220,15 @@ class Runner:
         until = min(until, limit, day_start(day + 1) - 1)
         if until <= self.position:
             return
+        # While the day is made and the batch is on its way, somebody may start something. It
+        # is not in this batch, so it has to begin after it.
+        self._taken = until
         batch = (await self._outbox(day)).batch(self.position, until, LARGEST_BATCH)
+        self._taken = batch.until_ms
         clock = {
             "time_ms": batch.until_ms,
+            "live_from": self.live_from,
+            "history_days": self.history_days,
             "simulation": self.simulation.parameters,
             "incidents": [asdict(incident) for incident in self.simulation.incidents],
             "changes": [asdict(change) for change in self.simulation.changes],

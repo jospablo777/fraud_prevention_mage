@@ -110,7 +110,7 @@ The sizes are those at full strength. Everything below that is a share of them.
 | `online_shopping` | Half of the visits to shops become online payments | "Online payments accounted for 7% and 17% of day-to-day payments in 2019 and 2022 respectively, while the corresponding share in 2024 was 21%." [[1](#references)] |
 | `price_rise` | Every purchase costs 40% more | "European Union annual inflation was 11.5% in October 2022" [[2](#references)]. The lab does in a day what took years |
 | `travel_season` | Three times as many cardholders are abroad | Cardholders change their behavior, "e.g., during holidays they purchase more and differently from the rest of the year" [[3](#references)] |
-| `new_customers` | 30% more cards pay, and the stream knows nothing of their past | A bank takes over the customers of another one |
+| `new_customers` | 30% more cards pay, and the stream knows nothing of their past. They stay when the change ends | A bank takes over the customers of another one |
 
 ### Concept drift: the same payment means something else
 

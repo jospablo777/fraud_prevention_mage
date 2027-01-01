@@ -1,4 +1,52 @@
-from data_synthesizer.publisher import Progress
+from types import SimpleNamespace
+
+import pytest
+
+from data_synthesizer import publisher
+from data_synthesizer.publisher import KafkaPublisher, Progress
+
+
+class BusyBroker:
+    """A consumer whose broker holds two clocks and needs its time to send them."""
+
+    empty_answers = 3
+
+    def __init__(self, **_: object) -> None:
+        self.offset = 0
+
+    async def start(self) -> None: ...
+
+    async def stop(self) -> None: ...
+
+    def assign(self, _: object) -> None: ...
+
+    async def seek_to_beginning(self, _: object) -> None: ...
+
+    async def end_offsets(self, partitions: list) -> dict:
+        return dict.fromkeys(partitions, 2)
+
+    async def position(self, _: object) -> int:
+        return self.offset
+
+    async def getmany(self, partition: object, **_: object) -> dict:
+        if self.empty_answers:
+            self.empty_answers -= 1
+            return {}
+        self.offset += 1
+        return {partition: [SimpleNamespace(value=b'{"time_ms": %d}' % self.offset)]}
+
+
+async def test_a_slow_answer_is_no_empty_topic(settings, monkeypatch) -> None:
+    """Without its clock the simulator would send all payments a second time."""
+    monkeypatch.setattr(publisher, "AIOKafkaConsumer", BusyBroker)
+    assert await KafkaPublisher(settings)._read_clock() == {"time_ms": 2}
+
+
+async def test_a_clock_that_does_not_come_is_an_error(settings, monkeypatch) -> None:
+    monkeypatch.setattr(publisher, "AIOKafkaConsumer", BusyBroker)
+    monkeypatch.setattr(publisher, "CLOCK_SECONDS", -1)
+    with pytest.raises(TimeoutError, match="did not send the clock"):
+        await KafkaPublisher(settings)._read_clock()
 
 
 def test_the_slowest_partition_decides() -> None:
