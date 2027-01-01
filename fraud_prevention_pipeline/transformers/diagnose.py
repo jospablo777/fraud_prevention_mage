@@ -435,7 +435,8 @@ def inputs_moved(today: Today) -> Finding | None:
         f" {first.usual:.1%} is usual from day to day. Going by its scores, the scorecard finds"
         f" {estimate.value:.0%} of the fraud, {estimate.usual:.0%} is usual.",
         advice="Nothing to repair as long as the scorecard finds its usual share of the fraud."
-        " Look for the reason, such as a season, a campaign or new customers.",
+        " Look for the reason, such as a season, a campaign, new customers or a reference that"
+        " is months old.",
         evidence=(*(("inputs", name) for name in moved.index[:4]), ("estimate", "recall")),
     )
 

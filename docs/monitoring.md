@@ -79,6 +79,8 @@ The reference also needs 50 payments that were reported as fraud, because nobody
 
 A release brings a new reference. The older payments in the lake still have the scores of the scorecard before, so the queries of the monitoring score them again ([stores.py](../fraud_prevention_pipeline/stores.py)). Every comparison is then between scores of one scorecard, and a release raises no alarm of its own.
 
+A reference gets old. In a bank that ran for five simulated months, the first finding came twelve weeks after the test. The share of the time of day had passed its limit of 4%, because every card had a longer past by then and its usual hours were known better. From then on every other day had this note, with 5% at most. The scorecard found as much of the fraud as before, 74% to 78% in each month. [Operations](operations.md#housekeeping-of-the-monitoring) tells how to set a new reference.
+
 ### The data
 
 [check_data.py](../fraud_prevention_pipeline/transformers/check_data.py) lets Evidently count the payments, the unknown names, the extreme amounts and the missing devices, each with a test. One payment with an unknown name is enough for an alarm: the stream gives it the points for unknown names, which are a guess. Two questions need the shops one by one, and SQL answers them. A share of missing devices that rises from 8% to 76% says that something broke. The 465 shops that used to send the device, and leave it out now, say where.
@@ -188,6 +190,7 @@ The orange mark falls with the truth when the fraud changes, and stays near its 
 - A small change of the fraud, for some weeks. The square root in the formulas is the reason: half the effect needs four times the reports.
 - A second problem behind broken data. It appears when the data is whole again.
 - Seasons. The reference has 14 days of one winter. A finding about moved inputs in every December would be right and of little use.
+- What a new reference already contains. If somebody sets one while the scorecard misses fraud, missing it becomes the usual state.
 - The right limits for another bank. They were chosen for 47,000 payments and 60 reports a day. With fewer of them the limits based on chance grow by themselves, and the others need a new study.
 
 ## The pages

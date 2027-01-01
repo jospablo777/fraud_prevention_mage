@@ -5,13 +5,13 @@ import { address, useData, useRoute } from "../kit/live.js";
 import { Bar, Dot, Plot, Tip, withTip } from "../kit/plot.js";
 import { band, linear, logarithmic } from "../kit/scales.js";
 import { Card, Fact, Figure, To } from "../kit/ui.js";
-import { barNames, DayHead, DayStrip, Findings, History, historyTable, label, Monitored, outside } from "../monitor.js";
+import { barNames, before, DayHead, DayStrip, Findings, History, historyTable, label, Monitored, outside } from "../monitor.js";
 import { SOURCES } from "../sources.js";
 
 export const Score = () => html`<${Monitored}>${(monitor) => html`<${Page} monitor=${monitor} />`}<//>`;
 
 function Page({ monitor }) {
-  const { value, data, index, day } = monitor;
+  const { value, data, facts, index, day } = monitor;
   const { data: details, old } = useData(`/api/days/${day}`);
   const payments = data.payments[index];
   const alerts = value("score", "alerts");
@@ -27,7 +27,7 @@ function Page({ monitor }) {
       <div class="facts flat">
         <${Fact} name="Alerts on this day" value=${count(alerts.value * payments)} sub=${`${count(alerts.usual * payments)} are usual for as many payments`} />
         <${Fact} name="Alerts that are fraud, by the scores" value=${share(estimate.value)} sub=${`${share(estimate.usual)} is usual`} />
-        <${Fact} name="Cost of a review" value=${euros(cost.value)} sub=${cost.value === cost.usual ? "as on the days of the test" : `${euros(cost.usual)} on the days of the test`} />
+        <${Fact} name="Cost of a review" value=${euros(cost.value)} sub=${`${cost.value === cost.usual ? "as" : euros(cost.usual)} on the days of the ${before(facts)}`} />
       </div>
     <//>
     <div class="two even">
@@ -53,10 +53,10 @@ function Spread({ monitor, now, old }) {
   return html`
     <${Figure} title="Payments by their probability of fraud" kind=${old ? "old" : ""}
       sub="A dot to the right of its gray one means more payments with this score than usual."
-      legend=${[{ tone: "blue", name: "On this day", shape: "dot" }, { tone: "gray", name: "On the days of the test", shape: "dot" }]}
+      legend=${[{ tone: "blue", name: "On this day", shape: "dot" }, { tone: "gray", name: `On the days of the ${before(facts)}`, shape: "dot" }]}
       note="A shift of the scores is often the first sign of any change, because every feature takes part in them. An experiment with many kinds of shift came to the same result for the outputs of a classifier."
       sources=${[{ name: "Rabanser et al., Failing Loudly", url: "https://arxiv.org/abs/1810.11953" }]}
-      table=${() => ({ head: ["Probability", "Test days", "This day"], numbers: [1, 2], rows: rows.map((row) => [row.name, share(row.was), share(row.is)]) })}>
+      table=${() => ({ head: ["Probability", `Days of the ${before(facts)}`, "This day"], numbers: [1, 2], rows: rows.map((row) => [row.name, share(row.was), share(row.is)]) })}>
       <${Plot} height=${220} left=${104} right=${18} top=${6} label="Payments by score"
         x=${(range) => logarithmic([least, 1], range)} y=${([bottom, top]) => band(rows.map((row) => row.name), [top, bottom], 4)}
         xTicks=${{ format: (value) => share(value), space: 48 }}>
@@ -65,7 +65,7 @@ function Spread({ monitor, now, old }) {
           return html`
             <g key=${row.name} tabindex="0" ...${withTip(() => html`<${Tip} title=${`Probability ${row.name.toLowerCase()}`} rows=${[
               { tone: "blue", value: share(row.is), name: "of the payments on this day" },
-              { tone: "gray", value: share(row.was), name: "on the days of the test" },
+              { tone: "gray", value: share(row.was), name: `on the days of the ${before(facts)}` },
               row.was > 0 && { value: `${decimal(row.is / row.was)}×`, name: "as many as usual" },
             ]} />`)}>
               <rect class="catch" x="-100" width=${width + 100} y=${y(row.name)} height=${y.width} />
@@ -93,10 +93,10 @@ function Movers({ monitor }) {
   const shown = rows.filter((row) => Math.abs(row.change) >= 0.005 || row.name === query.feature);
   return html`
     <${Figure} title="What moved the scores"
-      sub=${`An average payment has ${signed(total)} points compared with the days of the test. These features gave or took them.`}
+      sub=${`An average payment has ${signed(total)} points compared with the days of the ${before(facts)}. These features gave or took them.`}
       legend=${[{ tone: "orange", name: "More points, a higher risk" }, { tone: "green", name: "Fewer points" }]}
       note="The scorecard adds up points, so the change of a score has exact parts and no estimate is needed. One point more multiplies the odds of fraud by 2.7."
-      table=${() => ({ head: ["Feature", "Test days", "This day", "Change"], numbers: [1, 2, 3], rows: rows.map((row) => [label(facts, row.name), signed(row.was), signed(row.now), signed(row.change)]) })}>
+      table=${() => ({ head: ["Feature", `Days of the ${before(facts)}`, "This day", "Change"], numbers: [1, 2, 3], rows: rows.map((row) => [label(facts, row.name), signed(row.was), signed(row.now), signed(row.change)]) })}>
       ${shown.length === 0
         ? html`<p class="soft">No feature gives other points than usual.</p>`
         : html`
@@ -111,7 +111,7 @@ function Movers({ monitor }) {
                 return html`
                   <g key=${name} tabindex="0" ...${withTip(() => html`<${Tip} title=${label(facts, name)} rows=${[
                     { tone: up ? "orange" : "green", value: signed(change), name: "points more or fewer than usual" },
-                    { value: signed(now), name: "on this day" }, { value: signed(was), name: "on the days of the test" },
+                    { value: signed(now), name: "on this day" }, { value: signed(was), name: `on the days of the ${before(facts)}` },
                   ]} />`)}>
                     <rect class="catch" x="-190" width=${width + 190} y=${y(name) - 5} height=${y.step} />
                     <text class="tick" x="-14" y=${y.middle(name)} dy="0.32em" text-anchor="end">${label(facts, name)}</text>

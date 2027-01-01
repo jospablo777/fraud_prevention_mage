@@ -86,7 +86,7 @@ Every comparison needs a "before".
 
 The scorecard file names its test days, 42 to 55. The pipeline `set_reference` takes their payments from the lake once per version, and fits the monitors. On the volume of the service it keeps what later days are compared with: the monitors, the usual values of each shop and of the reports, and a sample of 20,000 payments. The lake may forget these days later.
 
-A fixed reference knows no seasons. Each December would look like drift, and that is one reason for drift to be [no alarm](#drift-alone-raises-no-alarm).
+A fixed reference knows no seasons. Each December would look like drift, and that is one reason for drift to be [no alarm](#drift-alone-raises-no-alarm). It also gets old: in a bank that ran for five simulated months, harmless findings began [after twelve weeks](monitoring.md#the-reference). Somebody can then set a new one by hand. The pipeline does not do it by itself, for the reason in the second row of the table.
 
 ### A verdict uses what was known at the end of its day
 

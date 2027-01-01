@@ -4,17 +4,17 @@ import { euros, many, share } from "../kit/format.js";
 import { address, useData, useRoute } from "../kit/live.js";
 import { Spark } from "../kit/plot.js";
 import { Card, Figure, State, To } from "../kit/ui.js";
-import { CHECKS, DayHead, DayStrip, Findings, History, historyTable, Monitored, outside } from "../monitor.js";
+import { before, CHECKS, DayHead, DayStrip, Findings, History, historyTable, Monitored, outside } from "../monitor.js";
 import { SOURCES } from "../sources.js";
 
 const HOW = {
   payments: () => "Passes with at least 70% of the usual number of payments in a day.",
-  unusual_amounts: (facts) => `Counts amounts above ${euros(facts.largest_amount)}. On the days of the test one payment in a thousand was larger.`,
+  unusual_amounts: (facts) => `Counts amounts above ${euros(facts.largest_amount)}. On the days of the ${before(facts)} one payment in a thousand was larger.`,
   unknown_channels: () => "Looks for names in the field channel that the scorecard was not trained with. One is too many.",
   unknown_categories: () => "Looks for names in the field category that the scorecard was not trained with. One is too many.",
   without_device: (facts) => `A few devices are always missing (${share(facts.without_device)}), because some browsers hide them. Half as many again are too many.`,
   repeated_payments: () => "Counts payments whose payment_id came before on the same day.",
-  silent_shops: () => "Counts shops that sent the device on the days of the test and now leave it out of four in five online payments.",
+  silent_shops: (facts) => `Counts shops that sent the device on the days of the ${before(facts)} and now leave it out of four in five online payments.`,
   shops_in_cents: () => "Counts shops whose typical amount is more than 30 times the usual one. A factor of 100 means cents in place of euros.",
 };
 // The check that names the shops behind another one.

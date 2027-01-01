@@ -291,7 +291,7 @@ The server has seven addresses for data.
 
 | Address | Answers with | From |
 | --- | --- | --- |
-| `/api/monitor` | all days with verdicts, measurements and notices, 18 kB compressed | PostgreSQL |
+| `/api/monitor` | verdicts, measurements and notices of the last 120 days, 18 kB compressed for a month | PostgreSQL |
 | `/api/days/{day}` | the bars of the charts, broken shops and missed payments of one day | PostgreSQL |
 | `/api/hours` | the signals of the last days | PostgreSQL |
 | `/api/service` | the last run of each pipeline | the monitoring service |

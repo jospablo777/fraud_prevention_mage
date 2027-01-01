@@ -5,7 +5,7 @@ import { address, toTarget, useData } from "../kit/live.js";
 import { Bar, Cursor, Dot, Line, Plot, Tip, withTip } from "../kit/plot.js";
 import { around, band, linear } from "../kit/scales.js";
 import { Card, Fact, Figure, Icon, To } from "../kit/ui.js";
-import { DayHead, DayStrip, Findings, History, historyTable, label, Monitored, outside, settings } from "../monitor.js";
+import { before, DayHead, DayStrip, Findings, History, historyTable, label, Monitored, outside, settings } from "../monitor.js";
 import { SOURCES } from "../sources.js";
 
 const LATE = 7; // days after which most reports are in
@@ -61,7 +61,7 @@ function Page({ monitor }) {
 
 /** The fraud of each day that is known by now, found and missed. */
 function ByPaymentDay({ monitor }) {
-  const { data, days, history, day } = monitor;
+  const { data, days, facts, history, day } = monitor;
   const alerted = history("found", "alerted");
   const missed = history("found", "missed");
   const usual = history("found", "alerted", "usual").map((one, place) => one + history("found", "missed", "usual")[place]);
@@ -72,7 +72,7 @@ function ByPaymentDay({ monitor }) {
     <${Figure} title="Fraud by the day of the payment"
       sub="Cards per day. Pale days still wait for reports, so their number grows."
       legend=${[{ tone: "blue", name: "Had an alert" }, { tone: "orange", name: "Missed" }, { tone: "gray", name: "Usual so soon after the payment", shape: "dashed" }]}
-      note="A cardholder needs days to notice a theft. At the simulated bank four in ten thefts are unknown on the day after, and a quarter after a week. The dashed line is what the days before the test had at the same age. A card counts once a day, because its owner reports all payments of a theft together."
+      note=${`A cardholder needs days to notice a theft. At the simulated bank four in ten thefts are unknown on the day after, and a quarter after a week. The dashed line is what the days before the ${before(facts)} had at the same age. A card counts once a day, because its owner reports all payments of a theft together.`}
       sources=${[SOURCES.dalpozzolo]}
       table=${() => ({ head: ["Day", "Had an alert", "Missed", "Usual"], numbers: [1, 2, 3], rows: days.map((one, place) => [dayShort(one), count(alerted[place]), count(missed[place]), decimal(usual[place])]).toReversed() })}>
       <${Plot} height=${254} label="Cards with reported fraud by the day of the payment" left=${36}
@@ -114,7 +114,7 @@ function GivenAway({ monitor }) {
   return html`
     <${Figure} title="What gives a stolen card away"
       sub="Mean points of the reported thefts of the last week. A feature that lost points no longer betrays the thieves."
-      legend=${[{ tone: "orange", name: "Lost points", shape: "dot" }, { tone: "blue", name: "Last week", shape: "dot" }, { tone: "gray", name: "Days of the test, with the range of chance", shape: "dot" }]}
+      legend=${[{ tone: "orange", name: "Lost points", shape: "dot" }, { tone: "blue", name: "Last week", shape: "dot" }, { tone: "gray", name: `Days of the ${before(facts)}, with the range of chance`, shape: "dot" }]}
       note="Each theft counts once, however many payments it had. The range is 3.5 standard errors wide on each side. A feature left of its range says how the fraud changed, and so which new feature or rule would help."
       table=${() => ({ head: ["Feature", "Test days", "Last week", "Change"], numbers: [1, 2, 3], rows: rows.map((row) => [label(facts, row.name), signed(row.usual), signed(row.value), signed(row.value - row.usual)]) })}>
       <${Plot} height=${rows.length * 25 + 26} left=${186} right=${14} top=${2} label="Points of stolen cards by feature"
@@ -128,7 +128,7 @@ function GivenAway({ monitor }) {
             return html`
               <g key=${row.name} tabindex="0" ...${withTip(() => html`<${Tip} title=${label(facts, row.name)} rows=${[
                 { tone: lost ? "orange" : "blue", value: signed(row.value), name: "points in the last week" },
-                { tone: "gray", value: signed(row.usual), name: "on the days of the test" },
+                { tone: "gray", value: signed(row.usual), name: `on the days of the ${before(facts)}` },
                 { value: `${signed(row.low)} to ${signed(row.high)}`, name: "is chance" },
               ]} />`)}>
                 <rect class="catch" x="-186" width=${width + 186} y=${y(row.name) - 3} height=${y.step} />

@@ -71,7 +71,7 @@ def performance(settle: int) -> None:
     tiles[0].metric(
         "Recall",
         f"{recall:.1%}",
-        against_test(recall, tested["recall"]),
+        against_usual(recall, tested["recall"]),
         delta_color="off",
         border=True,
         help=f"Reported fraud that had an alert: {result['caught']} of {result['fraud']}",
@@ -79,7 +79,7 @@ def performance(settle: int) -> None:
     tiles[1].metric(
         "Precision",
         f"{precision:.1%}",
-        against_test(precision, tested["precision"]),
+        against_usual(precision, tested["precision"]),
         delta_color="off",
         border=True,
         help=f"Alerts that were reported as fraud: {result['caught']} of {result['alerts']}",
@@ -107,9 +107,9 @@ def performance(settle: int) -> None:
         st.altair_chart(charts.reliability(bands), width="stretch")
 
 
-def against_test(measured: float, expected: float) -> str:
-    """The test days were measured in the same way: a week, and the reports known by then."""
-    return f"{(measured - expected) * 100:+.1f} points against the test days"
+def against_usual(measured: float, expected: float) -> str:
+    """The usual share was measured in the same way: a week, and the reports known by then."""
+    return f"{(measured - expected) * 100:+.1f} points against the usual share"
 
 
 @shared.guarded

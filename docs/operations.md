@@ -116,6 +116,16 @@ docker compose exec postgres psql -U fraud -c "
   DELETE FROM monitoring.days WHERE day > (SELECT max(day) FROM monitoring.days) - 7"
 ```
 
+After some months a harmless finding about moved inputs can stay, because [the reference is old](monitoring.md#the-reference). This sets a new one:
+
+```bash
+docker compose exec postgres psql -U fraud -c "
+  DELETE FROM monitoring.reference;
+  DELETE FROM monitoring.days WHERE day >= (SELECT max(day) FROM monitoring.days) - 21"
+```
+
+Within a minute the service takes the oldest week in the Delta table that has a whole week before it, and after three or four more it has judged the three weeks since then again. Look at the page "Fraud found" first. A change of the last months belongs to the new reference, and nobody hears of it any more.
+
 The next run writes new ones, up to 14 days at a time. A problem keeps its first day, so nobody gets a second message about it. Days that have left the Delta table, which holds 30, cannot be judged again.
 
 ## Housekeeping of the case analysis

@@ -4,7 +4,7 @@ import { share, signed } from "../kit/format.js";
 import { address, ask, useData, useRoute } from "../kit/live.js";
 import { withTip, Tip } from "../kit/plot.js";
 import { Button, Card, Figure, Icon, Pairs, say, To } from "../kit/ui.js";
-import { barNames, DayHead, DayStrip, Findings, History, historyTable, label, Monitored, outside } from "../monitor.js";
+import { barNames, before, DayHead, DayStrip, Findings, History, historyTable, label, Monitored, outside } from "../monitor.js";
 import { SOURCES } from "../sources.js";
 
 export const Inputs = () => html`<${Monitored}>${(monitor) => html`<${Page} monitor=${monitor} />`}<//>`;
@@ -22,14 +22,14 @@ function Page({ monitor }) {
   const strongest = Math.max(0.2, ...names.map((name) => Math.abs(effect(name))));
   return html`
     <${DayHead} monitor=${monitor} title="Do payments look as before?">
-      How far each of the ${names.length} features moved since the test, and what that does to the score.
+      How far each of the ${names.length} features moved since the ${before(facts)}, and what that does to the score.
     <//>
     <${DayStrip} monitor=${monitor} areas=${["inputs"]} />
     <${Findings} monitor=${monitor} area="inputs" fine="No feature moved further than its limit." />
     <div class="two even">
       <${Figure} title="Features by how far they moved" sub=${`${moved.length} of ${names.length} passed their limit`}
         legend=${[{ tone: "blue", name: "Share of the payments that moved" }, { tone: "gray", name: "Limit", shape: "tickmark" }]}
-        note="The shift is the Kolmogorov-Smirnov statistic for numbers and the L-infinity distance for names. Both can be read as the smallest share of payments that must have moved to other values. The limit is the mean of the test days plus three standard deviations, and at least 4%: in simulated calm weeks no feature moved further than 3%. A feature that moved without an effect on the score does no harm yet."
+        note=${`The shift is the Kolmogorov-Smirnov statistic for numbers and the L-infinity distance for names. Both can be read as the smallest share of payments that must have moved to other values. The limit is the mean of the days of the ${before(facts)} plus three standard deviations, and at least 4%: in simulated calm weeks no feature moved further than 3%. A feature that moved without an effect on the score does no harm yet.`}
         sources=${[SOURCES.univariate, SOURCES.lu]}
         table=${() => ({ head: ["Feature", "Moved", "Limit", "Effect in points"], numbers: [1, 2, 3], rows: names.map((name) => [label(facts, name), share(value("inputs", name).value), share(value("inputs", name).high), signed(effect(name))]) })}>
         <div class="ranking features">
@@ -62,7 +62,7 @@ function Page({ monitor }) {
         <//>
       </div>
     </div>
-    <${FullReport} day=${day} />`;
+    <${FullReport} day=${day} facts=${facts} />`;
 }
 
 /** A change of the mean points, to the right if it raises the score. */
@@ -89,16 +89,16 @@ export function Distribution({ monitor, name, now }) {
   return html`
     <${Figure} title=${`Values of ${label(facts, name).toLowerCase()}`}
       sub=${now && moved ? `Largest change: “${largest.bar}” went from ${share(largest.was)} to ${share(largest.is)} of the payments.` : "Share of the payments with each value."}
-      legend=${[{ tone: "blue", name: "On this day" }, { tone: "gray", name: "On the days of the test" }]}
+      legend=${[{ tone: "blue", name: "On this day" }, { tone: "gray", name: `On the days of the ${before(facts)}` }]}
       note="The points at the right are what the scorecard gives to a payment with this value, on average. If the payments move to a value with other points, the scores move with them."
-      table=${() => ({ head: ["Value", "Test days", "This day", "Points"], numbers: [1, 2, 3], rows: rows.map((row) => [row.bar, share(row.was), share(row.is), points ? signed(row.points) : ""]) })}>
-      <${Pairs} write=${share} now="of the payments on this day" then="on the days of the test" last=${points && "Points"}
+      table=${() => ({ head: ["Value", `Days of the ${before(facts)}`, "This day", "Points"], numbers: [1, 2, 3], rows: rows.map((row) => [row.bar, share(row.was), share(row.is), points ? signed(row.points) : ""]) })}>
+      <${Pairs} write=${share} now="of the payments on this day" then=${`on the days of the ${before(facts)}`} last=${points && "Points"}
         rows=${rows.map((row) => ({ name: row.bar, was: row.was, is: row.is, note: points && signed(row.points, 1) }))} />
     <//>`;
 }
 
 /** Evidently compares a day with the test in every detail. The pipeline runs on request. */
-function FullReport({ day }) {
+function FullReport({ day, facts }) {
   const url = `/api/reports/${day}`;
   const open = async () => {
     const tab = window.open("", "_blank");
@@ -115,7 +115,7 @@ function FullReport({ day }) {
   return html`
     <${Card} kind="row wrap">
       <${Icon} name="file" size="22" />
-      <div><h3>The full report of Evidently</h3><p class="soft">Every column of this day against the test, with statistics and correlations. The first time it takes a few seconds.</p></div>
+      <div><h3>The full report of Evidently</h3><p class="soft">Every column of this day against the ${before(facts)}, with statistics and correlations. The first time it takes a few seconds.</p></div>
       <${Button} icon="link" kind="push" action=${open}>Open the report<//>
     <//>`;
 }

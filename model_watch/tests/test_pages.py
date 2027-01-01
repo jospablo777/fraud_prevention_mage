@@ -69,6 +69,27 @@ def test_a_day_is_chosen_for_all_pages(open_page) -> None:
     expect(page).not_to_have_url(re.compile("day="))
 
 
+def test_the_overview_names_the_days_of_the_comparison(open_page) -> None:
+    """After a release on an old bank the days of the test are gone, and a week stands in."""
+    page = open_page("/")
+    head, strip = page.locator("header.head"), page.locator(".day-strip")
+    expect(head).to_contain_text("compared with the 14 days on which it was tested")
+    expect(strip).to_contain_text("Days of the test")
+
+    def of_an_old_bank(route) -> None:
+        answer = route.fetch()
+        monitor = answer.json() | {"has_older": True}
+        monitor["facts"]["of_test"] = False
+        monitor["reference"] |= {"first_day": "2026-03-05", "last_day": "2026-03-11"}
+        route.fulfill(response=answer, json=monitor)
+
+    page.route("**/api/monitor", of_an_old_bank)
+    page.reload()
+    expect(head).to_contain_text("compared with the days from 5 Mar to 11 Mar")
+    expect(strip).to_contain_text("Days of the reference")
+    expect(page.get_by_role("heading", name="The last 34 days")).to_be_visible()
+
+
 def test_a_link_leads_to_a_part_of_a_page(open_page) -> None:
     page = open_page("/fraud#missed")
     expect(page.locator("#missed")).to_be_in_viewport()

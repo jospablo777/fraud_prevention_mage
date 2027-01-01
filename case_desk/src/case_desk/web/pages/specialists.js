@@ -264,7 +264,7 @@ function Drift({ verdict }) {
   if (!verdict) return null;
   const rows = verdict.inputs.toSorted((a, b) => b.value / b.high - a.value / a.high);
   return html`
-    <section class="card"><h2>Drift of each detail</h2><p class="soft">${dayShort(verdict.day)} against the days of the test. The full bar is the limit of ${decimal(rows[0]?.high)}.</p>
+    <section class="card"><h2>Drift of each detail</h2><p class="soft">${dayShort(verdict.day)} against the usual days. The full bar is the limit of ${decimal(rows[0]?.high)}.</p>
       <div class="two-lists">${rows.map((one) => html`<div key=${one.feature} class="shift"><span>${NAMES[one.feature]}</span><span class="track plain"><i class=${one.value >= one.high ? "amber" : "blue"} style=${{ width: `${Math.min(100, (100 * one.value) / one.high)}%` }} /></span><small class="number">${decimal(one.value, 3)}</small></div>`)}</div>
       <p><a href=${watchAt} target="_blank" rel="noreferrer">Open Model watch</a> for the days before, missing values and the result of the day.</p>
       <${Note} sources=${[SOURCES.ks]}>For numbers, this is the Kolmogorov-Smirnov distance, and for names the largest difference of one of them.<//>
