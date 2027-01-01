@@ -4,18 +4,22 @@
 
 The C4 model of Simon Brown describes software on four levels: system context, containers, components and code [[1](#references)]. Architecture has the first two. This page has the third, and its links lead to the fourth.
 
-| Component | Built with | Image | Memory in use | Keeps |
+| Component | Built with | Image | Memory, at most | Keeps |
 | --- | --- | ---: | ---: | --- |
-| [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 335 MB | 200 MB | its clock and its changes, in Kafka |
-| [Kafka](#kafka) | Apache Kafka 4.4 | as published | 430 MB | the messages of a day |
-| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 645 MB | 560 to 660 MB | the profile of every card |
-| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 2.07 GB | 610 MB | the days of the test and the fitted monitors |
-| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 90 MB | alerts, reports, decisions, verdicts |
+| [The simulated bank](#the-simulated-bank) | Python, NumPy, FastAPI | 335 MB | 250 MB | its clock and its changes, in Kafka |
+| [Kafka](#kafka) | Apache Kafka 4.4 | as published | 500 MB | the messages of a day |
+| [The scoring service](#the-scoring-service) | MageML: a Rust engine and Python blocks | 645 MB | 800 MB | the profile of every card |
+| [The monitoring service](#the-monitoring-service) | MageML, NannyML, Evidently, River | 2.07 GB | 670 MB | the days of the test and the fitted monitors |
+| [The case analysis](#the-case-analysis) | MageML, scikit-learn, CatBoost | 1.58 GB | 610 MB | its runs of two days |
+| [PostgreSQL](#postgresql) | PostgreSQL 19 | as published | 120 MB | alerts, reports, decisions, verdicts |
 | [The table of scored payments](#the-table-of-scored-payments) | Delta Lake | files | | 30 days of payments |
-| [Model watch](#model-watch) | FastAPI, Preact | 253 MB | 60 MB | nothing |
-| [The dashboard](#the-dashboard) | Streamlit, DuckDB | 994 MB | 60 to 400 MB | nothing |
+| [The Case desk](#the-case-desk) | FastAPI, Preact, DuckDB | 542 MB | 300 MB | nothing |
+| [The dashboard](#the-dashboard) | Streamlit, DuckDB | 994 MB | 400 MB | nothing |
+| [Model watch](#model-watch) | FastAPI, Preact | 253 MB | 70 MB | nothing |
 | [The training](#the-training) | Polars, InterpretML, CatBoost | none | | files in Git |
 | [The check](#the-check) | the code of the others | that of the dashboard | | nothing |
+
+The memory is the largest amount that Docker measured during two first starts with 28 and 42 days of history, with every page of the three apps opened. The peaks do not come together: all containers needed 3.0 GB at the same moment.
 
 ## The simulated bank
 
@@ -143,17 +147,61 @@ When the monitoring stops, payments and alerts go on. The days without a verdict
 
 [Monitoring](monitoring.md) explains the measurements and how well they work.
 
+## The case analysis
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/case-analysis-dark.svg">
+  <img alt="The four pipelines of the case analysis. explain_cases takes new alerts and asks five questions about each, here about a payment of €2,088 with a score of 56%: it is rarer than 99.8% of the payments, boosted trees say 69%, eight versions say 48 to 63%, the pattern is large payments in a new country, and 12 of 20 similar cases were fraud. learn_usual, find_patterns and describe_model learn from the days of the bank." src="images/diagrams/case-analysis-light.svg">
+</picture>
+
+The container `analysis` holds a third service from the same project. It prepares what the [Case desk](#the-case-desk) shows beside a score. No score and no alert depends on it.
+
+| Pipeline | Starts | Works if | Takes |
+| --- | --- | --- | ---: |
+| `explain_cases` | every minute | an alert has no answers yet, or an open case has those of yesterday | 5.3 s |
+| `learn_usual` | every minute | a day is over | 8.1 s |
+| `find_patterns` | every minute | a day is over | 2.5 s |
+| `describe_model` | every minute | a day is over, and the closed cases have their answers | 23.8 s |
+
+The times are medians of six simulated banks ([cases.json](../benchmarks/results/cases.json)), the first one for the alerts of four weeks. As in the monitoring, a conditional block ends a run that has nothing to do.
+
+Five blocks of `explain_cases` work independently of each other:
+
+| Block | Asks | Answers with |
+| --- | --- | --- |
+| [label_unusual.py](../fraud_prevention_pipeline/transformers/label_unusual.py) | the isolation forest of the last 14 days | a rank among these payments, a label for the rarest 0.5%, and its reasons |
+| [ask_second_opinion.py](../fraud_prevention_pipeline/transformers/ask_second_opinion.py) | 400 boosted trees | a probability, and the SHAP value of each detail |
+| [ask_versions.py](../fraud_prevention_pipeline/transformers/ask_versions.py) | the eight models whose mean is the scorecard | eight probabilities |
+| [find_similar.py](../fraud_prevention_pipeline/transformers/find_similar.py) | the closed alerts of other cards | how many of the 20 closest were fraud, five of them, and the closest one that ended differently |
+| [match_pattern.py](../fraud_prevention_pipeline/transformers/match_pattern.py) | the six groups of reported fraud | the group that the payment resembles, or none |
+
+The other three pipelines learn from whole days. Each takes a sample of 60,000 or 100,000 payments with all reported and all suspicious ones, and gives every row a weight, so the sums stand for the whole bank. An alert counts as closed a week after its payment, and as genuine if nobody reported it until then. The track record and the similar cases use only alerts of days that the scorecard had not seen in its training, because it is right about the others too often.
+
+| Table of the schema `analysis` | One row is |
+| --- | --- |
+| `cases` | an alert with its five answers |
+| `forests` | an isolation forest as a file of 0.7 MB. The newest three stay |
+| `facts` | what a page shows about many payments: patterns, suggested rules, track record, importance and six more |
+
+Both trained models come as files in the image, next to the scorecard: [second_opinion.cbm](../fraud_prevention_pipeline/models/second_opinion.cbm) and [versions.npz](../fraud_prevention_pipeline/models/versions.npz). `make train` writes all three, so they come from the same payments.
+
+One Python process runs all pipelines, and MageML replaces it after 60 blocks. When the service stops, new alerts wait without the five answers. The next run takes up to 4,000 of them, the newest first. If its tables get lost, the next runs make them again from the lake and the alerts.
+
+[From a score to a decision](interpretation.md) explains the methods, the research behind them and how well they work.
+
 ## PostgreSQL
 
-One database with two schemas. [schema.sql](../infra/postgres/schema.sql) creates `public` with the volume. The monitoring creates the schema `monitoring` on its first run, so an existing installation gets it without a migration.
+One database with four schemas. [schema.sql](../infra/postgres/schema.sql) creates `public` with the volume. The monitoring, the case analysis and the Case desk each create their own schema when they first need it, so an existing installation gets them without a migration.
 
 | Table | Written by | Read by |
 | --- | --- | --- |
-| `alerts` | `store_alerts` | dashboard, lab |
-| `fraud_reports` | `store_reports` | dashboard, monitoring, lab |
-| `reviews` | the analysts, through the dashboard | dashboard |
-| `review_queue`, a view | | dashboard |
-| the seven tables of `monitoring` | the monitoring service | Model watch, dashboard |
+| `alerts` | `store_alerts` | Case desk, dashboard, case analysis, lab |
+| `fraud_reports` | `store_reports` | Case desk, dashboard, both services, lab |
+| `reviews` | the analysts, through the Case desk or the dashboard | Case desk, dashboard, case analysis |
+| `review_queue`, a view | | dashboard, check |
+| the seven tables of `monitoring` | the monitoring service | Model watch, Case desk, dashboard |
+| the three tables of `analysis` | the case analysis | Case desk |
+| the three tables of `desk` | the Case desk | Case desk |
 
 `reviews` only grows. An analyst who changes a decision adds a row, and the view takes the latest one. A case leaves the queue with a decision, with a report, or a week after the payment.
 
@@ -166,7 +214,63 @@ A folder in the volume `lake`, in the format of [Delta Lake](https://delta.io): 
 - `archive_scores` appends a batch every five seconds. The log entry of the batch contains the position in Kafka, so the same payment cannot get in twice.
 - `maintain_lake` merges the small files of each day into one, drops days older than 30, and deletes files that nothing refers to after an hour.
 - The files are partitioned by date. A query for one day opens only the files of that day.
-- The dashboard, the monitoring and the check read it with DuckDB, inside their own process. A reader sees the last complete version of the table, also while the stream writes.
+- The monitoring, the case analysis, the Case desk, the dashboard and the check read it with DuckDB, inside their own process. A reader sees the last complete version of the table, also while the stream writes.
+
+## The Case desk
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/desk-dark.svg">
+  <img alt="In the browser, five pages and the web kit. They send questions and decisions to the server. The server reads the cases from PostgreSQL and writes decisions there, computes scores and what-ifs with the files of the model, and asks the Delta table for the history of a card and for the test of a rule." src="images/diagrams/desk-light.svg">
+</picture>
+
+The container `desk` runs [case_desk](../case_desk), the app in which an analyst reads a case and decides. It is built like Model watch: a small server, and pages that a browser loads as plain JavaScript modules.
+
+| Address | Answers with | From |
+| --- | --- | --- |
+| `/api/queue`, `/api/decided` | the open cases in the chosen order, and the last decisions | PostgreSQL |
+| `/api/cases/{payment}` | score, reasons, the five answers of the case analysis, similar cases, the smallest changes | PostgreSQL, the model |
+| `/api/cases/{payment}/around`, `/api/search`, `/api/scores` | the history of the card, its device and the shop, and the scores of the week | the Delta table |
+| `/api/whatif`, `/api/whatif/curves`, `…/changes`, `…/map` | the score of a changed payment | the model |
+| `/api/steps`, `/api/feedback` | what analysts did with a case, and what they think of the reasons | PostgreSQL |
+| `/api/facts/{name}`, `/api/model` | what the case analysis knows about many payments, and the tests of the scorecard | PostgreSQL, the model |
+| `/api/rules`, `/api/rules/test` | the rules that analysts propose, and what a rule would have found | PostgreSQL, the Delta table |
+| `/api/practice`, `/api/practice/case` | a closed case by chance, and the answers of an analyst | PostgreSQL |
+
+The server holds the scorecard, its eight versions and the newest isolation forest in memory. An alert carries the 17 details of its payment, so the score and its reasons take no query to the lake. A question about a changed payment goes through [whatif.py](../fraud_prevention_pipeline/whatif.py), which also moves the details that depend on the changed one. On the demo with 1.4 million payments, a what-if took 5 ms, the curves of all 17 details 16 ms, the smallest changes 24 ms, a whole case 32 to 52 ms, and the test of a rule on all stored days 150 ms.
+
+| Table of the schema `desk` | One row is |
+| --- | --- |
+| `steps` | something that an analyst did with a case: a check, a scenario, an answer about the reasons, "later", a decision |
+| `rules` | a proposed rule with the result of its test |
+| `practice` | an answer on the page Practice |
+
+A decision is a step that also keeps the score, the points and the second opinion that the analyst saw. The same transaction adds a row to `reviews`, where the other parts of the system look for decisions. Nothing is changed or deleted later. "Change to genuine" adds one more row, and the last one counts.
+
+The five pages are in [web/pages](../case_desk/src/case_desk/web/pages), and the parts of a case in [web/parts](../case_desk/src/case_desk/web/parts). The address of the page holds the case, so a link opens it for a colleague. The name of the analyst and the order of the list stay in the browser.
+
+| If this is away | The app still has |
+| --- | --- |
+| the case analysis | the cases, the scores, their reasons, every what-if, decisions |
+| the Delta table | all of that, without the history of the card and the test of rules |
+| PostgreSQL | nothing. It says so, and tries again |
+
+[Work a case](tutorials/work-a-case.md) goes through a case step by step.
+
+## The dashboard
+
+The container `dashboard` runs [risk_viewer](../risk_viewer), a Streamlit app that shows the bank live: payments, alerts, money and the state of the streams. It has what a bank has, and no connection to the simulator.
+
+| Page | Reads | Writes |
+| --- | --- | --- |
+| Overview | the Delta table, `alerts`, `review_queue` | |
+| Review queue | `review_queue`, the history of the card and the device from the Delta table | `reviews` |
+| How it decides | the scorecard | |
+| Model health | reports, the Delta table, the last verdict of the monitoring | the cost of a review, through the scoring service |
+| Streams | the API of the scoring service | |
+
+Its modules follow the sources: `lake.py` has the SQL for the Delta table, `cases.py` that for PostgreSQL, and `services.py` the requests to the scoring service. `charts.py` holds all charts. `panels.py` writes what Streamlit has no widget for, the traffic light with the probability and the bars of the reasons. Points and sentences come from the code of the stream, and [risk.py](../fraud_prevention_pipeline/risk.py) turns the points into percentage points.
+
+A case shows the probability with its level, the outcome of the 100 payments closest to it, the expected loss, and what each feature added or took. [Decisions](decisions.md#what-an-analyst-sees) has the reasons and the research behind this view. A button opens the same case in the Case desk, which has more to say about it. Both apps sort the open cases in the same way and write their decisions to the same table.
 
 ## Model watch
 
@@ -175,7 +279,7 @@ A folder in the volume `lake`, in the format of [Delta Lake](https://delta.io): 
   <img alt="In the browser, nine pages and the web kit. They ask the server every few seconds. The server reads PostgreSQL, asks the monitoring service for its last runs and passes requests on to the simulator." src="images/diagrams/watch-light.svg">
 </picture>
 
-The container `watch` runs [model_watch](../model_watch): a small server, and pages that a browser loads as plain JavaScript modules.
+The container `watch` runs [model_watch](../model_watch), for whoever looks after the scorecard and for the lab.
 
 The server has seven addresses for data.
 
@@ -195,27 +299,11 @@ The app has two halves. The five pages of the monitor read the schema `monitorin
 
 If something is away, the page says what: the database, the simulator, or a pipeline that failed. The server itself keeps nothing, so a restart costs nothing.
 
-## The dashboard
-
-The container `dashboard` runs [risk_viewer](../risk_viewer), a Streamlit app for the analysts. It has what a bank has, and no connection to the simulator.
-
-| Page | Reads | Writes |
-| --- | --- | --- |
-| Overview | the Delta table, `alerts`, `review_queue` | |
-| Review queue | `review_queue`, the history of the card and the device from the Delta table | `reviews` |
-| How it decides | the scorecard | |
-| Model health | reports, the Delta table, the last verdict of the monitoring | the cost of a review, through the scoring service |
-| Streams | the API of the scoring service | |
-
-Its modules follow the sources: `lake.py` has the SQL for the Delta table, `cases.py` that for PostgreSQL, and `services.py` the requests to the scoring service. `charts.py` holds all charts. `panels.py` writes what Streamlit has no widget for, the traffic light with the probability and the bars of the reasons. Points and sentences come from the code of the stream, and [risk.py](../fraud_prevention_pipeline/risk.py) turns the points into percentage points.
-
-A case shows the probability with its level, the outcome of the 100 payments closest to it, the expected loss, and what each feature added or took. [Decisions](decisions.md#what-an-analyst-sees) has the reasons and the research behind this view.
-
 ## The training
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/training-dark.svg">
-  <img alt="make train computes the features of 56 days, reviews the labels, trains three candidates, tests them on 14 days and exports a table of points. The scorecard goes to the stream, the monitoring, the dashboard and the tests." src="images/diagrams/training-light.svg">
+  <img alt="make train computes the features of 56 days, reviews the labels, trains three candidates, tests them on 14 days and exports a table of points. The scorecard goes to the stream, the two services, the web apps for analysts and the tests." src="images/diagrams/training-light.svg">
 </picture>
 
 `make train` runs [ml_and_experimentation](../ml_and_experimentation) on your computer, outside of the containers. It needs no Kafka, because it can compute the days that the stream will carry.
@@ -228,21 +316,25 @@ The [model card](model-card.md) has the results.
 
 `make check` starts the container `bench` for a minute. It asks the simulator for the bank's settings, incidents and changes, computes every payment again, runs the blocks of the stream on them in one process, and compares each row with the Delta table and with PostgreSQL. [check.py](../benchmarks/src/fraud_bench/check.py) reports rows that are missing, repeated or different.
 
-The same container plays a lesson of the lab and waits for the right verdict: `docker compose run --rm bench lesson 03-devices-go-missing silent_shops`. CI does both on every pull request.
+The same container has two more tests. `docker compose run --rm bench lesson 03-devices-go-missing silent_shops` plays a lesson of the lab and waits for the right verdict. `docker compose run --rm bench desk` waits until the case analysis has answered for every open case, opens 20 cases in the Case desk, and compares their scores, their reasons and the order of the list with the stores. CI runs all three on every pull request.
 
 ## What they share
 
 | Shared code | Used by | Because |
 | --- | --- | --- |
-| [features.py](../fraud_prevention_pipeline/features.py) | stream, training, check | a feature has one definition |
-| [scorecard.py](../fraud_prevention_pipeline/scorecard.py) | stream, training, monitoring, dashboard, check | a score means the same everywhere |
-| [explanations.py](../fraud_prevention_pipeline/explanations.py) | stream, monitoring, dashboard | a reason has one wording |
-| [risk.py](../fraud_prevention_pipeline/risk.py) | dashboard, training | a level has the same edges everywhere, and a reason the same size |
+| [features.py](../fraud_prevention_pipeline/features.py) | stream, training, case analysis, Case desk, check | a feature has one definition |
+| [scorecard.py](../fraud_prevention_pipeline/scorecard.py) | everything that reads a score | a score means the same everywhere |
+| [explanations.py](../fraud_prevention_pipeline/explanations.py) | stream, both services, Case desk, dashboard | a reason has one wording |
+| [risk.py](../fraud_prevention_pipeline/risk.py) | Case desk, dashboard, case analysis, training | a level has the same edges everywhere, and a reason the same size |
+| [stores.py](../fraud_prevention_pipeline/stores.py) | monitoring, case analysis | a day of the bank has the same hours in both |
+| [usual.py](../fraud_prevention_pipeline/usual.py) | case analysis, Case desk | a changed payment is judged by the same forest |
+| [rules.py](../fraud_prevention_pipeline/rules.py) | case analysis, Case desk | a rule finds the same payments in SQL and in NumPy |
+| [whatif.py](../fraud_prevention_pipeline/whatif.py) | Case desk, [benchmarks](../benchmarks) | the study measures the answers that an analyst gets |
 | [contracts](../contracts) | the tests of the simulator and of the pipeline | both sides agree on the messages |
 | [scenario.py](../data_synthesizer/src/data_synthesizer/scenario.py) | simulator, its JSON Schema | the page and a file mean the same change |
-| [web_kit](../web_kit) | Model watch | a second web app will look and work the same |
+| [web_kit](../web_kit) | Model watch, Case desk | both look and work the same |
 
-The services share no process and no memory. They meet in Kafka, in PostgreSQL, in the Delta table, and in the four HTTP interfaces above.
+The services share no process and no memory. They meet in Kafka, in PostgreSQL, in the Delta table, and in the HTTP interfaces above.
 
 ## References
 
