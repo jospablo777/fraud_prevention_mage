@@ -33,7 +33,7 @@ class Level:
     """The lowest probability of the level."""
 
 
-# From 50% on, fraud is more likely than not. Below 5% are 997 of 1,000 payments.
+# From 50% on, fraud is more likely than not. Below 5% are 998 of 1,000 payments.
 LEVELS = (Level("low", 0.0), Level("medium", 0.05), Level("high", 0.5))
 
 

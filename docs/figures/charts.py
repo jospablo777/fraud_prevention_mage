@@ -338,7 +338,7 @@ def curves(theme: Theme) -> Figure:
         middle = (edges[:-1] + edges[1:]) / 2
         steps = np.array(points)[np.searchsorted(cuts, middle, side="right")]
         axes.axhline(0, color=theme.axis, lw=1.2)
-        for sign, color in ((1, theme.orange), (-1, theme.blue)):
+        for sign, color in ((1, theme.red), (-1, theme.green)):
             shade = np.where(steps * sign > 0, steps, 0)
             axes.stairs(shade, edges, fill=True, color=color, alpha=0.45, lw=0)
         axes.stairs(steps, edges, baseline=None, color=theme.ink, lw=1.4)

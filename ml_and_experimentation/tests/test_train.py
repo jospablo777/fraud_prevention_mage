@@ -6,6 +6,7 @@ from conftest import BANK, DAYS
 
 from data_synthesizer.simulation import Simulation
 from fraud_ml import train
+from fraud_ml.costs import CostPolicy
 from fraud_ml.history import pick
 
 
@@ -32,6 +33,20 @@ def test_a_higher_review_cost_gives_fewer_alerts(test_days) -> None:
     alerts = [result["alerts_per_day"] for result in results]
     assert alerts == sorted(alerts, reverse=True)
     assert all(0 <= result["euros_stopped"] <= 1 for result in results)
+
+
+def test_the_levels_hold_every_payment_once(test_days) -> None:
+    probability = np.where(test_days.is_fraud, 0.7, 0.001)
+    probability[:10] = 0.05
+    levels = train.by_level(test_days, probability, CostPolicy())
+    assert sum(level["payments"] for level in levels.values()) == len(test_days)
+    assert sum(level["fraud"] for level in levels.values()) == test_days.is_fraud.sum()
+    assert levels["medium"]["payments"] == 10
+    assert levels["high"]["payments"] == levels["high"]["fraud"]
+    # At 0.1% only payments above 4,975 euros are worth a review of 5 euros.
+    assert levels["low"]["alerts"] == (test_days.amount[probability == 0.001] > 4975).sum()
+    assert levels["low"]["caught"] == levels["low"]["euros_saved"] == 0
+    assert all(one["euros_for_reviews"] == 5 * one["alerts"] for one in levels.values())
 
 
 def test_every_payment_is_counted_once_in_each_split(test_days) -> None:

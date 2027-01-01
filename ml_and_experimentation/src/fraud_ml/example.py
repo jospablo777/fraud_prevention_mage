@@ -16,6 +16,7 @@ from fraud_ml.history import REPLAY
 from fraud_ml.paths import REPORTS
 from fraud_prevention_pipeline.explanations import sentence
 from fraud_prevention_pipeline.features import observe
+from fraud_prevention_pipeline.risk import percentage_points
 from fraud_prevention_pipeline.scorecard import current
 
 # On day 50, in the second of the two test weeks, somebody buys with the number of this card.
@@ -49,13 +50,18 @@ def follow(card: int, day: int, **parameters: Any) -> dict[str, Any]:
                 | {"probability": round(probability, 6)}
             )
         elif scheme != GENUINE:
-            by_feature = model.by_feature(points)[0].round(3).tolist()
+            exact = model.by_feature(points)[0]
+            by_feature = dict(zip(model.features, exact.tolist(), strict=True))
+            in_percent = percentage_points(model.base, by_feature)
             attack.append(
                 {
                     "scheme": SCHEMES[scheme].name,
                     "payment": payment,
                     "features": features,
-                    "points": dict(zip(model.features, by_feature, strict=True)),
+                    "points": dict(zip(model.features, exact.round(3).tolist(), strict=True)),
+                    "percentage_points": {
+                        name: round(value, 2) for name, value in in_percent.items()
+                    },
                     "sentences": {name: sentence(name, seen) for name in model.features},
                     "probability": round(probability, 6),
                     "expected_loss": round(probability * (payment["amount"] + model.fraud_fee), 2),

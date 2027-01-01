@@ -31,6 +31,7 @@ from fraud_ml.recipes import (
 )
 from fraud_prevention_pipeline.blocks import block
 from fraud_prevention_pipeline.features import FEATURES
+from fraud_prevention_pipeline.risk import LEVELS
 from fraud_prevention_pipeline.scorecard import Scorecard
 
 VERSION = "2.0.0"
@@ -81,6 +82,7 @@ def train() -> None:
     probability = predict(test.rows)
     alerts = policy.alerts(probability, test.amount)
     report |= {
+        "levels": by_level(test, probability, policy),
         "schemes": by_scheme(test, alerts),
         "card_ages": false_alerts(card_ages(test), test, alerts),
         "places": false_alerts(places(simulation, test), test, alerts),
@@ -129,6 +131,29 @@ def measure(predict: Predict, validation: Days, test: Days, policy: CostPolicy) 
         "reliability": reliability(test.is_fraud, probability),
         "precision_recall": curve(test.is_fraud, probability),
     }
+
+
+def by_level(test: Days, probability: np.ndarray, policy: CostPolicy) -> dict[str, dict[str, int]]:
+    """Payments, frauds and alerts for each of the three levels that people see.
+
+    `caught` are the frauds with an alert. An alert pays off at every level, so the euros that
+    the caught ones would have cost should exceed those of the reviews.
+    """
+    alerts = policy.alerts(probability, test.amount)
+    place = np.digitize(probability, [level.start for level in LEVELS[1:]])
+    found = {}
+    for number, level in enumerate(LEVELS):
+        here = place == number
+        caught = here & alerts & test.is_fraud
+        found[level.name] = {
+            "payments": int(here.sum()),
+            "fraud": int((here & test.is_fraud).sum()),
+            "alerts": int((here & alerts).sum()),
+            "caught": int(caught.sum()),
+            "euros_saved": round(float((test.amount[caught] + policy.fraud_fee).sum())),
+            "euros_for_reviews": round(float((here & alerts).sum() * policy.review_cost)),
+        }
+    return found
 
 
 def label_quality(training: Days, test: Days, reviewed: np.ndarray) -> dict[str, float]:

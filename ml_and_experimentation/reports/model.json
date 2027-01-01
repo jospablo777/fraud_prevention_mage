@@ -1657,6 +1657,32 @@
       }
     }
   },
+  "levels": {
+    "low": {
+      "payments": 656179,
+      "fraud": 208,
+      "alerts": 980,
+      "caught": 25,
+      "euros_saved": 13110,
+      "euros_for_reviews": 4900
+    },
+    "medium": {
+      "payments": 962,
+      "fraud": 216,
+      "alerts": 651,
+      "caught": 173,
+      "euros_saved": 38537,
+      "euros_for_reviews": 3255
+    },
+    "high": {
+      "payments": 677,
+      "fraud": 644,
+      "alerts": 677,
+      "caught": 644,
+      "euros_saved": 104245,
+      "euros_for_reviews": 3385
+    }
+  },
   "schemes": [
     {
       "scheme": "card_testing",

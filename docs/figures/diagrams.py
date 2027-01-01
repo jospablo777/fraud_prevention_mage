@@ -9,7 +9,7 @@ import json
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from itertools import pairwise
-from math import exp, log, log10
+from math import exp, log10
 from pathlib import Path
 from random import Random
 
@@ -497,25 +497,26 @@ def payment(theme: Theme) -> Drawing:
 
     d.card(20, 386, 890, 404)
     d.symbol("scales", 36, 398, 42, orange)
-    d.text(90, 426, "Each feature brings points", size=20, bold=True)
-    _points(d, story, step, (560, 452, 300, 304))
+    d.text(90, 426, "Each feature raises or lowers the probability", size=20, bold=True)
+    _shares(d, step, (600, 462, 232, 290))
     d.arrow((910, 588), (954, 588), color=orange)
 
     d.card(960, 386, 260, 404)
     d.symbol("bell-ringing", 976, 398, 42, orange)
     d.text(1030, 426, "The alert", size=20, bold=True)
-    d.text(984, 490, f"{step['probability']:.1%}", size=38, bold=True)
-    d.text(984, 516, "probability of fraud", size=16, soft=True)
-    d.text(984, 576, f"€{step['expected_loss']:,.2f}", size=30, bold=True)
-    d.text(984, 602, "expected loss", size=16, soft=True)
-    d.rule((984, 626), (1196, 626))
+    _light(d, 984, 458, step["probability"])
+    d.text(1024, 492, f"{step['probability']:.1%}", size=38, bold=True)
+    d.text(1024, 518, "probability of fraud", size=16, soft=True)
+    d.text(984, 578, f"€{step['expected_loss']:,.2f}", size=30, bold=True)
+    d.text(984, 604, "expected loss", size=16, soft=True)
+    d.rule((984, 628), (1196, 628))
     rest = [
         f"A review costs €{story['review_cost']:.0f}, so",
         "an analyst gets this case,",
-        "with the points and the",
+        "with all features and the",
         "three strongest reasons.",
     ]
-    d.lines(984, 656, rest, size=17)
+    d.lines(984, 658, rest, size=17)
     return d
 
 
@@ -548,39 +549,40 @@ def _past(d: Drawing, story: dict, box: tuple[float, float, float, float]) -> No
     d.text(x - 14, y + 6, "this payment", size=15, anchor="end", halo=True)
 
 
-def _points(d: Drawing, story: dict, step: dict, box: tuple[float, float, float, float]) -> None:
-    """The points of the strongest features as steps from the start to the final score."""
+def _shares(d: Drawing, step: dict, box: tuple[float, float, float, float]) -> None:
+    """The percentage points of the strongest features, to both sides of zero."""
     left, top, width, height = box
-    theme, points = d.theme, step["points"]
+    theme, points = d.theme, step["percentage_points"]
     strongest = sorted(points, key=lambda name: -abs(points[name]))[:9]
-    rest = sum(value for name, value in points.items() if name not in strongest)
     rows = [(name, step["sentences"][name], points[name]) for name in strongest]
+    rows.sort(key=lambda row: -row[2])
+    rest = sum(value for name, value in points.items() if name not in strongest)
     rows.append((f"{len(points) - len(strongest)} others", "", rest))
 
-    low, high = story["base"] - 0.6, story["base"] + sum(points.values()) + 1.4
-
-    def x(score: float) -> float:
-        return left + width * (score - low) / (high - low)
-
-    line = height / len(rows)
-    for share, text in ((0.001, "0.1%"), (0.1, "10%"), (0.9, "90%"), (0.999, "99.9%")):
-        across = x(log(share / (1 - share)))
-        d.rule((across, top), (across, top + height))
-        d.text(across, top + height + 20, text, size=14, soft=True, anchor="middle")
-    d.text(226, top + height + 20, "Probability of fraud after each step", size=14, soft=True)
-    score = story["base"]
+    low, high = min(value for *_, value in rows), max(value for *_, value in rows)
+    zero, line = left - width * min(low, 0) / (high - low), height / len(rows)
+    d.rule((zero, top), (zero, top + height))
+    d.text(zero - 10, top - 10, "lowers", size=14, soft=True, anchor="end")
+    d.text(zero + 10, top - 10, "raises", size=14, soft=True)
     for row, (name, sentence, value) in enumerate(rows):
         middle = top + (row + 0.5) * line
+        length = width * abs(value) / (high - low)
         d.text(44, middle + 5, name, size=15, mono=True)
         d.text(226, middle + 5, sentence, size=15, soft=True)
-        begin, end = sorted((x(score), x(score + value)))
-        d.bar(begin, middle - 8, max(end - begin, 2), 16, theme.orange if value > 0 else theme.blue)
-        d.text(end + 6, middle + 5, f"{value:+.1f}", size=14, halo=True)
-        score += value
-    loss = step["payment"]["amount"] + story["fraud_fee"]
-    limit = x(log(story["review_cost"] / (loss - story["review_cost"])))
-    d.rule((limit, top - 6), (limit, top + height), dashed=True)
-    d.text(limit, top - 12, "alerts start here", size=14, anchor="middle")
+        color = theme.red if value > 0 else theme.green
+        d.bar(zero if value > 0 else zero - length, middle - 8, max(length, 2), 16, color)
+        shown = f"{value:+.1f}".replace("-", "\N{MINUS SIGN}")
+        d.text(884, middle + 5, shown, size=15, anchor="end")
+    total = f"The percentage points of all {len(points)} features add up to the probability."
+    d.text(226, top + height + 22, total, size=14, soft=True)
+
+
+def _light(d: Drawing, x: float, y: float, probability: float) -> None:
+    """A traffic light with the lamp of the level that the dashboard shows."""
+    d.bar(x, y, 26, 66, "#2b313b", radius=13)
+    lit = 0 if probability >= 0.5 else 1 if probability >= 0.05 else 2
+    for place, color in enumerate((d.theme.red, d.theme.amber, d.theme.green)):
+        d.dot(x + 13, y + 14 + 19 * place, 7.5, color if place == lit else "#565e6a")
 
 
 def _fit(points: Sequence[Point], box: tuple[float, float, float, float]) -> list[Point]:
