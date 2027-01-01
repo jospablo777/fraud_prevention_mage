@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: Silence
+story: Most reports of fraud never reach the records of the bank.
+task: Fewer reports arrive. Is there less fraud, or do you no longer hear of it?
+answer: >-
+  This is trouble with the labels. Reports fall by the same factor with and without an alert,
+  while the scores stay as they were. If fraudsters had left, the scorecard would raise fewer
+  alerts too. A training on these days would learn that fraud is rare, so wait with it.
+skip_days: 10
+changes:
+  - kind: lost_reports
+    first_day: 3

@@ -2,6 +2,11 @@ name: score_payments
 uuid: score_payments
 description: Compare each payment with the past of its card, score it and explain the alerts
 type: streaming
+# A batch that failed must not run again behind a later one, because the memory of the stream has
+# seen the later payments by then. So the stream stops at the first failure, and compose.yaml
+# says how it goes on.
+retry_config:
+  retries: 0
 blocks:
   - uuid: payments
     name: payments

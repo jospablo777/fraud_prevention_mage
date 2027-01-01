@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG PYTHON=3.14.11
+ARG PYTHON=3.12.16
 
 FROM python:${PYTHON}-slim-trixie AS build
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/

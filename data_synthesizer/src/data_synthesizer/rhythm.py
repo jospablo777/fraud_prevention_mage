@@ -44,7 +44,11 @@ class Rhythm:
         return cls(np.interp(seconds, middle, quarters, period=86_400))
 
     def with_bursts(self, seed: int, day: int, deviation: float, memory: float) -> Rhythm:
-        """The rate of one day, with an Ornstein-Uhlenbeck process on top."""
+        """The rate of one day, with an Ornstein-Uhlenbeck process on top.
+
+        Uhlenbeck and Ornstein (1930), On the Theory of the Brownian Motion,
+        https://doi.org/10.1103/PhysRev.36.823
+        """
         keep = np.exp(-STEP_SECONDS / memory)
         noise = draws(seed, Purpose.BURSTS, day).standard_normal(STEPS) * deviation
         noise[1:] *= np.sqrt(1 - keep**2)

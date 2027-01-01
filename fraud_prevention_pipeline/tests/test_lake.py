@@ -1,3 +1,7 @@
+import os
+import time
+from pathlib import Path
+
 import polars as pl
 import pytest
 from deltalake import DeltaTable, write_deltalake
@@ -41,11 +45,35 @@ def test_running_twice_changes_nothing(table) -> None:
 
 
 def test_a_payment_from_the_far_future_does_not_empty_the_lake(table) -> None:
-    """Days are counted, so one wrong date costs one day of history."""
     frame = pl.DataFrame({"payment_id": ["odd"], "event_date": ["2999-01-01"]})
     write_deltalake(table, frame, mode="append", partition_by=["event_date"])
     lake.maintain(table, keep_days=3)
-    assert set(pl.read_delta(table)["event_date"]) == {"2026-01-09", "2026-01-10", "2999-01-01"}
+    left = {f"2026-01-{day:02d}" for day in (8, 9, 10)}
+    assert set(pl.read_delta(table)["event_date"]) == left | {"2999-01-01"}
+
+
+def test_the_log_forgets_what_no_reader_needs(table) -> None:
+    """Each run leaves a checkpoint, and the log begins at the newest one older than an hour."""
+    log, paused = Path(table, "_delta_log"), DeltaTable(table)
+    for run in range(6):
+        write_deltalake(
+            table,
+            pl.DataFrame({"payment_id": [f"late-{run}"], "event_date": ["2026-01-10"]}),
+            mode="append",
+        )
+        lake.maintain(table, keep_days=4)
+        for file in log.iterdir():  # twenty-five minutes pass
+            os.utime(file, (time.time(), file.stat().st_mtime - 1500))
+    checkpoints = sorted(log.glob("*.checkpoint.parquet"))
+    assert len(checkpoints) == 4
+    assert min(log.glob("*.json")).stem == checkpoints[0].name.split(".")[0]
+    assert len(pl.read_delta(table)) == 46
+    # The stream looks for the newest version before it writes, also after a pause.
+    paused.update_incremental()
+    write_deltalake(
+        paused, pl.DataFrame({"payment_id": ["next"], "event_date": ["2026-01-10"]}), mode="append"
+    )
+    assert len(pl.read_delta(table)) == 47
 
 
 def test_a_missing_table_is_fine(tmp_path) -> None:

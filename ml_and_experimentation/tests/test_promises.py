@@ -1,7 +1,7 @@
 """What the simulator and the streams count on from each other."""
 
 from data_synthesizer.settings import Settings
-from fraud_ml.blocks import block
+from fraud_prevention_pipeline.blocks import block
 
 HOUR = 3_600_000
 

@@ -1,0 +1,42 @@
+name: set_reference
+uuid: set_reference
+description: Keep the days on which the scorecard was tested, and fit the monitors on them
+type: python
+blocks:
+  - {uuid: reference_days, name: reference_days, type: data_loader, language: python, upstream_blocks: []}
+  - uuid: reference_payments
+    name: reference_payments
+    type: data_loader
+    language: python
+    upstream_blocks: [reference_days]
+  - uuid: usual_reports
+    name: usual_reports
+    type: data_loader
+    language: python
+    upstream_blocks: [reference_days]
+  - uuid: fit_monitors
+    name: fit_monitors
+    type: transformer
+    language: python
+    upstream_blocks: [reference_payments, usual_reports]  # the condition below needs both
+  - uuid: describe_reference
+    name: describe_reference
+    type: transformer
+    language: python
+    upstream_blocks: [reference_payments, fit_monitors]
+  - uuid: save_reference
+    name: save_reference
+    type: data_exporter
+    language: python
+    upstream_blocks: [reference_payments, usual_reports, describe_reference]
+conditionals:
+  - uuid: reference_is_missing
+    name: reference_is_missing
+    type: conditional
+    language: python
+    upstream_blocks: [reference_payments, usual_reports]
+  - uuid: enough_fraud_is_known
+    name: enough_fraud_is_known
+    type: conditional
+    language: python
+    upstream_blocks: [fit_monitors]

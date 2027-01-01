@@ -3,6 +3,12 @@
 The score of a payment is a sum: points for the value of each feature, and points for a few
 pairs of features that say more together. `fraud_ml` fits the tables. This module reads them,
 so the parts of the sum are the explanation of the score.
+
+Sources of this kind of model:
+  Lou et al. (2013), Accurate Intelligible Models with Pairwise Interactions,
+      https://doi.org/10.1145/2487575.2487579
+  Nori et al. (2019), InterpretML: A Unified Framework for Machine Learning Interpretability,
+      https://arxiv.org/abs/1909.09223
 """
 
 from __future__ import annotations
@@ -16,7 +22,9 @@ from typing import Any, Self
 
 import numpy as np
 
-PATH = Path(__file__).with_name("models") / "scorecard.json"
+MODELS = Path(__file__).with_name("models")
+PATH = MODELS / "scorecard.json"
+VERSIONS = MODELS / "versions.npz"
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +67,10 @@ class Term:
     def name(self) -> str:
         return " and ".join(axis.feature for axis in self.axes)
 
+    def of(self, columns: Mapping[str, Any]) -> np.ndarray:
+        """The points of each payment."""
+        return self.points[tuple(axis.places(columns[axis.feature]) for axis in self.axes)]
+
 
 class Scorecard:
     def __init__(self, card: Mapping[str, Any]) -> None:
@@ -67,10 +79,18 @@ class Scorecard:
         self.review_cost: float = card["policy"]["review_cost"]
         self.fraud_fee: float = card["policy"]["fraud_fee"]
         self.features: tuple[str, ...] = tuple(card["features"])
+        # Empty while a training is at work: the test comes after the scorecard.
+        self.tested_on: dict[str, Any] = card.get("tested_on", {})
         self.terms = tuple(
             Term(tuple(map(_axis, term["axes"])), np.array(term["points"]))
             for term in card["terms"]
         )
+        # The part of the payments in each place of a feature's own table, for `up_to`.
+        self._shares = {
+            term["axes"][0]["feature"]: (own.axes[0], np.array(term["axes"][0].get("shares", ())))
+            for term, own in zip(card["terms"], self.terms, strict=True)
+            if len(own.axes) == 1
+        }
         # A pair gives half of its points to each of its features.
         self._share = np.array(
             [
@@ -93,24 +113,67 @@ class Scorecard:
 
         Takes a list of payments, or the features as columns for many of them at once.
         """
+        columns = self.columns(payments)
+        return np.column_stack([term.of(columns) for term in self.terms])
+
+    def columns(
+        self, payments: Sequence[Mapping[str, Any]] | Mapping[str, np.ndarray]
+    ) -> Mapping[str, Any]:
         if isinstance(payments, Mapping):
-            columns = payments
-        else:
-            columns = {name: [payment[name] for payment in payments] for name in self.features}
-        return np.column_stack(
-            [
-                term.points[tuple(axis.places(columns[axis.feature]) for axis in term.axes)]
-                for term in self.terms
-            ]
-        )
+            return payments
+        return {name: [payment[name] for payment in payments] for name in self.features}
 
     def probability(self, points: np.ndarray) -> np.ndarray:
         """Of fraud. The points are log-odds that add up to those of the payment."""
         return 1 / (1 + np.exp(-(self.base + points.sum(axis=1))))
 
+    def up_to(self, feature: str, values: np.ndarray) -> np.ndarray:
+        """The part of the usual payments whose value is in the range of this one, or lower."""
+        axis, shares = self._shares[feature]
+        return np.cumsum(shares)[axis.places(values)]
+
     def by_feature(self, points: np.ndarray) -> np.ndarray:
         """The same points per feature. Each row keeps its sum."""
         return points @ self._share
+
+
+class Versions:
+    """The eight models whose mean is the scorecard.
+
+    Each was fitted on another sample of the training payments. Where they give a payment
+    different levels, its score is near a limit or depends on few payments of the training.
+    The library calls them outer bags:
+    https://interpret.ml/docs/python/api/ExplainableBoostingClassifier.html
+    """
+
+    def __init__(self, card: Scorecard, arrays: Mapping[str, np.ndarray]) -> None:
+        if (version := str(arrays["version"])) != card.version:
+            raise ValueError(f"Versions of the scorecard {version}, but it is {card.version}")
+        self.card = card
+        self.base = arrays["base"]
+        self.tables: list[tuple[tuple[Axis, ...], np.ndarray]] = []
+        for number, term in enumerate(card.terms):
+            axes = term.axes
+            # The scorecard joins neighboring ranges with equal points. Here they can differ.
+            if (cuts := arrays.get(f"cuts_{number}")) is not None:
+                axes = (Axis(axes[0].feature, cuts),)
+            self.tables.append((axes, arrays[f"thousandths_{number}"] / 1000))
+
+    @classmethod
+    def load(cls, path: Path = VERSIONS) -> Self:
+        with np.load(path, allow_pickle=False) as arrays:
+            return cls(current(), dict(arrays))
+
+    def probability(
+        self, payments: Sequence[Mapping[str, Any]] | Mapping[str, np.ndarray]
+    ) -> np.ndarray:
+        """Of fraud, with a row per payment and a column per version."""
+        columns = self.card.columns(payments)
+        sums = self.base
+        for axes, points in self.tables:
+            places = tuple(axis.places(columns[axis.feature]) for axis in axes)
+            sums = sums + points[:, *places].T
+        return 1 / (1 + np.exp(-sums))
 
 
 @cache

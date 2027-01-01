@@ -6,5 +6,5 @@ uv.lock linguist-generated
 docs/images/**/*.svg linguist-generated
 ml_and_experimentation/reports/*.json linguist-generated
 benchmarks/results/*.json linguist-generated
-fraud_prevention_pipeline/models/scorecard.json linguist-generated
+fraud_prevention_pipeline/models/*.json linguist-generated
 *.ipynb linguist-documentation

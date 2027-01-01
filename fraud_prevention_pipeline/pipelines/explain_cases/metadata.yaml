@@ -1,0 +1,27 @@
+name: explain_cases
+uuid: explain_cases
+description: Ask the other models and the closed cases about each new alert
+type: python
+variables:
+  most_cases: 4000
+variable_types:
+  most_cases: integer
+blocks:
+  - {uuid: alerts_to_explain, name: alerts_to_explain, type: data_loader, language: python, upstream_blocks: []}
+  - {uuid: closed_cases, name: closed_cases, type: data_loader, language: python, upstream_blocks: [alerts_to_explain]}
+  - {uuid: label_unusual, name: label_unusual, type: transformer, language: python, upstream_blocks: [alerts_to_explain]}
+  - {uuid: ask_second_opinion, name: ask_second_opinion, type: transformer, language: python, upstream_blocks: [alerts_to_explain]}
+  - {uuid: ask_versions, name: ask_versions, type: transformer, language: python, upstream_blocks: [alerts_to_explain]}
+  - {uuid: find_similar, name: find_similar, type: transformer, language: python, upstream_blocks: [alerts_to_explain, closed_cases]}
+  - {uuid: match_pattern, name: match_pattern, type: transformer, language: python, upstream_blocks: [alerts_to_explain]}
+  - uuid: save_cases
+    name: save_cases
+    type: data_exporter
+    language: python
+    upstream_blocks: [alerts_to_explain, label_unusual, ask_second_opinion, ask_versions, find_similar, match_pattern]
+conditionals:
+  - uuid: an_alert_waits
+    name: an_alert_waits
+    type: conditional
+    language: python
+    upstream_blocks: [closed_cases, label_unusual, ask_second_opinion, ask_versions, match_pattern]

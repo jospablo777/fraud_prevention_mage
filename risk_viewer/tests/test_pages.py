@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+import re
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import psycopg
 import pyarrow as pa
 import pytest
@@ -15,10 +16,12 @@ from conftest import NOW, scored_payment
 from streamlit.testing.v1 import AppTest
 
 import risk_viewer
+from fraud_prevention_pipeline import risk
 from fraud_prevention_pipeline.scorecard import current
-from risk_viewer import cases, shared, tables
+from risk_viewer import cases, charts, shared, tables
 from risk_viewer.lake import Lake
-from risk_viewer.services import ScoringService, Simulator
+from risk_viewer.panels import CELL
+from risk_viewer.services import ScoringService
 
 RULE = {"cards": 6, "payments": 6, "device_id": "device-1", "first_at": "2026-03-02T11:00:00.000Z"}
 
@@ -42,7 +45,7 @@ def flagged(minute: int, loss: float, detectors: str, **outcome: Any) -> dict[st
 
 
 @pytest.fixture
-def world(monkeypatch, lake, reports, scoring_server, simulator_server) -> dict[str, Any]:
+def world(monkeypatch, lake, reports, scoring_server) -> dict[str, Any]:
     """The pages see one open case of each detector and two that are closed."""
     decisions: list[tuple] = []
     found = [
@@ -52,25 +55,26 @@ def world(monkeypatch, lake, reports, scoring_server, simulator_server) -> dict[
         flagged(7, 2.1, "card_testing"),
     ]
 
-    def queue(*, only_open: bool = True, detector: str = "", limit: int = 200) -> list[dict]:
+    def queue(
+        *, only_open: bool = True, detector: str = "", order: str = "level", limit: int = 200
+    ) -> list[dict]:
         rows = [row for row in found if detector in row["detectors"]]
+        rows = rows[::-1] if order == "newest" else rows
         return [row for row in rows if row["is_open"] or not only_open][:limit]
 
     per_hour = [{"time": "2026-03-02T11:00:00", "detector": "model", "alerts": 3}]
-    flags = pa.table({"payment_id": ["p-0", "p-60"], "detector": ["card_testing", "model"]})
     monkeypatch.setattr(cases, "queue", queue)
     monkeypatch.setattr(cases, "open_cases", lambda: {"cases": 2, "expected": 64.6})
     monkeypatch.setattr(cases, "alerts_per_hour", lambda _: per_hour)
-    monkeypatch.setattr(cases, "alerts", lambda: flags)
+    monkeypatch.setattr(cases, "verdict", lambda: {"day": date(2026, 3, 1), "findings": []})
     monkeypatch.setattr(cases, "decide", lambda *decision: decisions.append(decision))
     monkeypatch.setattr(shared, "reports", lambda: reports)
     monkeypatch.setattr(shared, "lake", lambda: lake)
     scoring = ScoringService("http://test", "secret", scoring_server.transport)
-    simulator = Simulator("http://test", simulator_server.transport)
     monkeypatch.setattr(shared, "scoring_service", lambda: scoring)
-    monkeypatch.setattr(shared, "simulator", lambda: simulator)
-    shared.review_cost.clear()
-    return {"scoring": scoring_server, "simulator": simulator_server, "decisions": decisions}
+    for cached in (shared.review_cost, shared.fraud_by_level, shared.closest):
+        cached.clear()
+    return {"scoring": scoring_server, "decisions": decisions, "found": found}
 
 
 def show(name: str) -> None:
@@ -91,6 +95,14 @@ def metrics(app: AppTest) -> dict[str, str]:
 
 def words(app: AppTest) -> str:
     return " ".join(part.value for part in [*app.markdown, *app.caption])
+
+
+def panels(app: AppTest) -> str:
+    """The text of the panels, without the style sheet."""
+    html = " ".join(part.proto.body for part in app.get("html"))
+    return " ".join(
+        re.sub(r"<[^>]+>", " ", re.sub(r"<style>.*?</style>", "", html, flags=re.S)).split()
+    )
 
 
 def button(app: AppTest, label: str):
@@ -131,6 +143,65 @@ def test_the_queue_shows_open_cases_first() -> None:
     ]
     app.segmented_control[1].set_value("Card testing rule").run()
     assert app.dataframe[0].value["expected_loss"].tolist() == [62.5, 2.1]
+    app.selectbox[0].set_value("Newest").run()
+    assert app.dataframe[0].value["expected_loss"].tolist() == [2.1, 62.5]
+
+
+@pytest.mark.usefixtures("world")
+def test_a_case_can_be_opened_in_the_case_desk() -> None:
+    app = open_page("review")
+    [link] = [one.proto for one in app.get("link_button")]
+    assert (link.label, link.url) == ("Open in the Case desk", "http://127.0.0.1:8503/?case=p-0")
+
+
+@pytest.mark.usefixtures("world")
+def test_a_case_shows_its_probability_and_where_it_comes_from() -> None:
+    """The points of an alert are rounded. Their sum is the stored probability all the same."""
+    said = panels(open_page("review"))
+    assert "60.0% High probability of fraud" in said
+    assert "Of the 100 payments with the closest probability, 50 were reported as fraud" in said
+    assert "← lowers raises → Percentage points" in said
+
+
+def test_the_points_of_an_alert_sum_to_its_probability(monkeypatch) -> None:
+    """An alert keeps three decimals of each point, and 17 of them can miss the last digit."""
+    shown: list[str] = []
+    monkeypatch.setattr(shared.st, "html", shown.append)
+    monkeypatch.setattr(shared.st, "caption", lambda _: None)
+    evidence = shared.explain(scored_payment(0))
+    exact = risk.chance(evidence["base"] + sum(evidence["points"].values())) / 100
+    rough = evidence | {"points": {name: round(p, 3) for name, p in evidence["points"].items()}}
+    shared.reasons(rough, exact, 5.0, "")
+    shared.reasons(evidence, exact, 5.0, "")
+    assert shown[0].split("= <b>")[1] == shown[1].split("= <b>")[1]
+
+
+@pytest.mark.parametrize("probability", [0.0, 1.0])
+def test_a_rounded_probability_has_reasons_too(monkeypatch, probability) -> None:
+    shown: list[str] = []
+    monkeypatch.setattr(shared.st, "html", shown.append)
+    monkeypatch.setattr(shared.st, "caption", lambda _: None)
+    shared.reasons(shared.explain(scored_payment(0)), probability, 5.0, "")
+    assert shown
+
+
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize(
+    ("page", "hint"),
+    [("review", "computes what another value would change"), ("scorecard", "Change a value")],
+)
+def test_the_bars_are_no_forecast_and_the_page_says_so(page: str, hint: str) -> None:
+    said = words(open_page(page))
+    assert said.count("The bars describe this payment as it is.") == 1
+    assert hint in said
+
+
+@pytest.mark.usefixtures("world")
+def test_the_queue_names_and_colors_each_probability() -> None:
+    styler = open_page("review").dataframe[0].proto.arrow_data.styler
+    assert styler.styles.count(charts.LIGHT.tint(risk.level(0.6), CELL)) == 1
+    shown = pa.ipc.open_stream(styler.display_values).read_all().to_pylist()
+    assert [row["fraud_probability"] for row in shown] == ["60.0% high", "0.04% low"]
 
 
 @pytest.mark.usefixtures("world")
@@ -148,6 +219,70 @@ def test_a_decision_needs_a_name(world) -> None:
     button(app, "Fraud").click().run()
     assert not app.exception
     assert world["decisions"] == [("p-0", "fraud", "ana", "called them")]
+
+
+def shown_case(app: AppTest) -> str:
+    """The payment under the table, by the address of its button."""
+    [link] = [one.proto for one in app.get("link_button")]
+    return link.url.split("case=")[1]
+
+
+def test_a_new_alert_leaves_the_case_on_the_screen(world) -> None:
+    """It may come first in the list while somebody writes a note about another one."""
+    app = open_page("review")
+    app.text_input("analyst").set_value("ana").run()
+    next(box for box in app.text_input if box.label == "Note").set_value("called them").run()
+    world["found"].insert(0, flagged(180, 900.0, "model"))
+    button(app, "Genuine").click().run()
+    assert not app.exception
+    assert world["decisions"] == [("p-0", "genuine", "ana", "called them")]
+    assert app.dataframe[0].value["expected_loss"].tolist() == [900.0, 62.5, 2.1]
+    assert shown_case(app) == "p-0"
+    assert app.session_state["queue"]["selection"]["rows"] == [1]
+
+
+def test_a_decided_case_makes_room_for_the_first(world) -> None:
+    app = open_page("review")
+    world["found"][2]["is_open"] = False
+    app.run()
+    assert shown_case(app) == "p-7"
+
+
+def test_another_list_begins_with_its_first_case(world) -> None:
+    app = open_page("review")
+    app.selectbox[0].set_value("Newest").run()
+    assert shown_case(app) == "p-7"
+    world["found"].append(flagged(180, 900.0, "model"))
+    app.run()
+    assert shown_case(app) == "p-7"
+
+
+def test_a_row_stands_for_the_payment_that_was_in_it(monkeypatch) -> None:
+    from risk_viewer.views import review
+
+    class Session(dict):
+        __getattr__ = dict.__getitem__
+
+    session = Session(queue={"selection": {"rows": [1]}})
+    monkeypatch.setattr(review.st, "session_state", session)
+    review.choose(["p-5", "p-6", "p-7"])
+    assert session["case"] == "p-6"
+    session["queue"] = {"selection": {"rows": []}}
+    review.choose(["p-5", "p-6", "p-7"])
+    assert session["case"] is None
+
+
+def test_a_decision_without_the_database_says_so(world, monkeypatch) -> None:
+    def refuse(*_: Any) -> None:
+        raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(cases, "decide", refuse)
+    app = open_page("review")
+    app.text_input("analyst").set_value("ana").run()
+    button(app, "Fraud").click().run()
+    assert not app.exception
+    assert "PostgreSQL did not answer" in app.error[0].value
+    assert world["decisions"] == []
 
 
 @pytest.mark.usefixtures("world")
@@ -179,10 +314,12 @@ def test_a_device_seen_once_needs_no_chart(monkeypatch) -> None:
 @pytest.mark.usefixtures("world")
 def test_scenarios_fill_the_form() -> None:
     app = open_page("scorecard")
-    assert app.success[0].value == "No alert"
+    assert "No alert: a review costs" in words(app)
+    assert "Low probability of fraud" in panels(app)
     app.pills[0].set_value("Stolen number").run()
     assert not app.exception
-    assert app.error[0].value == "Alert"
+    assert "Alert: the expected loss is higher" in words(app)
+    assert "High probability of fraud" in panels(app)
     assert app.number_input[0].value == 349
 
 
@@ -209,6 +346,22 @@ def test_health_measures_a_week_against_the_reports() -> None:
         assert app.metric[1].delta == f"{gap:+.1f} points against the test days"
 
 
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize(
+    ("severity", "shown"), [("alarm", "error"), ("watch", "warning"), (None, "info")]
+)
+def test_health_begins_with_the_verdict_of_the_monitor(monkeypatch, severity, shown) -> None:
+    assert "Sunday 1 March" in open_page("health").success[0].value
+    finding = {"severity": severity, "title": "Devices go missing", "text": "Since Monday."}
+    last = severity and {"day": date(2026, 3, 9), "findings": [finding]}
+    monkeypatch.setattr(cases, "verdict", lambda: last)
+    app = open_page("health")
+    [message] = app.get(shown)
+    assert ("Devices go missing" if severity else "not judged a day yet") in message.value
+    [link] = [one.proto for one in app.get("link_button")]
+    assert (link.label, link.url) == ("Model watch", "http://127.0.0.1:8502/")
+
+
 def test_review_cost_needs_a_reason(world) -> None:
     app = open_page("health")
     app.number_input[0].set_value(8.0)
@@ -224,24 +377,6 @@ def test_review_cost_needs_a_reason(world) -> None:
     assert app.dataframe[-1].value["Review cost"].tolist() == [8.0]
 
 
-def test_the_simulator_page_starts_an_incident(world) -> None:
-    app = open_page("simulator")
-    app.pills[0].set_value("number_leak").run()
-    button(app, "Start").click().run()
-    assert not app.exception
-    asked = {"kind": "number_leak", "attacks": 60, "minutes": 60}
-    assert world["simulator"].changes == [("POST", "/incidents", asked)]
-    button(app, "Pause").click().run()
-    assert world["simulator"].changes[-1][1] == "/stop"
-
-
-@pytest.mark.usefixtures("world")
-def test_the_truth_is_split_by_scheme() -> None:
-    app = open_page("simulator")
-    table = app.dataframe[-1].value.set_index("Scheme")
-    assert table["Reported so far"].to_dict() == {"stolen number": 0.0, "card testing": 100.0}
-
-
 @pytest.mark.usefixtures("world")
 def test_streams_page_shows_a_failure() -> None:
     app = open_page("streams")
@@ -251,24 +386,22 @@ def test_streams_page_shows_a_failure() -> None:
 
 
 @pytest.mark.usefixtures("world")
-@pytest.mark.parametrize("page", ["streams", "simulator"])
-def test_a_silent_service_is_named(monkeypatch, page: str) -> None:
-    def refuse(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("refused", request=request)
+def test_a_silent_service_is_named(monkeypatch) -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused", request=request)
 
-    silent = httpx.MockTransport(refuse)
+    silent = httpx2.MockTransport(refuse)
     monkeypatch.setattr(shared, "scoring_service", lambda: ScoringService("http://x", "", silent))
-    monkeypatch.setattr(shared, "simulator", lambda: Simulator("http://x", silent))
-    assert "did not answer" in open_page(page).error[0].value
+    assert "did not answer" in open_page("streams").error[0].value
 
 
 @pytest.mark.usefixtures("world")
-@pytest.mark.parametrize("page", ["overview", "review", "health", "simulator"])
+@pytest.mark.parametrize("page", ["overview", "review", "health"])
 def test_a_silent_database_is_named(monkeypatch, page: str) -> None:
     def refuse(*_: Any, **__: Any) -> None:
         raise psycopg.OperationalError("connection refused")
 
-    for name in ("open_cases", "queue", "alerts"):
+    for name in ("open_cases", "queue", "verdict"):
         monkeypatch.setattr(cases, name, refuse)
     monkeypatch.setattr(shared, "reports", refuse)
     assert "PostgreSQL did not answer" in open_page(page).error[0].value
@@ -290,7 +423,6 @@ def test_pages_wait_for_the_first_payments(monkeypatch, tmp_path) -> None:
         ("overview", "No scored payments yet"),
         ("health", "No scored payments yet"),
         ("review", "does not hold these payments"),
-        ("simulator", "No fraud of this day is scored yet"),
     ],
 )
 def test_pages_wait_while_the_table_is_empty(
@@ -302,7 +434,7 @@ def test_pages_wait_while_the_table_is_empty(
 
 @pytest.mark.usefixtures("world")
 @pytest.mark.parametrize("young_lake", ["first minutes", "new day"], indirect=True)
-@pytest.mark.parametrize("page", ["overview", "review", "health", "simulator"])
+@pytest.mark.parametrize("page", ["overview", "review", "health"])
 def test_pages_work_while_the_stream_starts(monkeypatch, young_lake: Lake, page: str) -> None:
     monkeypatch.setattr(shared, "lake", lambda: young_lake)
     monkeypatch.setattr(cases, "alerts_per_hour", lambda _: [])

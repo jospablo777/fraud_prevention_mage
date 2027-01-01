@@ -16,17 +16,36 @@ NAMES = {
     "payments_24h": "Payments in 24 hours",
     "small_payments_1h": "Small payments in an hour",
     "same_amount_1h": "Same amount in an hour",
-    "minutes_since_last": "Minutes since the last payment",
+    "minutes_since_last": "Time since the last payment",
     "travel_kmh": "Travel speed",
-    "shop_days": "Days with the shop",
-    "device_days": "Days with the device",
-    "country_days": "Days with the country",
+    "shop_days": "Time with the shop",
+    "device_days": "Time with the device",
+    "country_days": "Time with the country",
     "category_share": "Share of the category",
     "hour_share": "Share of the time of day",
     "history_days": "Age of the card's history",
     "channel": "Channel",
     "category": "Category",
 }
+
+# Details that tell the same story. People read six themes faster than 17 details, and related
+# details get misread one by one: Jullum et al. (2021), groupShapley: Efficient prediction
+# explanation with Shapley values for feature groups, https://arxiv.org/abs/2106.12228
+THEMES = {
+    "Amount": ("amount", "times_usual_amount", "spent_24h"),
+    "Pace": (
+        "payments_1h",
+        "payments_24h",
+        "small_payments_1h",
+        "same_amount_1h",
+        "minutes_since_last",
+    ),
+    "Place": ("travel_kmh", "country_days"),
+    "Shop and goods": ("shop_days", "category", "category_share"),
+    "Device and channel": ("device_days", "channel"),
+    "Time and history": ("hour_share", "history_days"),
+}
+THEME = {feature: theme for theme, features in THEMES.items() for feature in features}
 
 CHANNELS = {
     "chip": "The terminal read the chip",
@@ -91,6 +110,33 @@ def sentence(feature: str, payment: Mapping[str, Any]) -> str:
     raise ValueError(f"No sentence for {feature}")
 
 
+def value_text(feature: str, value: Any) -> str:
+    """A value with its unit, such as 3.2 times, 15 minutes or new."""
+    match feature:
+        case "amount" | "spent_24h":
+            return f"€{value:,.2f}" if value < 100 else f"€{value:,.0f}"
+        case "times_usual_amount":
+            return f"{value:.1f} times" if value >= 0.1 else f"{value:.2g} times"
+        case "minutes_since_last":
+            return "first payment" if value is None else _duration(value / 1440, MEMORY_DAYS * 99)
+        case "travel_kmh":
+            return "first payment" if value is None else f"{value:,.0f} km/h"
+        case "device_days" if value is None:
+            return "no device"
+        case "shop_days" | "device_days" | "country_days" | "history_days":
+            return "new" if value == 0 else _duration(value)
+        case "category_share" | "hour_share":
+            return f"{value:.0%}" if value >= 0.01 else f"{value:.1%}"
+        case "channel" | "category":
+            return plain(value)
+    return f"{value:,.0f}"
+
+
+def usual_amount(payment: Mapping[str, Any]) -> float:
+    """What the card usually pays, which `times_usual_amount` was measured against."""
+    return max(0.0, (1 + payment["amount"]) / max(payment["times_usual_amount"], 1e-3) - 1)
+
+
 def _count(number: int, noun: str, period: str) -> str:
     return f"{number} {noun}{'' if number == 1 else 's'} {period}"
 
@@ -101,9 +147,9 @@ def _relation(days: float, thing: str) -> str:
     return f"The card met {thing} {_duration(days)} ago"
 
 
-def _duration(days: float) -> str:
-    if days >= MEMORY_DAYS:
-        return f"{MEMORY_DAYS:.0f} days or more"
+def _duration(days: float, longest: float = MEMORY_DAYS) -> str:
+    if days >= longest:
+        return f"{longest:.0f} days or more"
     for size, unit in ((1.0, "day"), (1 / 24, "hour"), (1 / 1440, "minute")):
         if days >= size:
             return _count(round(days / size), unit, "").rstrip()

@@ -17,12 +17,12 @@ from data_synthesizer.payments import Payments
 from data_synthesizer.rhythm import day_start
 from data_synthesizer.simulation import Incident, Simulation
 from fraud_ml import paths
-from fraud_ml.blocks import block
 from fraud_ml.costs import CostPolicy
 from fraud_ml.evaluate import average_precision
 from fraud_ml.files import write_json
 from fraud_ml.history import REPLAY, TEST, TRAIN, USUAL, VALIDATION, Days, pick, table
 from fraud_ml.recipes import Predict, boosted_trees, read, thin
+from fraud_prevention_pipeline.blocks import block
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.scorecard import Scorecard
 
@@ -165,9 +165,14 @@ def _with_truth(days: Days) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
 
 
 def card_testing() -> list[dict[str, Any]]:
-    """The rule on devices with other limits, run with the code of the stream's block."""
+    """The rule on devices with other limits, run with the code of the stream's block.
+
+    `recall` counts all payments of bots. Some hide their device, and the rule cannot see
+    those. `recall_with_device` leaves them out.
+    """
     simulation = Simulation()
     payments = Payments.concat([simulation.payments(day) for day in TEST])
+    of_bots = int((payments.scheme == CARD_TESTING).sum())
     payments = payments[payments.device != 0]
     messages = [
         message | {"fraud_probability": 0.0, "expected_loss": 0.0, "model_version": ""}
@@ -179,7 +184,7 @@ def card_testing() -> list[dict[str, Any]]:
     rule = block("card_testing")
     for limit in CARD_LIMITS:
         rule.__globals__["CARDS"] = limit
-        alerts = rule(messages, state={}, timers={}, fired={})
+        alerts = rule(messages, state={}, timers={}, fired={}, watermark=0)
         flagged = np.isin(numbers, [alert["data"]["payment_id"] for alert in alerts])
         bots = np.unique(payments.device[tests])
         results.append(
@@ -187,7 +192,8 @@ def card_testing() -> list[dict[str, Any]]:
                 "cards": limit,
                 "alerts": int(flagged.sum()),
                 "precision": round(float(payments.is_fraud[flagged].mean()), 4),
-                "recall": round(float(flagged[tests].mean()), 4),
+                "recall": round(float(flagged[tests].sum() / of_bots), 4),
+                "recall_with_device": round(float(flagged[tests].mean()), 4),
                 "bots": len(bots),
                 "bots_found": int(np.isin(bots, payments.device[flagged]).sum()),
             }

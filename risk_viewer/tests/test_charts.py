@@ -31,8 +31,16 @@ def test_a_map_names_home_and_the_place_under_review() -> None:
     assert near["projection"]["type"] == "mercator"
 
 
-def test_a_waterfall_has_no_negative_zero() -> None:
-    steps = [("Online payment", 2.0), ("9 other features", -0.03)]
-    chart = charts.waterfall(-6.0, steps, None).to_dict()
-    shown = [row["shown"] for rows in chart["datasets"].values() for row in rows if "shown" in row]
-    assert [str(value) for value in shown] == ["2.0", "0.0"]
+def test_a_payment_has_the_shape_and_the_color_of_its_level() -> None:
+    facts = {"amount": 20.0, "category": "travel", "is_alert": False}
+    rows = [
+        {"payment_id": f"p-{number}", "fraud_probability": probability} | facts
+        for number, probability in enumerate((0.0004, 0.2, 0.98))
+    ]
+    chart = charts.timeline(rows, "p-2").to_dict()
+    drawn = next(iter(chart["datasets"].values()))
+    assert [row["risk"] for row in drawn] == ["Low", "Medium", "High"]
+    encoding = chart["layer"][0]["encoding"]
+    for channel in ("color", "shape"):
+        assert encoding[channel]["scale"]["domain"] == ["Low", "Medium", "High"]
+        assert len(set(encoding[channel]["scale"]["range"])) == 3

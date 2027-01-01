@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: Prices rise
+story: From the third day on, every purchase costs 40% more.
+task: Find the inputs that moved. Then decide whether the scorecard needs a new training.
+answer: >-
+  This is data drift. The amounts move above the limit on the first day, and the recall of the
+  scorecard stays the same. A new training would change little, so the finding is a watch and
+  no alarm.
+skip_days: 12
+changes:
+  - kind: price_rise
+    first_day: 3

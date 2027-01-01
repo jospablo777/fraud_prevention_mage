@@ -1,33 +1,32 @@
 """Compares the stores with what the simulation must have put there.
 
-The simulated bank depends on its seed alone. So this module makes the same payments again,
-runs the blocks of the pipeline on them in one process, without Kafka, and expects the same
-rows in the lake and in PostgreSQL. A payment that was lost, stored twice or compared with
-the wrong past shows up as a difference.
+The payments follow from the settings of the bank and from what somebody has started there.
+So this module makes the same ones again, runs the blocks of the pipeline on them in one
+process, without Kafka, and expects the same rows in the lake and in PostgreSQL. A payment
+that was lost, stored twice or compared with the wrong past shows up as a difference.
 """
 
 from __future__ import annotations
 
 import os
-import runpy
-from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
 
-import fraud_prevention_pipeline
-from data_synthesizer.rhythm import day_of, day_start
-from data_synthesizer.settings import Settings
+from data_synthesizer.changes import Change
+from data_synthesizer.rhythm import DAY_MS, day_of, day_start
 from data_synthesizer.simulation import LIVE_DAY, Incident, Simulation
 from fraud_bench.stack import Stack
+from fraud_prevention_pipeline.blocks import block
 
 type Rows = list[dict[str, Any]]
 
-BLOCKS = Path(fraud_prevention_pipeline.__file__).parent / "transformers"
 # These come from the clock on the wall.
 NOT_COMPARED = {"published_at", "scored_at"}
+# The check runs next to the whole system. With six hours of payments at a time it needs 0.4 GB,
+# with a day 0.7 GB.
+PART_MS = DAY_MS // 4
 
 
 def check(stack: Stack) -> dict[str, Any]:
@@ -36,20 +35,18 @@ def check(stack: Stack) -> dict[str, Any]:
     Simulated time stands still meanwhile. A changed cost of a review would move the alerts,
     so the check asks for a stack that still has the cost of the scorecard.
     """
-    until = stack.pause()
-    try:
+    with stack.paused() as until:
         return _compare_all(stack, until)
-    finally:
-        stack.simulator("POST", "/start")
 
 
 def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
     costs = stack.lake("SELECT DISTINCT review_cost FROM scored_payments").fetchall()
     if len(costs) > 1:
         raise SystemExit("Somebody changed the cost of a review. Check a stack without that")
-    settings = Settings()
-    simulation = simulated(settings, stack.simulator("GET", "/status")["incidents"])
-    days = range(LIVE_DAY - settings.history_days, day_of(_ms(until)) + 1)
+    bank = stack.simulator("GET", "/world")["settings"]
+    first_day = LIVE_DAY - bank.pop("history_days")
+    simulation = simulated(stack, bank)
+    days = range(first_day, day_of(_ms(until)) + 1)
     first_date = _first_kept_date(stack)
     kept_from = datetime.fromisoformat(f"{first_date}T00:00:00Z")
     expected = Expected()
@@ -59,24 +56,27 @@ def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
     examples: list[str] = []
     reported: set[str] = set()
     for day in days:
-        rows = expected.score(
-            [
-                message
-                for message in simulation.payments(day).messages(simulation.world)
-                if datetime.fromisoformat(message["event_time"]) < until
-            ]
-        )
         reported |= {
             report["payment_id"]
             for report in simulation.reports(day).messages()
             if datetime.fromisoformat(report["reported_at"]) < until
         }
-        kept = [row for row in rows if row["event_date"] >= first_date]
-        if kept:
-            begin, end = max(_time(day_start(day)), kept_from), _time(day_start(day + 1))
-            found = _compare(stack, kept, begin, min(end, until))
-            examples += found.pop("examples")
-            payments = {name: payments[name] + found[name] for name in payments}
+        made = simulation.payments(day)
+        for start in range(day_start(day), min(day_start(day + 1), _ms(until)), PART_MS):
+            end = min(start + PART_MS, _ms(until))
+            part = made[(made.time_ms >= start) & (made.time_ms < end)]
+            rows = expected.score(list(part.messages(simulation.world)), now=start)
+            kept = [row for row in rows if row["event_date"] >= first_date]
+            if kept:
+                found = _compare(stack, kept, max(_time(start), kept_from), _time(end))
+                examples += found.pop("examples")
+                payments = {name: payments[name] + found[name] for name in payments}
+    # Rows from a time without payments were in none of the periods.
+    [(stored,)] = stack.lake(
+        "SELECT count(*) FROM scored_payments WHERE event_date >= $first", first=first_date
+    ).fetchall()
+    payments["unexpected"] += stored - payments["stored"]
+    payments["stored"] = stored
     alerts = _sets(stack, "alerts", "alert_id", expected.alerts)
     reports = _sets(stack, "fraud_reports", "payment_id", reported)
     problems = [
@@ -95,14 +95,12 @@ def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
     }
 
 
-def simulated(settings: Settings, incidents: Rows) -> Simulation:
-    """The bank of the simulator, which has the same variables in its environment."""
+def simulated(stack: Stack, bank: dict[str, Any]) -> Simulation:
+    """The bank of the simulator, with everything that somebody did to it."""
+    incidents = stack.simulator("GET", "/status")["incidents"]
+    changes = stack.simulator("GET", "/changes?reveal=true")
     return Simulation(
-        seed=settings.seed,
-        cards=settings.cards,
-        payments_per_day=settings.payments_per_day,
-        imitation=settings.imitation,
-        fraud_share=settings.fraud_share,
+        **bank,
         incidents=[
             Incident(
                 kind=incident["kind"],
@@ -112,6 +110,17 @@ def simulated(settings: Settings, incidents: Rows) -> Simulation:
             )
             for incident in incidents
         ],
+        changes=[
+            Change(
+                kind=change["kind"],
+                start_day=_day(change["starts_at"]),
+                strength=change["strength"],
+                shape=change["shape"],
+                days=change["days"],
+                end_day=change["ends_at"] and _day(change["ends_at"]),
+            )
+            for change in changes
+        ],
     )
 
 
@@ -119,29 +128,31 @@ class Expected:
     """The blocks of the streams, called one after the other."""
 
     def __init__(self) -> None:
-        self._features = _block("card_features")
-        self._score = _block("score_payments")
-        self._by_device = _block("payments_by_device")
-        self._rule = _block("card_testing")
+        self._features = block("card_features")
+        self._score = block("score_payments")
+        self._by_device = block("payments_by_device")
+        self._rule = block("card_testing")
         self._profiles: dict[str, Any] = {}
         self._devices: dict[str, Any] = {}
+        self._timers: dict[str, int] = {}
         self.alerts: set[str] = set()
 
-    def score(self, payments: Rows) -> Rows:
-        place = {"partition": 0, "offset": 0, "time": 0}
+    def score(self, payments: Rows, now: int) -> Rows:
+        """`now` is a time after the payments of the last call and less than a day before these."""
+        place = {"partition": 0, "offset": 0, "time": now}
         messages = [{"data": p, "metadata": {"key": p["card_id"], **place}} for p in payments]
         scored = self._score(self._features(messages, state=self._profiles))
         devices = [message["data"] for message in self._by_device(scored)]
-        found = self._rule(devices, state=self._devices, timers={}, fired=())
+        # The rule asks the engine to wake it when it may forget a device.
+        due = {device: time for device, time in self._timers.items() if time <= now}
+        for device in due:
+            del self._timers[device]
+        memory = {"state": self._devices, "timers": self._timers, "fired": due, "watermark": now}
+        found = self._rule(devices, **memory)
         rows = [message["data"] for message in scored]
         self.alerts |= {message["data"]["alert_id"] for message in found}
         self.alerts |= {f"model:{row['payment_id']}" for row in rows if row["is_alert"]}
         return rows
-
-
-def _block(name: str) -> Callable[..., Rows]:
-    plain = {"transformer": lambda function: function}
-    return runpy.run_path(str(BLOCKS / f"{name}.py"), init_globals=plain)[name]
 
 
 def _compare(stack: Stack, rows: Rows, begin: datetime, end: datetime) -> dict[str, Any]:
@@ -200,6 +211,10 @@ def _first_kept_date(stack: Stack) -> str:
     """The oldest date that the housekeeping leaves in the lake."""
     dates = sorted(folder.name.removeprefix("event_date=") for folder in stack.days())
     return dates[max(0, len(dates) - int(os.environ["LAKE_RETENTION_DAYS"]))]
+
+
+def _day(time: str) -> int:
+    return day_of(_ms(datetime.fromisoformat(time)))
 
 
 def _ms(time: datetime) -> int:

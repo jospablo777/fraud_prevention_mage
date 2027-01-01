@@ -6,7 +6,7 @@ once, and the first visitor of a deep link gets an empty page. Hence `views`.
 
 import streamlit as st
 
-from risk_viewer.views import health, overview, review, scorecard, simulator, streams
+from risk_viewer.views import health, overview, review, scorecard, streams
 
 st.set_page_config(page_title="Fraud prevention", page_icon=":material/shield:", layout="wide")
 # The default leaves 96 pixels empty above each title.
@@ -17,7 +17,6 @@ PAGES = (
     (review, "Review queue", ":material/inbox:"),
     (scorecard, "How it decides", ":material/balance:"),
     (health, "Model health", ":material/ecg_heart:"),
-    (simulator, "Simulator", ":material/theater_comedy:"),
     (streams, "Streams", ":material/stream:"),
 )
 st.navigation(

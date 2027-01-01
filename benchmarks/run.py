@@ -8,7 +8,7 @@
 It starts the services with a project name, ports and volumes of its own, publishes six weeks
 of payments at once, runs live at three speeds, kills one container after the other, compares
 the stores with the simulation, and removes everything it made except the images. It needs
-about 4 GB of memory and ten minutes.
+about 4 GB of memory and twelve minutes.
 """
 
 from __future__ import annotations
@@ -89,16 +89,38 @@ def measure() -> dict[str, Any]:
 CRASHES = (
     ("scoring", "TERM", 0),
     ("scoring", "KILL", 0),
+    ("workers", "KILL", 0),
     ("simulator", "KILL", 0),
     ("postgres", "KILL", 20),
     ("broker", "KILL", 0),
 )
 
 
+# The Python processes in which the scoring service runs its blocks. Linux ends one of them when
+# the container has no memory left. The image has no `pkill`.
+KILL_WORKERS = """
+import os, pathlib, signal
+
+def is_worker(process):
+    try:
+        words = (process / "cmdline").read_text().split(chr(0))
+    except OSError:
+        return False  # it has ended by itself
+    return any(word.endswith("runtime/worker.py") for word in words[:3])
+
+workers = [int(one.name) for one in pathlib.Path("/proc").glob("[0-9]*") if is_worker(one)]
+for worker in workers:
+    os.kill(worker, signal.SIGKILL)
+raise SystemExit(None if workers else "no Python worker is running")
+"""
+
+
 def crash(service: str, signal: str, away: int) -> dict[str, Any]:
     time.sleep(5)  # the measurement before this one stopped the payments for a moment
     began = datetime.now(UTC)
-    if signal == "TERM":
+    if service == "workers":
+        compose("exec", "-T", "scoring", "python", "-c", KILL_WORKERS)
+    elif signal == "TERM":
         compose("restart", service)
     else:
         compose("kill", "--signal", signal, service)
@@ -154,17 +176,20 @@ def peak_memory() -> Iterator[dict[str, int]]:
 
 
 def megabytes(text: str) -> int:
-    for unit, size in (("GiB", 1024), ("MiB", 1), ("KiB", 1 / 1024), ("B", 1 / 1024**2)):
+    """`docker stats` counts in binary units: 512MiB are 537 MB."""
+    for unit, size in (("GiB", 1024**3), ("MiB", 1024**2), ("KiB", 1024), ("B", 1)):
         if text.endswith(unit):
-            return round(float(text.removesuffix(unit)) * size)
+            return round(float(text.removesuffix(unit)) * size / 1e6)
     raise ValueError(text)
 
 
 def lake() -> dict[str, int]:
     """The Delta table after the crashes, files that wait for their deletion included."""
-    script = (
-        "cd /var/lib/lake/scored_payments; du -sm . | cut -f1; find . -name '*.parquet' | wc -l"
-    )
+    script = """
+        cd /var/lib/lake/scored_payments
+        du --summarize --block-size=1000000 . | cut -f1
+        find . -name '*.parquet' | wc -l
+    """
     size, files = compose("exec", "-T", "scoring", "sh", "-c", script).split()
     return {"mb": int(size), "files": int(files)}
 
@@ -176,7 +201,7 @@ def images() -> dict[str, int]:
     """
     sizes = {}
     for name in IMAGES:
-        image = f"jospablo777/fraud-prevention-{name}:2.0.2"
+        image = f"jospablo777/fraud-prevention-{name}:2.1.0"
         command = ["docker", "history", "--human=false", "--format", "{{.Size}}", image]
         layers = subprocess.run(command, capture_output=True, text=True, check=True).stdout.split()
         sizes[name] = round(sum(map(int, layers)) / 1e6)
@@ -196,7 +221,7 @@ def machine() -> dict[str, Any]:
     return {
         "processor": processor,
         "docker_cpus": docker["cpus"],
-        "docker_memory_gb": round(docker["memory"] / 1024**3, 1),
+        "docker_memory_gb": round(docker["memory"] / 1e9, 1),
         "docker": docker["docker"],
     }
 

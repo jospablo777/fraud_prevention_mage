@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import duckdb
-import httpx
+import httpx2
 import psycopg
 
 # The stream that fills the lake commits after five seconds at most.
@@ -20,11 +22,12 @@ class Stack:
     def __init__(self) -> None:
         env = os.environ
         self.table = Path(env["LAKE_ROOT"]) / "scored_payments"
-        self._simulator = httpx.Client(base_url=env["SIMULATOR_URL"], timeout=60)
+        self._simulator = httpx2.Client(base_url=env["SIMULATOR_URL"], timeout=60)
         token = {"Authorization": f"Bearer {env['SCORING_TOKEN']}"}
-        self._scoring = httpx.Client(base_url=env["SCORING_URL"], headers=token, timeout=10)
+        self._scoring = httpx2.Client(base_url=env["SCORING_URL"], headers=token, timeout=10)
         self._lake = duckdb.connect()
-        self._lake.execute("SET TimeZone = 'UTC'; LOAD delta")
+        self._lake.execute("SET TimeZone = 'UTC'; SET threads = 2; SET memory_limit = '150MB'")
+        self._lake.execute("LOAD delta")
 
     def simulator(self, method: str, path: str, **body: Any) -> dict[str, Any]:
         return self._simulator.request(method, path, json=body or None).raise_for_status().json()
@@ -36,17 +39,28 @@ class Stack:
             if time.monotonic() > deadline:
                 raise TimeoutError("The simulator still publishes the days before the live ones")
             time.sleep(0.5)
-        until = self.pause(deadline - time.monotonic())
-        self.simulator("POST", "/start")
-        return until
+        with self.paused(deadline - time.monotonic()) as until:
+            return until
 
-    def pause(self, seconds: float = 300) -> datetime:
-        """Stop simulated time and wait until all of it is stored. Returns that time.
+    @contextmanager
+    def paused(self, seconds: float = 300) -> Iterator[datetime]:
+        """Simulated time stands still, and all of it is stored. Gives that time.
 
-        The lag alone does not tell. It can be zero in one stream while the stream before it
+        Afterwards the bank goes on, unless somebody had paused it before.
+        """
+        was_running = self.simulator("GET", "/status")["running"]
+        status = self.simulator("POST", "/stop")
+        try:
+            self._wait_until_stored(seconds)
+            yield datetime.fromisoformat(status["simulated_time"])
+        finally:
+            if was_running:
+                self.simulator("POST", "/start")
+
+    def _wait_until_stored(self, seconds: float) -> None:
+        """The lag alone does not tell. It can be zero in one stream while the stream before it
         still works on payments. So the counters have to stand still too.
         """
-        status = self.simulator("POST", "/stop")
         deadline = time.monotonic() + seconds
         before, since = None, time.monotonic()
         while time.monotonic() - since < QUIET_SECONDS:
@@ -56,7 +70,6 @@ class Stack:
             now = self._counters()
             if now is None or now != before:
                 before, since = now, time.monotonic()
-        return datetime.fromisoformat(status["simulated_time"])
 
     def lake(self, sql: str, **values: Any) -> duckdb.DuckDBPyRelation:
         """Run SQL in which `scored_payments` stands for the Delta table."""
@@ -81,7 +94,7 @@ class Stack:
         """What each stream has read and finished, or None while the service starts again."""
         try:
             streams = self._scoring.get("/v1/streams").raise_for_status().json()["streams"]
-        except httpx.HTTPError:
+        except httpx2.HTTPError:
             return None
         names = ("lag", "messages_in", "acknowledged")
         return {stream["pipeline"]: [stream[name] for name in names] for stream in streams}

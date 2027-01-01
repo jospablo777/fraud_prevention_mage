@@ -1,7 +1,7 @@
-import httpx
+import httpx2
 import pytest
 
-from risk_viewer.services import ScoringService, Simulator
+from risk_viewer.services import ScoringService
 
 
 def test_review_cost_changes_and_keeps_its_history(scoring_server) -> None:
@@ -16,21 +16,5 @@ def test_review_cost_changes_and_keeps_its_history(scoring_server) -> None:
 
 def test_a_refused_token_raises(scoring_server) -> None:
     service = ScoringService("http://test", "wrong", scoring_server.transport)
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(httpx2.HTTPStatusError):
         service.streams()
-
-
-def test_the_simulator_takes_orders(simulator_server) -> None:
-    simulator = Simulator("http://test", simulator_server.transport)
-    simulator.set_speed(300)
-    simulator.run(False)
-    assert simulator.status()["speed"] == 300
-    assert not simulator.status()["running"]
-    assert simulator.start_incident("number_leak", 60, 90)["kind"] == "number_leak"
-    assert simulator_server.changes[-1] == (
-        "POST",
-        "/incidents",
-        {"kind": "number_leak", "attacks": 60, "minutes": 90},
-    )
-    assert simulator.schemes()["card_testing"] == "A bot tries numbers"
-    assert len(simulator.fraud(60)) == 4

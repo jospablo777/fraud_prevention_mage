@@ -7,6 +7,20 @@ x-logging: &logging
     max-size: 10m
     max-file: "3"
 
+x-database: &database
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: fraud
+  POSTGRES_USER: fraud
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
+
+# If the computer runs out of memory, Linux ends these containers before Kafka, the streams,
+# PostgreSQL and the simulator. They repeat their work after a restart. The number is added to
+# the score by which Linux chooses, which goes up to 1000:
+# https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html
+x-dispensable: &dispensable
+  oom_score_adj: 500
+
 services:
   broker:
     image: apache/kafka:4.4.0
@@ -71,7 +85,7 @@ services:
     logging: *logging
 
   simulator:
-    image: jospablo777/fraud-prevention-simulator:2.0.2
+    image: jospablo777/fraud-prevention-simulator:2.1.0
     build: ./data_synthesizer
     # An empty variable takes the default from data_synthesizer/settings.py.
     environment: &bank
@@ -84,29 +98,33 @@ services:
       IMITATION: ${IMITATION:-}
       FRAUD_SHARE: ${FRAUD_SHARE:-}
       HISTORY_DAYS: ${HISTORY_DAYS:-}
+      # A file of ./scenarios without its ending. Its bank and changes are there from the start.
+      SCENARIO: ${SCENARIO:-}
       # Simulated time stands still when it is 12 hours ahead of the scoring.
       READER_GROUP: score-payments
+      # It answers to these names only, so no web site can reach it through a name of its own.
+      ALLOWED_HOSTS: 127.0.0.1,localhost,simulator
+    volumes:
+      - ./scenarios:/scenarios:ro
     ports:
       - 127.0.0.1:${SIMULATOR_PORT:-8000}:8000
     depends_on:
       topics:
         condition: service_completed_successfully
-    mem_limit: 384m
+    mem_limit: 768m
     restart: unless-stopped
     logging: *logging
 
   scoring:
-    image: jospablo777/fraud-prevention-scoring:2.0.2
-    build: ./fraud_prevention_pipeline
+    image: jospablo777/fraud-prevention-scoring:2.1.0
+    build:
+      context: ./fraud_prevention_pipeline
+      target: scoring
     environment:
+      <<: *database
       KAFKA_BOOTSTRAP: broker:29092
       LAKE_ROOT: /var/lib/lake
       LAKE_RETENTION_DAYS: ${LAKE_RETENTION_DAYS:-30}
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"
-      POSTGRES_DB: fraud
-      POSTGRES_USER: fraud
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
       MAGE_SERVICE_TOKEN: ${SERVICE_TOKEN:-local-only}
       MAGE_SERVICE_READ_TOKEN: ${SERVICE_READ_TOKEN:-local-only-read}
       MAGE_SERVICE_SCHEDULES: "on"
@@ -114,9 +132,14 @@ services:
       # container takes its partitions back within a second. Without it, Kafka waits 45 s for
       # the member that died.
       MAGE_SERVICE_INSTANCE_ID: scoring-1
-      # The simulated calendar runs ahead of the clock on the wall. The engine takes an event
-      # time more than a day ahead for a mistake, unless this limit is raised (to ten years).
-      MAGE_STREAM_MAX_EVENT_AHEAD_MS: "315360000000"
+      # The simulated calendar runs ahead of the clock on the wall. The block card_features takes
+      # a payment from more than a day ahead for a mistake, unless this limit is raised. It allows
+      # the 10,000 days that a simulation can last.
+      PAYMENT_DAYS_AHEAD: "10000"
+      # A stream that stops on an error ends the service, for example when Linux kills a Python
+      # worker for its memory. Docker starts the service again, and all streams go on from their
+      # last commit.
+      MAGE_SERVICE_EXIT_ON_STREAM_FAILURE: "on"
     volumes:
       - lake:/var/lib/lake
       - scoring:/var/lib/mage-service
@@ -127,30 +150,67 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
-    # The service needs about 0.7 GB, and 0.4 GB more while it merges the files of the lake.
-    mem_limit: 1536m
+    # Of the limit it needs half with 20,000 cards and most with 60,000.
+    mem_limit: 2g
     # A stop finishes the batches in work: 0.4 s as a rule, up to 1 s during the replay. A slow
     # computer may need longer than the 10 s after which Docker kills by default.
     stop_grace_period: 30s
     restart: unless-stopped
     logging: *logging
 
+  # Compares each day with the days on which the scorecard was tested. It only reads what the
+  # scoring stored, so the payments do not wait for it.
+  monitoring:
+    <<: *dispensable
+    image: jospablo777/fraud-prevention-monitoring:2.1.0
+    build:
+      context: ./fraud_prevention_pipeline
+      target: monitoring
+    environment:
+      <<: *database
+      LAKE_ROOT: /var/lib/lake
+      MONITORING_ROOT: /var/lib/mage-service/monitoring
+      # Every alarm also goes to this address, as {"text": "..."}. Empty: the pages show them.
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      MAGE_SERVICE_TOKEN: ${SERVICE_TOKEN:-local-only}
+      MAGE_SERVICE_READ_TOKEN: ${SERVICE_READ_TOKEN:-local-only-read}
+      MAGE_SERVICE_SCHEDULES: "on"
+      # One worker runs the pipelines one after the other. Fitting the reference takes up to
+      # 1 GB. The worker is replaced after 60 blocks, and the new one needs 0.4 GB.
+      MAGE_SERVICE_PYTHON_WORKERS: "1"
+      MAGE_SERVICE_PYTHON_MAX_BLOCKS: "60"
+      MAGE_SERVICE_KEEP_OUTPUTS: "off"
+      MAGE_SERVICE_RETENTION_DAYS: "2"
+      # NannyML and Evidently would report their use to their makers.
+      NML_DISABLE_USAGE_LOGGING: "1"
+      DO_NOT_TRACK: "1"
+    volumes:
+      - lake:/var/lib/lake:ro
+      - monitoring:/var/lib/mage-service
+    ports:
+      - 127.0.0.1:${MONITORING_PORT:-8091}:8080
+    depends_on:
+      scoring:
+        condition: service_healthy
+    mem_limit: 2g
+    restart: unless-stopped
+    logging: *logging
+
   dashboard:
-    image: jospablo777/fraud-prevention-dashboard:2.0.2
+    <<: *dispensable
+    image: jospablo777/fraud-prevention-dashboard:2.1.0
     build:
       context: ./risk_viewer
       additional_contexts:
         # The pages compute scores and explanations with the code of the stream.
         pipeline: ./fraud_prevention_pipeline
     environment:
+      <<: *database
       LAKE_ROOT: /var/lib/lake
-      POSTGRES_HOST: postgres
-      POSTGRES_DB: fraud
-      POSTGRES_USER: fraud
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
       SCORING_URL: http://scoring:8080
       SCORING_TOKEN: ${SERVICE_TOKEN:-local-only}
-      SIMULATOR_URL: http://simulator:8000
+      WATCH_PORT: ${WATCH_PORT:-8502}
+      DESK_PORT: ${DESK_PORT:-8503}
     volumes:
       - lake:/var/lib/lake:ro
     ports:
@@ -162,7 +222,94 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # The pages of the monitoring and of the simulated bank.
+  watch:
+    <<: *dispensable
+    image: jospablo777/fraud-prevention-watch:2.1.0
+    build:
+      context: ./model_watch
+      additional_contexts:
+        kit: ./web_kit
+    environment:
+      <<: *database
+      MONITORING_URL: http://monitoring:8080
+      MONITORING_TOKEN: ${SERVICE_TOKEN:-local-only}
+      # Without this address the pages of the simulated bank disappear.
+      SIMULATOR_URL: http://simulator:8000
+      ALLOWED_HOSTS: 127.0.0.1,localhost,watch
+      DASHBOARD_PORT: ${DASHBOARD_PORT:-8501}
+      DESK_PORT: ${DESK_PORT:-8503}
+    ports:
+      - 127.0.0.1:${WATCH_PORT:-8502}:8502
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 192m
+    restart: unless-stopped
+    logging: *logging
+
+  # Prepares what the Case desk shows beside a score: unusual payments, similar cases, the
+  # second model, patterns and rules. Without it, the desk still explains scores and keeps
+  # decisions.
+  analysis:
+    <<: *dispensable
+    image: jospablo777/fraud-prevention-analysis:2.1.0
+    build:
+      context: ./fraud_prevention_pipeline
+      target: analysis
+    environment:
+      <<: *database
+      LAKE_ROOT: /var/lib/lake
+      MAGE_SERVICE_TOKEN: ${SERVICE_TOKEN:-local-only}
+      MAGE_SERVICE_READ_TOKEN: ${SERVICE_READ_TOKEN:-local-only-read}
+      MAGE_SERVICE_SCHEDULES: "on"
+      # As in the monitoring: one worker, replaced after 60 blocks.
+      MAGE_SERVICE_PYTHON_WORKERS: "1"
+      MAGE_SERVICE_PYTHON_MAX_BLOCKS: "60"
+      MAGE_SERVICE_KEEP_OUTPUTS: "off"
+      MAGE_SERVICE_RETENTION_DAYS: "2"
+    volumes:
+      - lake:/var/lib/lake:ro
+      - analysis:/var/lib/mage-service
+    ports:
+      - 127.0.0.1:${ANALYSIS_PORT:-8092}:8080
+    depends_on:
+      scoring:
+        condition: service_healthy
+    mem_limit: 2g
+    restart: unless-stopped
+    logging: *logging
+
+  # The desk of an analyst: the open cases, what raises a score, what would change it, and the
+  # decision.
+  desk:
+    <<: *dispensable
+    image: jospablo777/fraud-prevention-desk:2.1.0
+    build:
+      context: ./case_desk
+      additional_contexts:
+        kit: ./web_kit
+        # The pages compute scores and what-if questions with the code of the stream.
+        pipeline: ./fraud_prevention_pipeline
+    environment:
+      <<: *database
+      LAKE_ROOT: /var/lib/lake
+      ALLOWED_HOSTS: 127.0.0.1,localhost,desk
+      DASHBOARD_PORT: ${DASHBOARD_PORT:-8501}
+      WATCH_PORT: ${WATCH_PORT:-8502}
+    volumes:
+      - lake:/var/lib/lake:ro
+    ports:
+      - 127.0.0.1:${DESK_PORT:-8503}:8503
+    depends_on:
+      scoring:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
   kafka-ui:
+    <<: *dispensable
     image: ghcr.io/kafbat/kafka-ui:v1.5.1
     environment:
       KAFKA_CLUSTERS_0_NAME: fraud-prevention
@@ -182,7 +329,7 @@ services:
   # docker compose run --rm bench check
   bench:
     profiles: [bench]
-    image: jospablo777/fraud-prevention-dashboard:2.0.2
+    image: jospablo777/fraud-prevention-dashboard:2.1.0
     entrypoint: [python, -m, fraud_bench]
     environment:
       <<: *bank
@@ -195,17 +342,26 @@ services:
       SCORING_URL: http://scoring:8080
       SCORING_TOKEN: ${SERVICE_TOKEN:-local-only}
       SIMULATOR_URL: http://simulator:8000
+      WATCH_URL: http://watch:8502
+      DESK_URL: http://desk:8503
       PYTHONPATH: /bench:/simulator:/pipeline
       PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - lake:/var/lib/lake:ro
       - ./benchmarks/src:/bench:ro
       - ./data_synthesizer/src:/simulator:ro
+      - ./scenarios:/scenarios:ro
       - ./fraud_prevention_pipeline:/pipeline/fraud_prevention_pipeline:ro
-    mem_limit: 1g
+    # The image asks for a page of the dashboard, which does not run here.
+    healthcheck:
+      disable: true
+    mem_limit: 1536m
+    oom_score_adj: 1000
 
 volumes:
   kafka:
   postgres:
   lake:
   scoring:
+  monitoring:
+  analysis:

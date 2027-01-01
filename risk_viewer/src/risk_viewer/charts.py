@@ -1,8 +1,10 @@
 """Altair charts, with one set of colors per theme.
 
-Blue stands for payments, orange for fraud and for what points to it, green for the rule on
-devices. The colors of each theme were checked against its background for contrast and
-color blindness. Times are simulated and drawn as they are, in no time zone of the reader.
+Blue stands for payments and orange for alerts. Green, amber and red are those of a traffic
+light and say how likely fraud is. Red also marks what raises that probability, and green what
+lowers it. The green has some blue in it, because people with a red-green color deficiency
+cannot tell a plain green from the red. Each set was checked for that, and for contrast.
+Times are simulated and drawn as they are, in no time zone of the reader.
 """
 
 from __future__ import annotations
@@ -12,13 +14,13 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
-from math import log
 from pathlib import Path
 from typing import Any
 
 import altair as alt
 import streamlit as st
 
+from fraud_prevention_pipeline import risk
 from fraud_prevention_pipeline.explanations import plain
 
 type Chart = alt.Chart | alt.LayerChart
@@ -33,43 +35,85 @@ VIEWS = {
 }
 # Pixels for the labels of the two charts of a feature, so that their plots line up.
 EXTENT = 34
-PROBABILITIES = (0.00001, 0.0001, 0.001, 0.01, 0.1, 0.5, 0.9, 0.99, 0.999)
+SHAPES = {"low": "circle", "medium": "diamond", "high": "triangle-up"}
+
+
+def _channels(color: str) -> tuple[int, ...]:
+    """Red, green and blue of `#257de0`."""
+    return tuple(bytes.fromhex(color[1:]))
 
 
 @dataclass(frozen=True, slots=True)
 class Colors:
     payments: str
-    fraud: str
-    device: str
+    alerts: str
+    rule: str
+    low: str
+    medium: str
+    high: str
     ink: str
     muted: str
     grid: str
+    axis: str
+    hover: str
     quiet: str
     land: str
     surface: str
+    housing: str
+    off: str
+
+    @property
+    def raises(self) -> str:
+        return self.high
+
+    @property
+    def lowers(self) -> str:
+        return self.low
+
+    def level(self, level: risk.Level) -> str:
+        return getattr(self, level.name)
+
+    def tint(self, level: risk.Level, share: float) -> str:
+        """The color of a level mixed with the surface, as a background for text."""
+        pairs = zip(_channels(self.level(level)), _channels(self.surface), strict=True)
+        return "#" + "".join(f"{round(a * share + b * (1 - share)):02x}" for a, b in pairs)
 
 
 LIGHT = Colors(
     payments="#257de0",
-    fraud="#f47230",
-    device="#00b894",
+    alerts="#f47230",
+    rule="#a33c0b",
+    low="#00a884",
+    medium="#d99400",
+    high="#d02c2f",
     ink="#191919",
     muted="#666666",
     grid="#e7e7e7",
+    axis="#b9bfc8",
+    hover="#f6f7f9",
     quiet="#c9ced6",
     land="#e9edf2",
     surface="#ffffff",
+    housing="#2b313b",
+    off="#565e6a",
 )
 DARK = Colors(
     payments="#338ced",
-    fraud="#e76624",
-    device="#00a888",
+    alerts="#e76624",
+    rule="#f6b48f",
+    low="#00a888",
+    medium="#dfa01d",
+    high="#ef5556",
     ink="#efefef",
     muted="#9c9c9c",
     grid="#303030",
+    axis="#4a515c",
+    hover="#181c23",
     quiet="#4a515c",
     land="#212833",
     surface="#0f1217",
+    housing="#05070a",
+    off="#333a45",
 )
 
 
@@ -138,7 +182,7 @@ def payments_per_hour(rows: Rows) -> Chart:
 def alerts_per_hour(rows: Rows) -> Chart:
     palette = colors()
     named = [row | {"detector": DETECTORS[row["detector"]]} for row in rows]
-    scale = alt.Scale(domain=list(DETECTORS.values()), range=[palette.fraud, palette.device])
+    scale = alt.Scale(domain=list(DETECTORS.values()), range=[palette.alerts, palette.rule])
     chart = (
         alt.Chart(_data(named))
         .mark_bar(width={"band": 0.7}, stroke=palette.surface, strokeWidth=0.5)
@@ -177,7 +221,7 @@ def alert_places(rows: Rows, region: str) -> Chart:
         size=14, color=palette.muted, opacity=1
     )
     circles = base.mark_circle(
-        color=palette.fraud, opacity=0.72, stroke=palette.surface, strokeWidth=1
+        color=palette.alerts, opacity=0.72, stroke=palette.surface, strokeWidth=1
     ).encode(size=alt.Size("alerts:Q", scale=alt.Scale(range=[0, 1300], zero=True), legend=None))
     return _map(region, dots, circles, height=330)
 
@@ -223,7 +267,7 @@ def journey(rows: Rows, payment_id: str) -> Chart:
             longitude="longitude:Q",
             latitude="latitude:Q",
             color=alt.condition(
-                "datum.here", alt.value(palette.fraud), alt.value(palette.payments)
+                "datum.here", alt.value(palette.alerts), alt.value(palette.payments)
             ),
             tooltip=[
                 alt.Tooltip("city:N", title="City"),
@@ -243,12 +287,16 @@ def journey(rows: Rows, payment_id: str) -> Chart:
 
 
 def timeline(rows: Rows, payment_id: str) -> Chart:
-    """The payments of a card over time. The one under review has a ring."""
+    """The payments of a card over time. The one under review has a ring.
+
+    Each level of risk has a shape of its own besides its color.
+    """
     palette = colors()
     marked = [
         row
         | {
-            "state": "Alert" if row["is_alert"] else "No alert",
+            "risk": risk.level(row["fraud_probability"]).name.capitalize(),
+            "alert": "yes" if row["is_alert"] else "no",
             "this": row["payment_id"] == payment_id,
             "category": plain(row["category"]),
         }
@@ -270,88 +318,36 @@ def timeline(rows: Rows, payment_id: str) -> Chart:
             alt.Tooltip("channel:N", title="Channel"),
             alt.Tooltip("city:N", title="City"),
             alt.Tooltip("fraud_probability:Q", title="Probability of fraud", format=".2%"),
+            alt.Tooltip("alert:N", title="Alert"),
         ],
     )
-    dots = base.mark_circle(size=80, opacity=1, stroke=palette.surface, strokeWidth=1).encode(
+    names = [level.name.capitalize() for level in risk.LEVELS]
+    legend = alt.Legend(
+        title="Probability of fraud",
+        titleColor=palette.muted,
+        titleFontWeight="normal",
+        titleOrient="left",
+        symbolSize=150,
+        symbolStrokeWidth=0,
+    )
+    dots = base.mark_point(
+        size=85, filled=True, opacity=1, stroke=palette.surface, strokeWidth=1
+    ).encode(
         color=alt.Color(
-            "state:N",
-            scale=alt.Scale(domain=["No alert", "Alert"], range=[palette.payments, palette.fraud]),
-        )
+            "risk:N",
+            scale=alt.Scale(domain=names, range=[palette.level(one) for one in risk.LEVELS]),
+            legend=legend,
+        ),
+        shape=alt.Shape(
+            "risk:N",
+            scale=alt.Scale(domain=names, range=[SHAPES[one.name] for one in risk.LEVELS]),
+            legend=legend,
+        ),
     )
     ring = base.transform_filter("datum.this").mark_point(
         size=260, color=palette.ink, strokeWidth=2, filled=False
     )
     return _style(dots + ring, 240)
-
-
-def _logit(probability: float) -> float:
-    return log(probability / (1 - probability))
-
-
-def _probability_axis(low: float, high: float) -> alt.X:
-    """Points on the scale, probabilities on the labels."""
-    ticks = [_logit(p) for p in PROBABILITIES if low <= _logit(p) <= high]
-    return alt.X(
-        "start:Q",
-        title="Probability of fraud",
-        scale=alt.Scale(domain=[low, high], nice=False),
-        axis=alt.Axis(values=ticks, labelExpr="format(1 / (1 + exp(-datum.value)), '~%')"),
-    )
-
-
-def waterfall(base: float, steps: list[tuple[str, float]], alert_from: float | None) -> Chart:
-    """How the points of a payment add up, from the average payment to its own score.
-
-    `alert_from` is the probability at which a payment of this amount becomes an alert.
-    """
-    palette, rows, at = colors(), [], base
-    for text, points in steps:
-        rows.append({"text": text, "start": at, "end": at + points, "points": points})
-        at += points
-    for row, after in itertools.pairwise(rows):
-        row["next"] = after["text"]
-    limit = None if alert_from is None else _logit(min(max(alert_from, 1e-9), 1 - 1e-9))
-    ends = [base, at, *(row["end"] for row in rows), *([] if limit is None else [limit])]
-    y = alt.Y("text:N", sort=None, title=None, axis=alt.Axis(grid=False, labelLimit=330))
-    bars = (
-        alt.Chart(_data(rows))
-        .mark_bar(height=18, cornerRadius=2)
-        .encode(
-            x=_probability_axis(min(ends) - 0.9, max(ends) + 0.9),
-            x2="end:Q",
-            y=y,
-            color=alt.condition(
-                "datum.points > 0", alt.value(palette.fraud), alt.value(palette.payments)
-            ),
-            tooltip=[
-                alt.Tooltip("text:N", title="Evidence"),
-                alt.Tooltip("points:Q", title="Points", format="+.2f"),
-            ],
-        )
-    )
-    links = (
-        alt.Chart(_data([row for row in rows if "next" in row]))
-        .mark_rule(color=palette.muted, strokeWidth=1)
-        .encode(x="end:Q", y=y, y2="next:N")
-    )
-    number = alt.Chart(
-        _data(
-            [
-                # Adding zero turns -0.0 into 0.0.
-                row | {"edge": max(row["start"], row["end"]), "shown": round(row["points"], 1) + 0}
-                for row in rows
-            ]
-        )
-    ).encode(x="edge:Q", y=y, text=alt.Text("shown:Q", format="+.1f"))
-    text = {"align": "left", "dx": 5, "fontSize": 11}
-    halo = number.mark_text(**text, stroke=palette.surface, strokeWidth=4)
-    layers = [links, bars, halo, number.mark_text(**text, color=palette.ink)]
-    if limit is not None:
-        mark = _data([{"start": limit, "text": "alert from here"}])
-        rule = alt.Chart(mark).mark_rule(color=palette.ink, strokeWidth=1.5, strokeDash=[5, 4])
-        name = alt.Chart(mark).mark_text(align="left", dx=5, y=-7, color=palette.ink, fontSize=11)
-        layers = [rule.encode(x="start:Q"), *layers, name.encode(x="start:Q", text="text:N")]
-    return _style(alt.layer(*layers), 30 * len(rows) + 40)
 
 
 def importance(rows: Rows) -> Chart:
@@ -379,27 +375,35 @@ def importance(rows: Rows) -> Chart:
 
 
 def curve(rows: Rows, name: str, domain: tuple[float, float], symlog: bool) -> Chart:
-    """The points for each value of a number, as steps between its cuts."""
+    """The points for each value of a number, as steps between its cuts.
+
+    The area is red where the value raises the probability, and green where it lowers it.
+    """
     palette = colors()
     x = alt.X("value:Q", title=None, scale=_value_scale(domain, symlog), axis=_value_axis(symlog))
-    line = (
-        alt.Chart(_data(rows))
-        .mark_line(interpolate="step-after", color=palette.payments, strokeWidth=2)
-        .encode(
-            x=x,
-            y=alt.Y("points:Q", title="Points", axis=alt.Axis(tickCount=5, minExtent=EXTENT)),
-            tooltip=[
-                alt.Tooltip("value:Q", title=f"{name}, from", format=",.4~f"),
-                alt.Tooltip("points:Q", title="Points", format="+.2f"),
-            ],
-        )
+    base = alt.Chart(_data(rows)).encode(
+        x=x,
+        tooltip=[
+            alt.Tooltip("value:Q", title=f"{name}, from", format=",.4~f"),
+            alt.Tooltip("points:Q", title="Points", format="+.2f"),
+        ],
+    )
+    title, axis = "Points", alt.Axis(tickCount=5, minExtent=EXTENT)
+    areas = [
+        base.transform_calculate(side=f"{side}(datum.points, 0)")
+        .mark_area(interpolate="step-after", color=color, opacity=0.25)
+        .encode(y=alt.Y("side:Q", title=title, axis=axis), y2=alt.datum(0))
+        for side, color in (("max", palette.raises), ("min", palette.lowers))
+    ]
+    line = base.mark_line(interpolate="step-after", color=palette.ink, strokeWidth=1.5).encode(
+        y=alt.Y("points:Q", title=title, axis=axis)
     )
     zero = (
         alt.Chart(_data([{"points": 0}]))
         .mark_rule(color=palette.muted, strokeWidth=1)
         .encode(y="points:Q")
     )
-    return _style(zero + line, 250)
+    return _style(alt.layer(*areas, zero, line), 250)
 
 
 def spread(rows: Rows, domain: tuple[float, float], symlog: bool) -> Chart:
@@ -449,7 +453,7 @@ def categories(rows: Rows) -> Chart:
     )
     bars = base.mark_bar(height={"band": 0.6}, cornerRadiusEnd=3).encode(
         color=alt.condition(
-            "datum.points > 0", alt.value(palette.fraud), alt.value(palette.payments)
+            "datum.points > 0", alt.value(palette.raises), alt.value(palette.lowers)
         )
     )
     return _style(bars, 28 * len(rows) + 40)
@@ -482,7 +486,7 @@ def pair(rows: Rows, names: tuple[str, str]) -> Chart:
             color=alt.Color(
                 "points:Q",
                 scale=alt.Scale(
-                    domain=[-limit, 0, limit], range=[palette.payments, palette.grid, palette.fraud]
+                    domain=[-limit, 0, limit], range=[palette.lowers, palette.grid, palette.raises]
                 ),
                 legend=alt.Legend(title="Points", titleColor=palette.muted, orient="right"),
             ),
@@ -507,7 +511,7 @@ def reliability(rows: Rows) -> Chart:
     ]
     y = alt.Y("name:N", title=None, sort=BANDS, axis=alt.Axis(grid=False))
     title = "Share of the payments that are fraud"
-    scale = alt.Scale(domain=["predicted", "reported"], range=[palette.payments, palette.fraud])
+    scale = alt.Scale(domain=["predicted", "reported"], range=[palette.payments, palette.alerts])
     dots = (
         alt.Chart(_data(shares))
         .mark_circle(size=110, opacity=1)
@@ -535,7 +539,7 @@ def what_if(rows: Rows, field: str, title: str, current: float) -> Chart:
     """One outcome over the review cost, with the value in force marked."""
     palette = colors()
     count = field == "alerts_per_day"
-    color = palette.payments if count else palette.fraud
+    color = palette.payments if count else palette.alerts
     x = alt.X(
         "review_cost:Q",
         title="Review cost",
@@ -565,69 +569,3 @@ def what_if(rows: Rows, field: str, title: str, current: float) -> Chart:
         .encode(x="review_cost:Q")
     )
     return _style(rule + line, 190)
-
-
-def drift(rows: Rows, limits: tuple[float, float]) -> Chart:
-    """How far each feature moved since training. Lines mark the two limits."""
-    palette = colors()
-    base = alt.Chart(_data(rows)).encode(
-        x=alt.X(
-            "index:Q",
-            title="Population stability index",
-            scale=alt.Scale(domain=[0, max(limits[1] * 1.2, *(row["index"] for row in rows))]),
-            axis=alt.Axis(tickCount=5),
-        ),
-        y=alt.Y("name:N", sort=None, title=None, axis=alt.Axis(grid=False, labelLimit=260)),
-        tooltip=[
-            alt.Tooltip("name:N", title="Feature"),
-            alt.Tooltip("index:Q", title="Index", format=".3f"),
-        ],
-    )
-    bars = base.mark_bar(height={"band": 0.6}, cornerRadiusEnd=3).encode(
-        color=alt.condition(
-            f"datum.index > {limits[1]}", alt.value(palette.fraud), alt.value(palette.payments)
-        )
-    )
-    rules = (
-        alt.Chart(_data([{"index": limit} for limit in limits]))
-        .mark_rule(color=palette.muted, strokeWidth=1, strokeDash=[5, 4])
-        .encode(x="index:Q")
-    )
-    return _style(bars + rules, 22 * len(rows) + 40)
-
-
-def schemes(rows: Rows) -> Chart:
-    """Fraudulent payments by what became of them."""
-    palette = colors()
-    kinds = {
-        "by_model": ("Alert of the model", palette.fraud),
-        "by_device_only": ("Alert of the card testing rule only", palette.device),
-        "missed": ("No alert", palette.quiet),
-    }
-    parts = [
-        {
-            "scheme": plain(row["scheme"]),
-            "kind": text,
-            "order": order,
-            "payments": row[field],
-        }
-        for row in rows
-        for order, (field, (text, _)) in enumerate(kinds.items())
-    ]
-    names, shades = zip(*kinds.values(), strict=True)
-    chart = (
-        alt.Chart(_data(parts))
-        .mark_bar(height={"band": 0.55}, stroke=palette.surface, strokeWidth=2)
-        .encode(
-            x=alt.X("payments:Q", title="Fraudulent payments", axis=alt.Axis(tickCount=6)),
-            y=alt.Y("scheme:N", sort=None, title=None, axis=alt.Axis(grid=False)),
-            color=alt.Color("kind:N", scale=alt.Scale(domain=list(names), range=list(shades))),
-            order="order:Q",
-            tooltip=[
-                alt.Tooltip("scheme:N", title="Scheme"),
-                alt.Tooltip("kind:N", title="Outcome"),
-                alt.Tooltip("payments:Q", title="Payments"),
-            ],
-        )
-    )
-    return _style(chart, 36 * len(rows) + 110)

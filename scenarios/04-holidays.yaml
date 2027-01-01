@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: The holidays begin
+story: Three times as many cardholders travel. They come home after ten days.
+task: Does the scorecard mistake travellers for thieves? Follow the alerts and the reports.
+answer: >-
+  This is data drift that goes away by itself. The feature for the country moves above the
+  limit, and the scorecard catches as much fraud as before with a few more alerts. Write the
+  season down, so that the next one surprises nobody.
+skip_days: 16
+changes:
+  - kind: travel_season
+    shape: temporary
+    days: 10
+    first_day: 3

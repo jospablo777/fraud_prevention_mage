@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: Two at once
+story: The holidays begin, and in the same week a new kind of fraud arrives.
+task: There are two findings. Decide which one needs somebody today.
+answer: >-
+  The feature for the country moves because of the holidays, and it does no harm. The missed
+  fraud comes from thieves who pay through the cardholder's own phone. A monitor that reports
+  every moved input would bury the second finding under the first.
+skip_days: 14
+changes:
+  - kind: travel_season
+    first_day: 3
+  - kind: remote_access
+    first_day: 5

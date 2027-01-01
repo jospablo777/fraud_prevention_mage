@@ -1,4 +1,7 @@
-"""Trains the scorecard on simulated days and measures it on the days that follow."""
+"""Trains the scorecard on simulated days and measures it on the days that follow.
+
+The same run writes the two checks that analysts see beside a score (`fraud_ml.checks`).
+"""
 
 from __future__ import annotations
 
@@ -12,10 +15,10 @@ import polars as pl
 from data_synthesizer.attacks import CARD_TESTING, SCHEMES
 from data_synthesizer.payments import GENUINE, Payments
 from data_synthesizer.reports import LONGEST_DAYS
-from data_synthesizer.rhythm import DAY_MS
+from data_synthesizer.rhythm import DAY_MS, day_start
 from data_synthesizer.simulation import LIVE_DAY, MINUTE_MS, Simulation
 from fraud_ml import paths
-from fraud_ml.blocks import block
+from fraud_ml.checks import write_checks
 from fraud_ml.costs import CostPolicy
 from fraud_ml.evaluate import average_precision, curve, evaluate, reliability
 from fraud_ml.export import card, dumps
@@ -30,7 +33,9 @@ from fraud_ml.recipes import (
     scorecard,
     thin,
 )
+from fraud_prevention_pipeline.blocks import block
 from fraud_prevention_pipeline.features import FEATURES
+from fraud_prevention_pipeline.risk import LEVELS
 from fraud_prevention_pipeline.scorecard import Scorecard
 
 VERSION = "2.0.0"
@@ -47,8 +52,9 @@ def train() -> None:
     training, validation, test = (pick(rows, days) for days in (TRAIN, VALIDATION, TEST))
 
     reviewed = review(training)
+    model = scorecard(*thin(training, reviewed.labels))
     content = card(
-        scorecard(*thin(training, reviewed.labels)),
+        model,
         pick(rows, USUAL).rows,
         name="fraud-scorecard",
         version=VERSION,
@@ -81,6 +87,7 @@ def train() -> None:
     probability = predict(test.rows)
     alerts = policy.alerts(probability, test.amount)
     report |= {
+        "levels": by_level(test, probability, policy),
         "schemes": by_scheme(test, alerts),
         "card_ages": false_alerts(card_ages(test), test, alerts),
         "places": false_alerts(places(simulation, test), test, alerts),
@@ -91,14 +98,22 @@ def train() -> None:
     facts = ("average_precision", "average_precision_95", "precision", "recall", "alerts")
     content["tested_on"] = (
         report["days"]["test"]
+        | {"first_day": _date(TEST.start), "last_day": _date(TEST.stop - 1)}
         | {name: result[name] for name in facts}
         | {"against_reports": against_reports(test, alerts)}
     )
 
     write(paths.SCORECARD, dumps({name: content[name] for name in _ordered(content)}))
     write_json(paths.REPORTS / "model.json", report)
+    written = Scorecard.load(paths.SCORECARD)
+    write_checks(model, written, reviewed.labels, training, validation, test, policy)
     write_samples(simulation, rows, predict)
     print(json.dumps(content["tested_on"], indent=2))
+
+
+def _date(day: int) -> str:
+    """The date on which a simulated day begins."""
+    return str(np.datetime64(day_start(day), "ms").astype("datetime64[D]"))
 
 
 def _ordered(content: dict[str, Any]) -> list[str]:
@@ -123,6 +138,29 @@ def measure(predict: Predict, validation: Days, test: Days, policy: CostPolicy) 
         "reliability": reliability(test.is_fraud, probability),
         "precision_recall": curve(test.is_fraud, probability),
     }
+
+
+def by_level(test: Days, probability: np.ndarray, policy: CostPolicy) -> dict[str, dict[str, int]]:
+    """Payments, frauds and alerts for each of the three levels that people see.
+
+    `caught` are the frauds with an alert. An alert pays off at every level, so the euros that
+    the caught ones would have cost should exceed those of the reviews.
+    """
+    alerts = policy.alerts(probability, test.amount)
+    place = np.digitize(probability, [level.start for level in LEVELS[1:]])
+    found = {}
+    for number, level in enumerate(LEVELS):
+        here = place == number
+        caught = here & alerts & test.is_fraud
+        found[level.name] = {
+            "payments": int(here.sum()),
+            "fraud": int((here & test.is_fraud).sum()),
+            "alerts": int((here & alerts).sum()),
+            "caught": int(caught.sum()),
+            "euros_saved": round(float((test.amount[caught] + policy.fraud_fee).sum())),
+            "euros_for_reviews": round(float((here & alerts).sum() * policy.review_cost)),
+        }
+    return found
 
 
 def label_quality(training: Days, test: Days, reviewed: np.ndarray) -> dict[str, float]:

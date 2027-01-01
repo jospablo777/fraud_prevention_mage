@@ -172,9 +172,11 @@ class Drawing:
             f'stroke-width="1.5"{dash}/>'
         )
 
-    def bar(self, x: float, y: float, width: float, height: float, color: str) -> None:
+    def bar(
+        self, x: float, y: float, width: float, height: float, color: str, *, radius: float = 2
+    ) -> None:
         self._parts.append(
-            f'<rect x="{x:g}" y="{y:g}" width="{width:g}" height="{height:g}" rx="2" '
+            f'<rect x="{x:g}" y="{y:g}" width="{width:g}" height="{height:g}" rx="{radius:g}" '
             f'fill="{color}"/>'
         )
 

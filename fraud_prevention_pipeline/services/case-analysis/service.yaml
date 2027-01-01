@@ -1,0 +1,9 @@
+# A MageML service. Edit here or on the Services page; secrets never go in this folder.
+# mage service check|build|export <name>
+name: case-analysis
+pipelines:
+- learn_usual
+- find_patterns
+- explain_cases
+- describe_model
+description: Prepares what analysts see beside a score, such as similar cases and patterns

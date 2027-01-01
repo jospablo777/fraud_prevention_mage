@@ -2,18 +2,25 @@
 
 import streamlit as st
 
-from fraud_prevention_pipeline.explanations import plain
 from risk_viewer import cases, charts, shared
 from risk_viewer.lake import days_before
-from risk_viewer.views.review import table_columns
+from risk_viewer.views.review import case_table, table_columns
 
 PERIODS = {"Day": 1, "3 days": 3, "Week": 7, "2 weeks": 14}
 
 
 def render() -> None:
     shared.header("Overview", "Every number covers a period that ends with the newest payment.")
-    period = st.segmented_control(
+    choice, link = st.columns([5, 1], vertical_alignment="center")
+    period = choice.segmented_control(
         "Period", PERIODS, default="Day", required=True, label_visibility="collapsed"
+    )
+    link.link_button(
+        "Start an incident",
+        shared.watch("changes"),
+        icon=":material/bolt:",
+        width="stretch",
+        help="The bank is simulated. Model watch has the controls for it.",
     )
     live(PERIODS[period])
 
@@ -69,16 +76,9 @@ def live(days: int) -> None:
         st.markdown("**Where the alerts are:** the world")
         st.altair_chart(charts.alert_places(places, "world"), width="stretch")
 
-    st.subheader("Largest open cases", anchor=False)
+    st.subheader("Open cases to look at first", anchor=False)
     top = cases.queue(limit=8)
     if not top:
         st.caption("Nothing to review.")
         return
-    columns = table_columns()
-    st.dataframe(
-        [row | {"category": plain(row["category"])} for row in top],
-        width="stretch",
-        hide_index=True,
-        column_config=columns,
-        column_order=list(columns),
-    )
+    case_table(top, table_columns())

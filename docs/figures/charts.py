@@ -310,8 +310,8 @@ def curves(theme: Theme) -> Figure:
     # A new relation has zero days. The logarithm has no place for them, so they go to the left.
     ages = ([3.6e-5, 1 / 1440, 1 / 24, 1, 14], ["new", "1 min", "1 h", "1 d", "14 d"])
     chosen = (
-        ("device_days", "Days with the device", 2.6e-5, 14, *ages),
-        ("shop_days", "Days with the shop", 2.6e-5, 14, *ages),
+        ("device_days", "Time with the device", 2.6e-5, 14, *ages),
+        ("shop_days", "Time with the shop", 2.6e-5, 14, *ages),
         (
             "hour_share",
             "Share of the time of day",
@@ -338,7 +338,7 @@ def curves(theme: Theme) -> Figure:
         middle = (edges[:-1] + edges[1:]) / 2
         steps = np.array(points)[np.searchsorted(cuts, middle, side="right")]
         axes.axhline(0, color=theme.axis, lw=1.2)
-        for sign, color in ((1, theme.orange), (-1, theme.blue)):
+        for sign, color in ((1, theme.red), (-1, theme.green)):
             shade = np.where(steps * sign > 0, steps, 0)
             axes.stairs(shade, edges, fill=True, color=color, alpha=0.45, lw=0)
         axes.stairs(steps, edges, baseline=None, color=theme.ink, lw=1.4)
@@ -488,25 +488,352 @@ def versions(theme: Theme) -> Figure:
 def crash(theme: Theme) -> Figure:
     """How long payments wait for their score when the scoring service dies and comes back."""
     seconds = 3
-    waits = {
-        run["signal"]: run["waits_ms"][: 10 * seconds]
-        for run in json.loads((RESULTS / "version-2.json").read_text())["crashes"]
-        if run["container"] == "scoring"
+    runs = {
+        "Its Python processes killed": ("workers", "KILL"),
+        "The container killed": ("scoring", "KILL"),
+        "Stopped in order": ("scoring", "TERM"),
     }
-    longest = max(filter(None, waits["KILL"] + waits["TERM"]))
-    figure, pair = panels(1, 2, height=2.7, head=0.4, sharey=True)
-    for axes, title, signal in zip(
-        pair, ("Killed", "Stopped in order"), ("KILL", "TERM"), strict=True
-    ):
+    waits = {
+        (run["container"], run["signal"]): run["waits_ms"][: 10 * seconds]
+        for run in json.loads((RESULTS / "version-2.json").read_text())["crashes"]
+    }
+    longest = max(wait for run in runs.values() for wait in waits[run] if wait is not None)
+    figure, row = panels(1, 3, height=2.7, head=0.4, sharey=True)
+    for axes, (title, run) in zip(row, runs.items(), strict=True):
         axes.set(title=title, xlim=(0, seconds), ylim=(0, longest * 1.1), xticks=range(seconds + 1))
         axes.set_xlabel("Seconds after the signal")
-        for tenth, wait in enumerate(waits[signal]):
+        for tenth, wait in enumerate(waits[run]):
             if wait is not None:
                 color = theme.orange if wait > 100 else theme.blue
                 bar(axes, tenth / 10 + 0.05, wait, 6, color)
-    pair[0].set_ylabel("Wait in ms")
-    pair[0].yaxis.set_major_formatter(thousands)
+    row[0].set_ylabel("Wait in ms")
+    row[0].yaxis.set_major_formatter(thousands)
     return figure
+
+
+# The changes of the lab in the order of docs/monitoring-lab.md
+FAMILIES = (
+    (
+        "Data drift",
+        (
+            ("online_shopping", "Shopping moves online"),
+            ("price_rise", "Prices rise"),
+            ("travel_season", "The holidays begin"),
+            ("new_customers", "New customers arrive"),
+        ),
+    ),
+    (
+        "Concept drift",
+        (
+            ("careful_fraudsters", "Fraudsters learn"),
+            ("remote_access", "A new kind of fraud"),
+            ("game_credits", "A new habit"),
+        ),
+    ),
+    ("Label shift", (("fraud_wave", "A wave of fraud"),)),
+    (
+        "Broken data",
+        (("missing_devices", "Devices go missing"), ("amounts_in_cents", "Cents for euros")),
+    ),
+    (
+        "Trouble with the labels",
+        (("slow_reports", "Reports pile up"), ("lost_reports", "Reports get lost")),
+    ),
+)
+
+
+def monitoring_study() -> dict[str, Any]:
+    return json.loads((RESULTS / "monitoring.json").read_text())
+
+
+@chart
+def detection(theme: Theme) -> Figure:
+    """On which day the monitoring named the cause of each change, for six banks."""
+    changes = {
+        (row["kind"], row["shape"], row["strength"]): row["days"]
+        for row in monitoring_study()["changes"]
+    }
+    figure, (left, right) = panels(1, 2, height=7.6, head=0.95, sharey=True, width_ratios=(1, 0.62))
+    never = 16
+    tints = (1.0, 0.6, 0.32) if theme.name == "light" else (1.0, 0.68, 0.46)
+    names, y = [], 0.0
+    for family, kinds in FAMILIES:
+        at = {"transform": left.get_yaxis_transform(), "ha": "right", "va": "center"}
+        left.text(-0.019, y - 0.76, family, weight="bold", size=10, color=theme.soft, **at)
+        for kind, title in kinds:
+            names.append((y, title))
+            for offset, strength, tint in zip(
+                (-0.27, 0, 0.27), (1.0, 0.5, 0.25), tints, strict=True
+            ):
+                _bubbles(theme, left, y + offset, changes[kind, "sudden", strength], tint, never)
+            _bubbles(theme, right, y, changes[kind, "gradual", 1.0], 1.0, never)
+            y += 1
+        y += 0.72
+    for axes, title in ((left, "Starts on one day"), (right, "Grows for 14 days")):
+        axes.set(title=title, xlim=(0.2, 17), ylim=(y - 1.1, -1.05))
+        axes.set_xticks([1, 3, 5, 7, 9, 11, 13, never], [*range(1, 14, 2), "not\nfound"])
+        axes.set_xlabel("Day of the first right verdict", x=0.42)
+        axes.axvline(15, color=theme.axis, lw=1, ls=(0, (2, 3)))
+        axes.grid(visible=False, axis="y")
+    left.set_yticks([place for place, _ in names], [title for _, title in names])
+    left.tick_params(axis="y", labelcolor=theme.ink)
+    handles = [
+        mpl.lines.Line2D(
+            [], [], ls="", marker="o", ms=9, color=theme.blue, alpha=tint, mec="none", label=name
+        )
+        for name, tint in zip(("full strength", "half", "a quarter"), tints, strict=True)
+    ]
+    handles += [
+        mpl.lines.Line2D(
+            [], [], ls="", marker="o", ms=_wide(banks), color=theme.gray, mec="none", label=name
+        )
+        for banks, name in ((1, "one bank"), (6, "six banks"))
+    ]
+    figure.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.2, 1.0),
+        ncols=5,
+        frameon=False,
+        handletextpad=0.3,
+        columnspacing=1.6,
+        labelcolor=theme.ink,
+    )
+    figure.subplots_adjust(left=0.215, wspace=0.08, bottom=0.095)
+    return figure
+
+
+def _wide(banks: int) -> float:
+    """The width of a dot in points. Its area grows with the number of banks."""
+    return 4.6 * banks**0.5
+
+
+def _bubbles(
+    theme: Theme, axes: Axes, y: float, days: Sequence[int | None], tint: float, never: float
+) -> None:
+    for day in set(days):
+        axes.plot(
+            never if day is None else day,
+            y,
+            marker="o",
+            ms=_wide(list(days).count(day)),
+            color=theme.blue,
+            alpha=tint,
+            mec="none",
+        )
+
+
+@chart
+def estimate(theme: Theme) -> Figure:
+    """The recall that the scores promise, the one of the reports and the true one."""
+    study = monitoring_study()
+    rows = [("Nothing changes", study["calm"])]
+    full = {
+        row["kind"]: row
+        for row in study["changes"]
+        if (row["shape"], row["strength"]) == ("sudden", 1)
+    }
+    rows += [(title, full[kind]) for _, kinds in FAMILIES for kind, title in kinds]
+    figure, axes = panels(1, 1, height=5.0, head=0.45)
+    for place, (_, row) in enumerate(rows):
+        truth, promised = row["model"]["recall"], row["seen"]["estimated_recall"]
+        told = row["seen"]["share_with_alert"]
+        axes.plot([truth, promised], [place, place], color=theme.axis, lw=THIN, zorder=1)
+        axes.plot(truth, place, "o", ms=9, color=theme.gray, mec=theme.surface, zorder=2)
+        if row["seen"]["cards_reported"] > 0.2:
+            axes.plot(told, place, "D", ms=7, color=theme.orange, mec=theme.surface, zorder=3)
+        axes.plot(promised, place, "o", ms=9, color=theme.blue, mec=theme.surface, zorder=4)
+    axes.set(xlim=(-0.015, 1), ylim=(len(rows) - 0.4, -0.6))
+    axes.set_yticks(range(len(rows)), [title for title, _ in rows])
+    axes.tick_params(axis="y", labelcolor=theme.ink)
+    axes.xaxis.set_major_formatter(percent)
+    axes.set_xlabel("Share of the fraud that the scorecard finds")
+    axes.grid(visible=False, axis="y")
+    marks = (("true", "o", theme.gray), ("estimated from the scores", "o", theme.blue))
+    marks += (("among the reported cards", "D", theme.orange),)
+    figure.legend(
+        handles=[
+            mpl.lines.Line2D([], [], ls="", marker=mark, ms=8, color=color, mec="none", label=name)
+            for name, mark, color in marks
+        ],
+        loc="upper left",
+        bbox_to_anchor=(0.2, 1.0),
+        ncols=3,
+        frameon=False,
+        handletextpad=0.3,
+        labelcolor=theme.ink,
+    )
+    figure.subplots_adjust(left=0.215)
+    return figure
+
+
+def cases_study() -> dict[str, Any]:
+    return json.loads((RESULTS / "cases.json").read_text())
+
+
+@chart
+def orders(theme: Theme) -> Figure:
+    """What an analyst finds in a day, by the order of the queue and the number of reviews."""
+    study = cases_study()["orders"]
+    names = {
+        "level": "Risk level, then loss",
+        "risk": "Highest risk",
+        "loss": "Largest expected loss",
+        "newest": "Newest",
+    }
+    figure, axes = panels(1, 2, height=5.2, head=0.42, sharey=True)
+    kinds = (
+        (axes[0], "fraud", "Frauds found in a day", "{:.1f}", 36),
+        (axes[1], "euros", "Amount of these frauds", "€{:,.0f}", 4400),
+    )
+    step = len(names) + 1.5
+    for panel, _, title, _, most in kinds:
+        panel.set(title=title, xlim=(0, most), ylim=(len(study["reviews"]) * step - 1.35, -1.25))
+        panel.grid(visible=False)
+        panel.tick_params(axis="x", labelbottom=False)
+        panel.spines["bottom"].set_visible(False)
+    places = []
+    for group, (reviews, found) in enumerate(study["reviews"].items()):
+        top = group * step
+        axes[0].text(
+            -0.02,
+            top - 0.95,
+            f"{reviews} reviews a day",
+            transform=axes[0].get_yaxis_transform(),
+            ha="right",
+            va="center",
+            weight="bold",
+            color=theme.ink,
+        )
+        for place, order in enumerate(names):
+            places.append((top + place, names[order]))
+            for panel, what, _, write, most in kinds:
+                value = found[order][what] / study["days"]
+                bar(
+                    panel,
+                    top + place,
+                    value,
+                    11,
+                    theme.blue if order == "level" else theme.gray,
+                    across=True,
+                )
+                note(
+                    theme,
+                    panel,
+                    value + most * 0.012,
+                    top + place,
+                    write.format(value),
+                    ha="left",
+                    soft=order != "level",
+                )
+    axes[0].set_yticks([y for y, _ in places], [name for _, name in places])
+    axes[0].tick_params(axis="y", labelcolor=theme.ink)
+    figure.subplots_adjust(left=0.2, wspace=0.06, bottom=0.02)
+    return figure
+
+
+@chart
+def second_opinion(theme: Theme) -> Figure:
+    """How often an alert was fraud, by the level of the scorecard and of the second model."""
+    study = cases_study()["opinions"]
+    colors = {"low": theme.green, "medium": theme.amber, "high": theme.red}
+    figure, axes = panels(1, 1, height=4.3, head=0.45)
+    places, step = [], len(colors) + 1.5
+    for group, level in enumerate(colors):
+        whole, top = study["levels"][level], group * step
+        mean = whole["fraud"] / whole["alerts"]
+        axes.plot([mean, mean], [top - 0.45, top + 2.45], color=theme.axis, lw=THIN, zorder=1)
+        axes.text(
+            -0.018,
+            top - 0.95,
+            f"Score {level}",
+            transform=axes.get_yaxis_transform(),
+            ha="right",
+            va="center",
+            weight="bold",
+            color=theme.ink,
+        )
+        for place, (answer, color) in enumerate(colors.items()):
+            one = study["second"][level][answer]
+            share, (low, high) = one["fraud"] / one["alerts"], wilson(one["fraud"], one["alerts"])
+            y = top + place
+            places.append((y, f"second model {answer}"))
+            axes.plot([low, high], [y, y], color=color, lw=THIN, alpha=0.55, zorder=2)
+            axes.plot(share, y, "o", ms=9, color=color, mec=theme.surface, zorder=3)
+            note(theme, axes, 1.1, y, f"{share:.1%}", ha="right", soft=False)
+            note(theme, axes, 1.23, y, f"{one['alerts']:,}", ha="right")
+    note(theme, axes, 1.1, -0.95, "fraud", ha="right")
+    note(theme, axes, 1.23, -0.95, "alerts", ha="right")
+    axes.set(xlim=(0, 1), ylim=(len(colors) * step - 1.1, -1.4))
+    axes.set_yticks([y for y, _ in places], [name for _, name in places])
+    axes.tick_params(axis="y", labelcolor=theme.soft)
+    axes.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    axes.xaxis.set_major_formatter(percent)
+    axes.set_xlabel("Share of the alerts that were fraud")
+    axes.grid(visible=False, axis="y")
+    handles = [
+        mpl.lines.Line2D([], [], color=theme.axis, lw=THIN, label="all alerts with this score"),
+        mpl.lines.Line2D(
+            [], [], color=theme.gray, lw=THIN, marker="o", ms=8, label="with this second answer"
+        ),
+    ]
+    figure.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.2, 1.0),
+        ncols=2,
+        frameon=False,
+        labelcolor=theme.ink,
+    )
+    figure.subplots_adjust(left=0.215, right=0.81)
+    return figure
+
+
+@chart
+def ranges(theme: Theme) -> Figure:
+    """Ranges around the scores of some alerts, and the true probability that they should hold.
+
+    The axis is in log-odds, where a range of a low score is as easy to see as one of 50%.
+    """
+    data = report("catboost")["ranges"]
+    figure, axes = panels(1, 2, height=4.3, head=0.82, sharey=True)
+    titles = {"virtual_ensembles": "Ten virtual ensembles", "eight_models": "Eight models"}
+    for panel, (name, title) in zip(axes, titles.items(), strict=True):
+        examples = np.clip(np.array(data[name]["examples"]), 0.0005, 0.9995)
+        low, truth, high = np.log(examples / (1 - examples)).T
+        places = np.arange(len(truth))
+        holds = (low <= truth) & (truth <= high)
+        panel.plot(places, truth, color=theme.gray, lw=THIN, zorder=1)
+        for some, color in ((holds, theme.blue), (~holds, theme.orange)):
+            panel.vlines(places[some], low[some], high[some], color=color, lw=3.2, zorder=2)
+        panel.set_title(f"{title}: {data[name]['holds_the_truth']:.0%} hold the truth")
+        panel.set(xlim=(-1, len(truth)), xlabel="60 alerts, from the lowest probability on")
+        panel.set_xticks([])
+        panel.grid(visible=False, axis="x")
+    shown = (0.01, 0.1, 0.5, 0.9, 0.99)
+    axes[0].set_yticks([np.log(one / (1 - one)) for one in shown], [f"{one:.0%}" for one in shown])
+    legend(
+        theme,
+        figure,
+        [
+            ("true probability", theme.gray),
+            ("range that holds it", theme.blue),
+            ("range that misses it", theme.orange),
+        ],
+    )
+    figure.subplots_adjust(wspace=0.08)
+    return figure
+
+
+def wilson(hits: int, of: int) -> tuple[float, float]:
+    """The range that holds a share with a confidence of 95%.
+
+    Wilson (1927), Probable Inference, the Law of Succession, and Statistical Inference,
+    https://doi.org/10.1080/01621459.1927.10502953
+    """
+    z, share = 1.96, hits / of
+    middle, root = share + z * z / (2 * of), (share * (1 - share) / of + (z / (2 * of)) ** 2) ** 0.5
+    return tuple((middle + side * z * root) / (1 + z * z / of) for side in (-1, 1))
 
 
 def panels(

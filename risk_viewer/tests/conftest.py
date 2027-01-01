@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
-import httpx
+import httpx2
 import pyarrow as pa
 import pytest
 from deltalake import DeltaTable, write_deltalake
@@ -112,9 +112,9 @@ class FakeServer:
         self.changes: list[tuple[str, str, Any]] = []
         self.react: Callable[[str, Any], None] | None = None
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if self.token and request.headers.get("authorization") != f"Bearer {self.token}":
-            return httpx.Response(401)
+            return httpx2.Response(401)
         path = request.url.path
         if request.method != "GET":
             body = json.loads(request.content) if request.content else None
@@ -122,11 +122,11 @@ class FakeServer:
             if self.react:
                 self.react(path, body)
         answer = self.answers.get(path)
-        return httpx.Response(404) if answer is None else httpx.Response(200, json=answer)
+        return httpx2.Response(404) if answer is None else httpx2.Response(200, json=answer)
 
     @property
-    def transport(self) -> httpx.MockTransport:
-        return httpx.MockTransport(self)
+    def transport(self) -> httpx2.MockTransport:
+        return httpx2.MockTransport(self)
 
 
 REVIEW_COST = "/v1/streams/score_payments/broadcast/review_cost"
@@ -160,60 +160,6 @@ def scoring_server() -> FakeServer:
             }
             answers[f"{REVIEW_COST}/history"] = {"history": history}
             answers[REVIEW_COST] = {"entry": history[-1]}
-
-    server.react = react
-    return server
-
-
-@pytest.fixture
-def simulator_server() -> FakeServer:
-    status = {
-        "running": True,
-        "live": True,
-        "waiting": False,
-        "simulated_time": "2026-03-02T12:00:00.000Z",
-        "day": 60,
-        "speed": 60.0,
-        "payments": 23_040,
-        "fraud": 193,
-        "last_error": None,
-        "incidents": [],
-    }
-    truth = [
-        {"payment_id": "p-0", "scheme": "card_testing", "amount": 1.0},
-        {"payment_id": "p-60", "scheme": "stolen_number", "amount": 100.0},
-        {"payment_id": "p-7", "scheme": "stolen_number", "amount": 50.0},
-        {"payment_id": "not scored yet", "scheme": "stolen_number", "amount": 9.0},
-    ]
-    stories = [
-        {"name": "card_testing", "story": "A bot tries numbers"},
-        {"name": "stolen_number", "story": "Somebody buys with a stolen number"},
-    ]
-    started = {
-        "kind": "number_leak",
-        "started_at": "2026-03-02T12:00:00.000Z",
-        "attacks": 60,
-        "minutes": 60,
-    }
-    answers = {
-        "/status": status,
-        "/schemes": stories,
-        "/days/60": {"sample": truth},
-        "/days/59": {"sample": []},
-        "/speed": status,
-        "/start": status,
-        "/stop": status,
-        "/incidents": started,
-    }
-    server = FakeServer(answers)
-
-    def react(path: str, body: Any) -> None:
-        if path == "/speed":
-            status["speed"] = body["speed"]
-        elif path in ("/start", "/stop"):
-            status["running"] = path == "/start"
-        elif path == "/incidents":
-            status["incidents"].append(started | body)
 
     server.react = react
     return server

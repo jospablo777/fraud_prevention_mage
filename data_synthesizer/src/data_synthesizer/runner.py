@@ -6,13 +6,15 @@ import asyncio
 import contextlib
 import logging
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
+from data_synthesizer.changes import Change
 from data_synthesizer.clock import Clock
-from data_synthesizer.outbox import Outbox
+from data_synthesizer.outbox import Batch, Outbox
 from data_synthesizer.publisher import Publisher
 from data_synthesizer.rhythm import day_of, day_start
+from data_synthesizer.scenario import Scenario
 from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import LIVE_DAY, Incident, Simulation
 
@@ -45,12 +47,17 @@ class Runner:
         self.totals = Totals()
         self.last_error: str | None = None
         self.waiting = False  # for the reader group
-        self._live_from = day_start(LIVE_DAY)
+        self.live_from = day_start(LIVE_DAY)  # the days before it go out at full speed
+        self.history_days = settings.history_days
         # Everything up to this millisecond is sent, the millisecond itself included
-        self.position = day_start(LIVE_DAY - settings.history_days) - 1
+        self.position = day_start(LIVE_DAY - self.history_days) - 1
+        # Everything up to this one is sent or on its way
+        self._taken = self.position
         self._lead_ms = round(settings.max_lead_hours * 3_600_000)
         self._read_until = self.position  # by the reader group, as far as this process knows
-        self.clock = Clock(self._live_from, settings.speed)
+        self.clock = Clock(self.live_from, settings.speed)
+        self.scenario = ""  # title of the last one loaded
+        self._known = False  # what the clock in Kafka says about incidents and changes
         self._days: dict[int, asyncio.Task[Outbox]] = {}
         self._task: asyncio.Task[None] | None = None
 
@@ -65,14 +72,19 @@ class Runner:
         return self.last_error is None and not ended
 
     @property
+    def connecting(self) -> bool:
+        """True until Kafka has told where the simulation stands."""
+        return self.running and not self._known
+
+    @property
     def time_ms(self) -> int:
         """Simulated time: the first millisecond with payments that are not sent yet."""
         return self.position + 1
 
     @property
     def live(self) -> bool:
-        """False while the days before the live ones are being published."""
-        return self.time_ms >= self._live_from
+        """False while days are being published at full speed."""
+        return self.time_ms >= self.live_from
 
     def start(self) -> None:
         if not self.running:
@@ -89,11 +101,53 @@ class Runner:
         await self.publisher.stop()
 
     def add(self, kind: str, attacks: int, minutes: int) -> Incident:
-        """Start an incident now. Messages already sent stay as they are."""
-        incident = Incident(kind, max(self.position, self.clock.now()), attacks, minutes)
+        """Start an incident now, after the messages that are sent or on their way.
+
+        During the first replay it waits for the live payments. The days before them show what
+        is usual.
+        """
+        incident = Incident(kind, max(self._taken, day_start(LIVE_DAY)), attacks, minutes)
         self.simulation.incidents.append(incident)
         self._days.clear()
         return incident
+
+    @property
+    def next_day(self) -> int:
+        """The first live day of which nothing is on its way. Changes start and end on such days."""
+        return max(day_of(self._taken) + 1, LIVE_DAY)
+
+    def change(self, change: Change) -> int:
+        """Start a change on `next_day` or later. Returns its number."""
+        self.simulation.changes.append(change)
+        self._days.clear()
+        return len(self.simulation.changes) - 1
+
+    def alter(self, number: int, **values: Any) -> None:
+        """Give a change an end on `next_day` or later, or stop hiding it."""
+        self.simulation.changes[number] = replace(self.simulation.changes[number], **values)
+        self._days.clear()
+
+    def skip(self, days: int) -> None:
+        """Publish the rest of the day and `days - 1` more at full speed."""
+        self.live_from = day_start(day_of(max(self.time_ms, self.live_from)) + days)
+
+    def end_changes(self) -> None:
+        """From `next_day` on no change is in force, planned ones included."""
+        for number, change in enumerate(self.simulation.changes):
+            self.alter(number, end_day=min(change.end_day or self.next_day, self.next_day))
+
+    def load(self, scenario: Scenario, first_day: int | None = None) -> None:
+        """Do what a scenario says, from `next_day` on. It replaces the changes in force."""
+        first_day = self.next_day if first_day is None else first_day
+        self.end_changes()
+        self.simulation.changes += scenario.changes_from(first_day)
+        self.simulation.incidents += scenario.incidents_from(first_day)
+        self._days.clear()
+        self.scenario = scenario.title
+        if scenario.speed is not None:
+            self.clock.change(speed=scenario.speed)
+        if scenario.skip_days:
+            self.live_from = max(self.live_from, day_start(first_day + scenario.skip_days))
 
     async def _run(self) -> None:
         delay = FIRST_RETRY_SECONDS
@@ -122,15 +176,34 @@ class Runner:
                     f"Kafka holds payments of another simulation: {stored['simulation']}. Use "
                     "its settings, or remove the volumes and start again"
                 )
-            incidents = [Incident(**incident) for incident in stored["incidents"]]
-            if incidents != self.simulation.incidents[: len(incidents)]:
-                self.simulation.incidents[:] = incidents
-                self._days.clear()
-            self.position = stored["time_ms"]
+            self.position = self._taken = stored["time_ms"]
+            if not self._known:
+                self._remember(stored)
             # The group may be as far behind as the limit allows. `_limit` asks before the
             # next payment goes out.
             self._read_until = self.position - self._lead_ms
-        self.clock.change(time_ms=max(self.position, self._live_from))
+        elif not self._known and (scenario := self.settings.first_scenario()):
+            self.load(scenario, LIVE_DAY)
+        self._known = True
+        self.clock.change(time_ms=max(self.position, self.live_from))
+
+    def _remember(self, stored: dict[str, Any]) -> None:
+        """Take over what an earlier process knew about the bank.
+
+        Somebody may have started more while this one had no broker. That comes after the
+        stored ones, and not before the next day, because the days until then are sent.
+        """
+        bank, next_day = self.simulation, self.next_day
+        bank.incidents[:] = [Incident(**one) for one in stored["incidents"]] + [
+            replace(one, start_ms=max(one.start_ms, self.position)) for one in bank.incidents
+        ]
+        bank.changes[:] = [Change(**one) for one in stored.get("changes", [])] + [
+            replace(one, start_day=max(one.start_day, next_day)) for one in bank.changes
+        ]
+        self.history_days = stored.get("history_days", self.history_days)
+        self.live_from = max(self.live_from, stored.get("live_from", 0))
+        self.scenario = self.scenario or stored.get("scenario", "")
+        self._days.clear()
 
     async def _advance(self) -> None:
         """Publish what happened since the last tick, or the next piece of the history."""
@@ -140,25 +213,32 @@ class Runner:
                 self.clock.change(time_ms=self.position)
                 return
         else:
-            until = self._live_from - 1
+            until = self.live_from - 1
         limit = await self._limit()
         self.waiting = limit <= self.position
         day = day_of(self.time_ms)
         until = min(until, limit, day_start(day + 1) - 1)
         if until <= self.position:
             return
-        outbox = await self._outbox(day)
-        rows, reached = outbox.between(self.position, until, LARGEST_BATCH)
+        # While the day is made and the batch is on its way, somebody may start something. It
+        # is not in this batch, so it has to begin after it.
+        self._taken = until
+        batch = (await self._outbox(day)).batch(self.position, until, LARGEST_BATCH)
+        self._taken = batch.until_ms
         clock = {
-            "time_ms": reached,
+            "time_ms": batch.until_ms,
+            "live_from": self.live_from,
+            "history_days": self.history_days,
             "simulation": self.simulation.parameters,
             "incidents": [asdict(incident) for incident in self.simulation.incidents],
+            "changes": [asdict(change) for change in self.simulation.changes],
+            "scenario": self.scenario,
         }
-        await self.publisher.publish(outbox, rows, clock)
-        was_live, self.position = self.live, reached
+        await self.publisher.publish(batch.messages, clock)
+        was_live, self.position = self.live, batch.until_ms
         if self.live and not was_live:
-            self.clock.change(time_ms=reached)
-        self._count(outbox, rows)
+            self.clock.change(time_ms=self.position)
+        self._count(batch)
 
     async def _limit(self) -> int:
         """The time up to which payments may go out now.
@@ -175,7 +255,7 @@ class Runner:
         return min(self._read_until + self._lead_ms, self.position + self._lead_ms // 6)
 
     async def _outbox(self, day: int) -> Outbox:
-        """The messages of a day. The next day is prepared in a thread before it begins."""
+        """What a day has to send. The next day is made in a thread before it begins."""
         for number in (day, day + 1):
             if number not in self._days:
                 self._days[number] = asyncio.create_task(
@@ -185,9 +265,10 @@ class Runner:
             del self._days[number]
         return await self._days[day]
 
-    def _count(self, outbox: Outbox, rows: slice) -> None:
-        payments = outbox.topics[rows].count(self.settings.payments_topic)
+    def _count(self, batch: Batch) -> None:
+        topic = self.settings.payments_topic
+        payments = sum(message.topic == topic for message in batch.messages)
         self.totals.payments += payments
-        self.totals.reports += len(outbox.topics[rows]) - payments
-        self.totals.fraud += int(outbox.is_fraud[rows].sum())
+        self.totals.reports += len(batch.messages) - payments
+        self.totals.fraud += batch.fraud
         self.totals.transactions += 1

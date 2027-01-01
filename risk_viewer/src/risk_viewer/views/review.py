@@ -1,17 +1,28 @@
-"""Cases for the analysts, the largest expected loss first."""
+"""Cases for the analysts, those with a high risk first."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
+import pandas as pd
 import streamlit as st
 
+from fraud_prevention_pipeline import risk
 from fraud_prevention_pipeline.explanations import plain
-from risk_viewer import cases, charts, shared
+from risk_viewer import cases, charts, panels, shared
 
 DETECTORS = {"Any": "", "Model": "model", "Card testing rule": "card_testing"}
+ORDERS = {
+    "Risk level, then loss": "level",
+    "Highest risk": "risk",
+    "Largest expected loss": "loss",
+    "Newest": "newest",
+}
 HISTORY = 40
+CHOSEN = "case"  # in the session: the id of the payment that the page shows
 # PostgreSQL can have an alert before the Delta table has its payment, and keeps it for longer.
 NOT_STORED = (
     "The table does not hold these payments. New ones arrive within seconds, and old ones are "
@@ -25,7 +36,7 @@ def table_columns() -> dict[str, Any]:
     return {
         "event_time": column.DatetimeColumn("Time", format="ddd D MMM, HH:mm", timezone="UTC"),
         "amount": column.NumberColumn("Amount", format="euro"),
-        "fraud_probability": column.ProgressColumn("Probability of fraud", format="percent"),
+        "fraud_probability": column.NumberColumn("Probability of fraud"),
         "expected_loss": column.NumberColumn("Expected loss", format="euro"),
         "reasons": column.TextColumn("Why", width="large"),
         "category": "Shop sells",
@@ -35,40 +46,76 @@ def table_columns() -> dict[str, Any]:
     }
 
 
+def case_table(rows: list[dict[str, Any]], columns: dict[str, Any], **options: Any) -> Any:
+    """Cases, with each probability in the color of its level and the name of the level."""
+    palette = charts.colors()
+
+    def paint(probability: float) -> str:
+        return f"background-color: {palette.tint(risk.level(probability), panels.CELL)}"
+
+    def words(probability: float) -> str:
+        return f"{panels.percent(probability)} {risk.level(probability).name}"
+
+    named = [row | {"category": plain(row["category"])} for row in rows]
+    table = pd.DataFrame(named, columns=list(columns)).style
+    table = table.map(paint, subset=["fraud_probability"]).format({"fraud_probability": words})
+    return st.dataframe(table, width="stretch", hide_index=True, column_config=columns, **options)
+
+
 @shared.guarded
 def render() -> None:
     shared.header(
         "Review queue",
-        "The largest expected loss comes first: the probability of fraud times what the "
-        "payment would cost.",
+        "Red cases come first, then amber, then green. Inside a color, the largest expected loss "
+        "comes first: the probability of fraud times what the payment would cost.",
     )
-    filters = st.columns([2, 2, 3], vertical_alignment="bottom")
+    filters = st.columns([2, 1.4, 2.6, 2], vertical_alignment="bottom")
     analyst = filters[0].text_input(
         "Your name", key="analyst", placeholder="Recorded with each decision"
     )
-    status = filters[1].segmented_control("Status", ["Open", "All"], default="Open", required=True)
-    detector = filters[2].segmented_control("Found by", DETECTORS, default="Any", required=True)
+    status = filters[1].segmented_control(
+        "Status", ["Open", "All"], default="Open", required=True, on_change=choose
+    )
+    detector = filters[2].segmented_control(
+        "Found by", DETECTORS, default="Any", required=True, on_change=choose
+    )
+    order = filters[3].selectbox("Sort by", ORDERS, on_change=choose)
 
-    queue = cases.queue(only_open=status == "Open", detector=DETECTORS[detector])
+    queue = cases.queue(
+        only_open=status == "Open", detector=DETECTORS[detector], order=ORDERS[order]
+    )
     if not queue:
         st.info("No cases match.")
         return
+    # New alerts move the rows while somebody works on a case. So the page remembers the payment
+    # and marks its row each time. A case that has left the list makes room for the first.
+    listed = [row["payment_id"] for row in queue]
+    remembered = st.session_state.get(CHOSEN)
+    place = listed.index(remembered) if remembered in listed else 0
+    st.session_state[CHOSEN] = listed[place]
+    st.session_state.queue = {"selection": {"rows": [place], "columns": [], "cells": []}}
     columns = table_columns() | ({} if status == "Open" else {"state": "State"})
-    picked = st.dataframe(
-        [row | {"state": state(row), "category": plain(row["category"])} for row in queue],
-        width="stretch",
+    st.html(panels.levels(shared.fraud_by_level(), charts.colors()))
+    case_table(
+        [row | {"state": state(row)} for row in queue],
+        columns,
         height=320,
-        hide_index=True,
-        column_config=columns,
-        column_order=list(columns),
-        on_select="rerun",
+        on_select=partial(choose, listed),
         selection_mode="single-row",
         key="queue",
     )
     if len(queue) == cases.LONGEST_QUEUE:
         st.caption(f"The first {len(queue)} cases. Others move up as these are decided.")
-    rows = picked.selection.rows
-    case(queue[rows[0] if rows and rows[0] < len(queue) else 0], analyst.strip())
+    case(queue[place], analyst.strip())
+
+
+def choose(listed: Sequence[str] = ()) -> None:
+    """Remember the payment of the marked row, or none after a change of the list.
+
+    Streamlit calls it before it draws the page again, so `listed` is what the analyst saw.
+    """
+    rows = st.session_state.queue["selection"]["rows"] if listed else []
+    st.session_state[CHOSEN] = listed[rows[0]] if rows else None
 
 
 def state(payment: dict[str, Any]) -> str:
@@ -83,10 +130,17 @@ def state(payment: dict[str, Any]) -> str:
 def case(payment: dict[str, Any], analyst: str) -> None:
     """One payment with its evidence, its card, its device and the two decisions."""
     with st.container(border=True):
+        shared.probability(payment["fraud_probability"], payment["expected_loss"])
         facts, evidence = st.columns([2, 5], gap="large")
         with facts:
             describe(payment)
             decide(payment, analyst)
+            st.link_button(
+                "Open in the Case desk",
+                shared.desk(payment["payment_id"]),
+                icon=":material/open_in_new:",
+                help="Similar cases, a second model, what would change the score, and more",
+            )
         with evidence:
             why, card, device = st.tabs(["Why", "The card", "The device"])
             with why:
@@ -105,10 +159,6 @@ def describe(payment: dict[str, Any]) -> None:
         f"{shared.moment(payment['event_time'])}  \n"
         f"{payment['card_id']}"
     )
-    numbers, loss = st.columns(2), payment["expected_loss"]
-    numbers[0].metric("Probability of fraud", f"{payment['fraud_probability']:.1%}")
-    # Large amounts without cents, which have no room beside the other number.
-    numbers[1].metric("Expected loss", f"€{loss:,.0f}" if loss >= 100 else shared.money(loss))
 
 
 def decide(payment: dict[str, Any], analyst: str) -> None:
@@ -116,20 +166,35 @@ def decide(payment: dict[str, Any], analyst: str) -> None:
         st.success(f"Marked {payment['decision']} by {payment['analyst']}")
     elif payment["reported_at"]:
         st.info(f"The cardholder reported it on {shared.moment(payment['reported_at'])}")
-    note = st.text_input("Note", key=f"note-{payment['payment_id']}")
-    fraud, genuine = st.columns(2)
-    missing = not analyst
-    decision = None
-    if fraud.button("Fraud", type="primary", icon=":material/block:", disabled=missing):
-        decision = "fraud"
-    if genuine.button("Genuine", icon=":material/check:", disabled=missing):
-        decision = "genuine"
-    if missing:
+    payment_id = payment["payment_id"]
+    st.text_input("Note", key=f"note-{payment_id}")
+    for column, decision, look in zip(
+        st.columns(2),
+        ("fraud", "genuine"),
+        ({"type": "primary", "icon": ":material/block:"}, {"icon": ":material/check:"}),
+        strict=True,
+    ):
+        column.button(
+            decision.capitalize(),
+            disabled=not analyst,
+            on_click=save,
+            args=(payment_id, decision),
+            **look,
+        )
+    if not analyst:
         st.caption("Enter your name above to decide.")
-    if decision:
-        cases.decide(payment["payment_id"], decision, analyst, note)
+
+
+@shared.guarded
+def save(payment_id: str, decision: str) -> None:
+    """Store a decision about the payment that was on the screen at the click.
+
+    The page may show another one after that, because new alerts come in all the time.
+    """
+    analyst = st.session_state.analyst.strip()
+    if analyst:
+        cases.decide(payment_id, decision, analyst, st.session_state[f"note-{payment_id}"])
         st.toast(f"Saved as {decision}")
-        st.rerun()
 
 
 def reasons(payment: dict[str, Any]) -> None:
@@ -147,11 +212,12 @@ def reasons(payment: dict[str, Any]) -> None:
         evidence = None if stored is None else shared.explain(stored)
     if evidence is None:
         return
-    st.caption(
-        "Points move the score to the right, towards fraud, or to the left. The start is the "
-        "score of an average payment."
+    shared.reasons(
+        evidence,
+        payment["fraud_probability"],
+        shared.review_cost(),
+        "The page How it decides computes what another value would change.",
     )
-    shared.waterfall(evidence, shared.review_cost())
 
 
 def history(field: str, payment: dict[str, Any]) -> list[dict[str, Any]]:

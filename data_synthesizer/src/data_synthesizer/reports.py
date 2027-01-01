@@ -1,6 +1,7 @@
 """When somebody tells the bank that a payment was fraud.
 
-A label arrives hours or days after the payment, and some never arrive. The shares and
+A label arrives hours or days after the payment, and some never arrive. Dal Pozzolo et al. (2018)
+call this verification latency, https://doi.org/10.1109/TNNLS.2017.2736643. The shares and the
 delays are assumptions, because the data set has labels without their time.
 """
 
@@ -12,6 +13,7 @@ from typing import Any, Self
 
 import numpy as np
 
+from data_synthesizer.changes import CALM, Levels
 from data_synthesizer.payments import Payments, card_id, timestamps
 
 HOUR_MS, DAY_MS = 3_600_000, 86_400_000
@@ -24,7 +26,11 @@ LONGEST_DAYS = 45
 
 NEVER, NEVER_IF_TINY = 0.1, 0.3
 TINY_CENTS = 200
-MISTAKES = 1 / 20_000  # share of genuine payments that a cardholder does not recognise
+MISTAKES = 1 / 20_000  # share of genuine payments that a cardholder does not recognize
+
+# Changes at full strength: the days that a report waits for somebody to record it (half as
+# long up to one and a half times as long), and the share of the reports that get lost.
+BACKLOG_DAYS, LOST = 10, 0.7
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +71,7 @@ class Reports:
             }
 
 
-def of_fraud(payments: Payments, rng: np.random.Generator) -> Reports:
+def of_fraud(payments: Payments, rng: np.random.Generator, levels: Levels = CALM) -> Reports:
     """The cardholder reports all payments of an attack in one call, after the last one."""
     _, attack = np.unique(payments.attack, return_inverse=True)
     count = int(attack.max(initial=-1)) + 1
@@ -73,8 +79,12 @@ def of_fraud(payments: Payments, rng: np.random.Generator) -> Reports:
     largest = np.zeros(count, dtype=np.int64)
     np.maximum.at(last, attack, payments.time_ms)
     np.maximum.at(largest, attack, payments.cents)
-    told = rng.random(count) >= np.where(largest <= TINY_CENTS, NEVER_IF_TINY, NEVER)
-    return _reports(payments, told[attack], last[attack], _delays(rng, count)[attack])
+    never = np.where(largest <= TINY_CENTS, NEVER_IF_TINY, NEVER)
+    told = rng.random(count) >= never + (1 - never) * LOST * levels.lost_reports
+    delays = _delays(rng, count)
+    waits = BACKLOG_DAYS * DAY_MS * levels.slow_reports * (0.5 + rng.random(count))
+    delays = np.minimum(delays + waits, LONGEST_DAYS * DAY_MS)
+    return _reports(payments, told[attack], last[attack], delays[attack])
 
 
 def by_mistake(payments: Payments, rng: np.random.Generator) -> Reports:

@@ -2,6 +2,11 @@ name: detect_card_testing
 uuid: detect_card_testing
 description: Find devices that pay with many cards within an hour
 type: streaming
+# A batch that failed must not run again behind a later one, because the memory of the stream has
+# seen the later payments by then. So the stream stops at the first failure, and compose.yaml
+# says how it goes on.
+retry_config:
+  retries: 0
 blocks:
   - uuid: device_payments
     name: device_payments

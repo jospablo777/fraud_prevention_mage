@@ -1,0 +1,33 @@
+name: learn_usual
+uuid: learn_usual
+description: Learn from the last two weeks which payments are usual
+type: python
+variables:
+  subject: usual
+  most_days: 14
+  sample: 100000
+variable_types:
+  most_days: integer
+  sample: integer
+blocks:
+  - {uuid: days_to_learn, name: days_to_learn, type: data_loader, language: python, upstream_blocks: []}
+  - {uuid: payments_to_learn, name: payments_to_learn, type: data_loader, language: python, upstream_blocks: [days_to_learn]}
+  - {uuid: fit_usual, name: fit_usual, type: transformer, language: python, upstream_blocks: [payments_to_learn]}
+  - {uuid: count_values, name: count_values, type: transformer, language: python, upstream_blocks: [payments_to_learn]}
+  - uuid: unusual_without_alert
+    name: unusual_without_alert
+    type: transformer
+    language: python
+    upstream_blocks: [days_to_learn, fit_usual]
+  - {uuid: save_forest, name: save_forest, type: data_exporter, language: python, upstream_blocks: [days_to_learn, fit_usual]}
+  - uuid: save_facts
+    name: save_facts
+    type: data_exporter
+    language: python
+    upstream_blocks: [days_to_learn, count_values, unusual_without_alert, save_forest]
+conditionals:
+  - uuid: a_day_is_over
+    name: a_day_is_over
+    type: conditional
+    language: python
+    upstream_blocks: [payments_to_learn]

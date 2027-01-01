@@ -7,7 +7,7 @@ import json
 import sys
 from datetime import datetime
 
-from fraud_bench import measure
+from fraud_bench import desk, lesson, measure
 from fraud_bench.check import check
 from fraud_bench.stack import Stack
 
@@ -24,6 +24,12 @@ def main() -> None:
     latency.add_argument("--seconds", type=float, default=30)
     outage = commands.add_parser("outage", help="the longest time without a score")
     outage.add_argument("--since", type=datetime.fromisoformat, required=True)
+    visited = commands.add_parser("desk", help="work through cases in the Case desk")
+    visited.add_argument("--seconds", type=float, default=600)
+    played = commands.add_parser("lesson", help="play a lesson until the monitor names its cause")
+    played.add_argument("name", help="a file of the folder scenarios, without .yaml")
+    played.add_argument("cause", help="such as silent_shops")
+    played.add_argument("--seconds", type=float, default=900)
     options = parser.parse_args()
 
     stack = Stack()
@@ -38,6 +44,10 @@ def main() -> None:
             result = measure.latency(stack, options.speed, options.seconds)
         case "outage":
             result = measure.outage(stack, options.since)
+        case "desk":
+            result = desk.visit(stack, options.seconds)
+        case "lesson":
+            result = lesson.play(stack, options.name, options.cause, options.seconds)
     print(json.dumps(result, indent=2))
     sys.exit(bool(result.get("problems")))
 

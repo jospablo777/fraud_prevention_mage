@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Refused payment",
-  "description": "Topic refused-payments. A message of the topic payments that breaks its contract, with the reason and where it was.",
+  "description": "Topic refused-payments, keyed like the message. A message of the topic payments that breaks its contract, with the reason and where it was.",
   "type": "object",
   "required": [
     "reason", "payload", "key", "partition", "offset", "published_at"
   ],
   "properties": {
     "reason": {"type": "string", "minLength": 1},
-    "payload": {"type": "string", "description": "The message as text"},
-    "key": {"type": ["string", "null"]},
+    "payload": {"type": "string", "maxLength": 2000, "description": "The start of the message as text. The partition and the offset lead to all of it"},
+    "key": {"type": ["string", "null"], "maxLength": 2000},
     "partition": {"type": "integer", "minimum": 0},
     "offset": {"type": "integer", "minimum": 0},
     "published_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"}

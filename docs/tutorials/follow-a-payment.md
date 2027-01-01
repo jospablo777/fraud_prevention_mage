@@ -1,31 +1,35 @@
 # Follow a payment through the system
 
-In this tutorial you take one suspicious payment and find it in every part of the system: Kafka, the streams, PostgreSQL, the Delta table and the simulator that made it. It takes about 15 minutes.
+In this tutorial you take one suspicious payment and find it in every part of the system: the Case desk, Kafka, the streams, PostgreSQL, the Delta table and the simulator that made it. It takes about 15 minutes.
 
-Start the system with `make up` in the root folder and wait until the dashboard shows payments. Run the commands below in the same folder.
+Start the system with `make up` in the root folder and wait until the Case desk shows cases. Run the commands below in the same folder.
 
 ## The addresses
 
 | Address | What you find |
 | --- | --- |
-| http://127.0.0.1:8501 | the dashboard |
+| http://127.0.0.1:8503 | the Case desk, where analysts decide about alerts |
+| http://127.0.0.1:8501 | the dashboard with the live numbers of the bank |
+| http://127.0.0.1:8502 | Model watch: the monitoring, and the pages of the simulated bank |
 | http://127.0.0.1:8080 | Kafka UI: topics, messages, consumer groups |
 | http://127.0.0.1:8000/docs | the API of the simulator, to try in the browser |
 | http://127.0.0.1:8090/v1/streams | the API of the live streams. It needs a token, see below |
+| http://127.0.0.1:8091/v1/runs | the same for the monitoring: its last runs |
+| http://127.0.0.1:8092/v1/runs | the last runs of the case analysis |
 
 None of the pages asks you to sign in. They listen on your computer only.
 
 ## 1. Choose a payment
 
-The review queue is in PostgreSQL. This command takes the open case with the largest expected loss:
+The Case desk sorts the open cases: the red ones first, and among them the largest expected loss. It gives its list as JSON too. This command takes the first case:
 
 ```bash
-PAYMENT=$(docker compose exec -T postgres psql -U fraud -At -c \
-  "SELECT payment_id FROM review_queue WHERE is_open ORDER BY expected_loss DESC LIMIT 1")
-echo $PAYMENT
+PAYMENT=$(curl -s http://127.0.0.1:8503/api/queue |
+  python3 -c "import json, sys; print(json.load(sys.stdin)['cases'][0]['payment_id'])")
+echo "http://127.0.0.1:8503/?case=$PAYMENT"
 ```
 
-The same payment is at the top of the page Review queue in the dashboard.
+Open the address that it prints. [Work a case](work-a-case.md) explains what is on that page. Here the question is where it comes from.
 
 ## 2. See its messages in Kafka
 
@@ -42,9 +46,10 @@ The other topics show the way of a payment:
 | `device-payments` | online payments, sorted by device to find bots |
 | `fraud-alerts` | alerts of the scorecard and of the rule for bots |
 | `fraud-reports` | what cardholders report, hours or days later |
-| `refused-payments` | broken messages, each with a reason |
+| `refused-payments` | broken payments, each with a reason |
+| `refused-reports` | broken reports, with the reason in a header |
 
-`refused-payments` is empty at first. Start the incident "Broken messages" on the Simulator page of the dashboard to fill it.
+The last two are empty at first. Start the incident "Broken messages" on the [page Changes](http://127.0.0.1:8502/changes) of Model watch to fill `refused-payments`.
 
 The page [Consumers](http://127.0.0.1:8080/ui/clusters/fraud-prevention/consumer-groups) has a group for each stream, with the number of messages that it has not read yet.
 
@@ -73,6 +78,18 @@ SELECT event_time, amount, reasons FROM review_queue WHERE is_open ORDER BY expe
 ```
 
 `alerts` and `fraud_reports` come from the streams, `reviews` from the analysts. The view `review_queue` puts them together.
+
+Three more schemas belong to the other services: `analysis` to the case analysis, `desk` to the Case desk and `monitoring` to the monitoring. This asks the first one what it knows about your payment. Run it in the shell:
+
+```bash
+docker compose exec -T postgres psql -U fraud -c "
+  SELECT unusual ->> 'label' AS unusual,
+         round((second_opinion ->> 'probability')::numeric, 3) AS second_model,
+         similar_cases ->> 'fraud' AS fraud_of_20_similar, explained_at
+  FROM analysis.cases WHERE payment_id = '$PAYMENT'"
+```
+
+The pipeline `explain_cases` wrote this row. It starts every minute, and is done within seconds.
 
 ## 5. Query the Delta table
 

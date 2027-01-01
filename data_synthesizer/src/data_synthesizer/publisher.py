@@ -4,25 +4,27 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
 import orjson
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from aiokafka.admin import AIOKafkaAdminClient
 
-from data_synthesizer.outbox import Outbox
+from data_synthesizer.outbox import Message
 from data_synthesizer.settings import Settings
 
 CLOCK = b"clock"
+CLOCK_SECONDS = 30.0  # that Kafka may take to send it
 
 
 class Publisher(Protocol):
     async def start(self) -> dict[str, Any] | None:
         """Connect. Returns the clock as last stored, or None before the first message."""
 
-    async def publish(self, outbox: Outbox, rows: slice, clock: dict[str, Any]) -> None:
+    async def publish(self, messages: Sequence[Message], clock: dict[str, Any]) -> None:
         """Store the messages and the clock, all of them or none."""
 
     async def read_until(self) -> int | None:
@@ -102,24 +104,22 @@ class KafkaPublisher:
             self._progress.sent(clock["time_ms"], self._ends)
         return clock
 
-    async def publish(self, outbox: Outbox, rows: slice, clock: dict[str, Any]) -> None:
+    async def publish(self, messages: Sequence[Message], clock: dict[str, Any]) -> None:
         producer = self._producer
         if producer is None:
             raise RuntimeError("The publisher is not started")
         async with producer.transaction():
             sent = [
-                await producer.send(topic, key=key, value=value)
-                for topic, key, value in zip(
-                    outbox.topics[rows], outbox.keys[rows], outbox.values[rows], strict=True
-                )
+                await producer.send(message.topic, key=message.key, value=message.value)
+                for message in messages
             ]
             ends = self._ends | {
-                str(message.partition): message.offset + 1
-                for message in await asyncio.gather(*sent)
-                if message.topic == self._payments_topic
+                str(stored.partition): stored.offset + 1
+                for stored in await asyncio.gather(*sent)
+                if stored.topic == self._payments_topic
             }
-            stored = orjson.dumps(clock | {"ends": ends})
-            await producer.send_and_wait(self._clock_topic, key=CLOCK, value=stored)
+            value = orjson.dumps(clock | {"ends": ends})
+            await producer.send_and_wait(self._clock_topic, key=CLOCK, value=value)
         self._ends = ends
         self._progress.sent(clock["time_ms"], ends)
 
@@ -144,7 +144,12 @@ class KafkaPublisher:
                     await client()
 
     async def _read_clock(self) -> dict[str, Any] | None:
-        """The newest record of the clock's topic, which Kafka compacts to a few records."""
+        """The newest record of the clock's topic, which Kafka compacts to a few records.
+
+        An empty answer does not tell that the topic has ended. A broker that has just started
+        may need longer than the timeout, and a simulator without its clock would send all
+        payments again.
+        """
         consumer = AIOKafkaConsumer(
             bootstrap_servers=self._bootstrap,
             isolation_level="read_committed",
@@ -155,9 +160,13 @@ class KafkaPublisher:
             partition = TopicPartition(self._clock_topic, 0)
             consumer.assign([partition])
             await consumer.seek_to_beginning(partition)
-            newest = None
-            while batch := await consumer.getmany(partition, timeout_ms=1000):
-                newest = batch[partition][-1].value
+            [end] = (await consumer.end_offsets([partition])).values()
+            newest, deadline = None, time.monotonic() + CLOCK_SECONDS
+            while await consumer.position(partition) < end:
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Kafka did not send the clock of the simulator")
+                if batch := await consumer.getmany(partition, timeout_ms=1000):
+                    newest = batch[partition][-1].value
             return orjson.loads(newest) if newest else None
         finally:
             await consumer.stop()

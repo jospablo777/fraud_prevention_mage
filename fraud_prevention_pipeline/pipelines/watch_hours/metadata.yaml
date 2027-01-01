@@ -1,0 +1,15 @@
+name: watch_hours
+uuid: watch_hours
+description: Watch the bank from hour to hour and tell when something went to another level
+type: python
+blocks:
+  - {uuid: hours_so_far, name: hours_so_far, type: data_loader, language: python, upstream_blocks: []}
+  - {uuid: find_shifts, name: find_shifts, type: transformer, language: python, upstream_blocks: [hours_so_far]}
+  - {uuid: save_hours, name: save_hours, type: data_exporter, language: python, upstream_blocks: [hours_so_far, find_shifts]}
+  - {uuid: tell_people, name: tell_people, type: data_exporter, language: python, upstream_blocks: [save_hours]}
+conditionals:
+  - uuid: an_hour_is_over
+    name: an_hour_is_over
+    type: conditional
+    language: python
+    upstream_blocks: [find_shifts]

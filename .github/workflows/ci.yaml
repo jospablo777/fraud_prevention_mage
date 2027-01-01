@@ -26,6 +26,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: make lint
+      - run: make test-web
 
   test:
     name: ${{ matrix.tests }}, Python ${{ matrix.python }}
@@ -38,7 +39,7 @@ jobs:
           - data_synthesizer
           - fraud_prevention_pipeline
           - ml_and_experimentation
-          - test-postgres  # the dashboard
+          - test-postgres  # the three web apps, the monitoring and the analysis
         python: ["3.12", "3.14"]
     env:
       UV_PYTHON: ${{ matrix.python }}
@@ -50,16 +51,19 @@ jobs:
         with:
           cache-dependency-glob: "**/uv.lock"
           cache-suffix: ${{ matrix.tests }}
+      - if: matrix.tests == 'test-postgres'
+        run: uv run --directory model_watch playwright install --with-deps --only-shell chromium
       - run: make ${{ matrix.tests }}
 
-  # Starts what a visitor starts, scores a week of payments and compares every stored row
-  # with the simulation.
+  # Starts what a visitor starts, scores four weeks of payments and compares every stored row
+  # with the simulation. The stream needs three weeks to know the cards, and the fourth one is
+  # the reference of the monitoring.
   system:
     name: The whole system
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      HISTORY_DAYS: "7"
+      HISTORY_DAYS: "28"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -67,6 +71,9 @@ jobs:
       - run: make up
       - run: docker compose run --rm bench wait
       - run: make check
+      - run: docker compose run --rm bench lesson 03-devices-go-missing silent_shops
+      - run: make check  # also of the changed payments
+      - run: docker compose run --rm bench desk
       - if: failure()
         run: docker compose logs --no-color > stack.log
       - if: failure()

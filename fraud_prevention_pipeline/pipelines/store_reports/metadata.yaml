@@ -1,6 +1,6 @@
 name: store_reports
 uuid: store_reports
-description: Write confirmed fraud reports to PostgreSQL
+description: Check confirmed fraud reports and write them to PostgreSQL
 type: streaming
 blocks:
   - uuid: new_reports
@@ -9,11 +9,25 @@ blocks:
     language: yaml
     executor_type: local_python
     upstream_blocks: []
-    downstream_blocks: [reports_to_postgres]
+    downstream_blocks: [check_reports]
+  - uuid: check_reports
+    name: check_reports
+    type: transformer
+    language: python
+    executor_type: local_python
+    upstream_blocks: [new_reports]
+    downstream_blocks: [reports_to_postgres, refused_reports_to_kafka]
   - uuid: reports_to_postgres
     name: reports_to_postgres
     type: data_exporter
     language: yaml
     executor_type: local_python
-    upstream_blocks: [new_reports]
+    upstream_blocks: [check_reports]
+    downstream_blocks: []
+  - uuid: refused_reports_to_kafka
+    name: refused_reports_to_kafka
+    type: data_exporter
+    language: yaml
+    executor_type: local_python
+    upstream_blocks: [check_reports]
     downstream_blocks: []

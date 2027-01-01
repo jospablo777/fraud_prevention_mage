@@ -1,8 +1,10 @@
 """Colors and fonts of every figure, in a light and a dark version.
 
 Blue stands for payments, orange for fraud and alerts, green for devices, gray for version 1
-and for everything that only supports the rest. The dashboard uses the same colors. Each set
-was checked against its background for contrast and color blindness.
+and for everything that only supports the rest. Where a figure is about the probability of one
+payment, it has the colors of the dashboard: red raises the probability and green lowers it.
+Violet marks an unusual payment, which is no level of risk.
+Each set was checked against its background for contrast and color blindness.
 """
 
 from __future__ import annotations
@@ -31,6 +33,9 @@ class Theme:
     orange: str
     green: str
     gray: str
+    amber: str
+    red: str
+    violet: str
 
 
 LIGHT = Theme(
@@ -46,6 +51,9 @@ LIGHT = Theme(
     orange="#f47230",
     green="#00a884",
     gray="#8c8c8c",
+    amber="#d99400",
+    red="#d02c2f",
+    violet="#7c2fb0",
 )
 DARK = Theme(
     name="dark",
@@ -60,5 +68,8 @@ DARK = Theme(
     orange="#e76624",
     green="#00a888",
     gray="#7d7d7d",
+    amber="#dfa01d",
+    red="#ef5556",
+    violet="#9341bd",
 )
 THEMES = (LIGHT, DARK)

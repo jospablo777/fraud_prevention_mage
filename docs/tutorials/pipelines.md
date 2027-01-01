@@ -1,6 +1,6 @@
 # Explore the streaming pipelines
 
-In this tutorial you open the streams in the MageML editor, run them on sample payments and change one of them. It takes about 15 minutes. You need [uv](https://docs.astral.sh/uv/) and 1.2 GB of disk for the packages. Docker is not needed.
+In this tutorial you open the streams in the MageML editor, run them on sample payments and change one of them. It takes about 15 minutes. You need [uv](https://docs.astral.sh/uv/) and 1.9 GB of disk for the packages. Docker is not needed.
 
 ## Open the editor
 
@@ -20,14 +20,15 @@ MageML creates this account on your computer at the first start. Ctrl+C in the t
 
 ## Find your way
 
-The page Pipelines lists five streams and a batch pipeline. A payment meets them in this order:
+The page Pipelines lists all 14 pipelines of the project. Six of them belong to the scoring service, five streams and a batch pipeline. A payment meets them in this order:
 
 | Pipeline | What it does |
 | --- | --- |
 | [score_payments](http://localhost:6789/pipelines/score_payments/edit) | compares a payment with the past of its card, scores it and explains the alerts |
 | [detect_card_testing](http://localhost:6789/pipelines/detect_card_testing/edit) | finds devices that pay with many cards within an hour |
 | [archive_scores](http://localhost:6789/pipelines/archive_scores/edit) | appends the scored payments to the Delta table |
-| [store_alerts](http://localhost:6789/pipelines/store_alerts/edit) and [store_reports](http://localhost:6789/pipelines/store_reports/edit) | write to PostgreSQL |
+| [store_alerts](http://localhost:6789/pipelines/store_alerts/edit) | writes the alerts to PostgreSQL |
+| [store_reports](http://localhost:6789/pipelines/store_reports/edit) | checks the reports of cardholders and writes them to PostgreSQL |
 | [maintain_lake](http://localhost:6789/pipelines/maintain_lake/edit) | cleans up the Delta table every ten minutes |
 
 Open `score_payments`. The blocks are in the middle, and the tree on the right shows how they are connected:

@@ -9,10 +9,13 @@ import json
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from itertools import pairwise
-from math import exp, log, log10
+from math import exp, log10
 from pathlib import Path
 from random import Random
 
+import case_diagrams
+import component_diagrams
+import monitoring_diagrams
 from drawing import Drawing, Point
 from theme import IMAGES, THEMES, Theme
 
@@ -23,7 +26,10 @@ EXAMPLE = ROOT / "ml_and_experimentation/reports/example.json"
 
 def system(theme: Theme) -> Drawing:
     d = Drawing(
-        1240, 716, theme, "The system: a simulated bank, Kafka, MageML, two stores, analysts"
+        1240,
+        1016,
+        theme,
+        "The system: a simulated bank, Kafka, three services, two stores and three web apps",
     )
     blue, orange, green, gray = theme.blue, theme.orange, theme.green, theme.gray
 
@@ -53,19 +59,14 @@ def system(theme: Theme) -> Drawing:
 
     d.card(760, 20, 460, 340)
     d.logo("mageml", 780, 34, 36)
-    d.text(1200, 60, "one service, five streams", size=17, soft=True, anchor="end")
+    d.text(1200, 60, "scoring: five streams", size=17, soft=True, anchor="end")
     steps = (
         ("user", blue, "Compare", ("each payment with", "the past of its card")),
         ("scales", orange, "Score", ("the risk, and", "give the reasons")),
         ("device-mobile", green, "Watch devices", ("for bots that try", "many card numbers")),
         ("stack", blue, "Store", ("every result", "exactly once")),
     )
-    for number, (symbol, color, title, text) in enumerate(steps):
-        x, y = 780 + number % 2 * 232, 92 + number // 2 * 104
-        d.symbol(symbol, x, y, 54, color)
-        d.text(x + 62, y + 20, title, size=19, bold=True)
-        d.lines(x + 62, y + 44, text, size=17, soft=True, step=22)
-
+    _steps(d, steps, 92)
     d.rule((780, 298), (1200, 298))
     d.symbol("flask", 780, 309, 38, gray)
     d.text(830, 334, "The scorecard is trained offline, on simulated days", size=16, soft=True)
@@ -79,68 +80,116 @@ def system(theme: Theme) -> Drawing:
     d.text(705, 206, "scores", size=16, soft=True, anchor="middle")
     d.text(705, 248, "alerts", size=16, soft=True, anchor="middle")
 
-    d.card(760, 460, 220, 210)
-    d.symbol("stack", 834, 476, 72, blue)
-    d.text(870, 576, "Delta Lake", size=20, bold=True, anchor="middle")
-    d.lines(
-        870,
-        604,
-        ["every payment with its", "score and its features"],
-        size=17,
-        soft=True,
-        anchor="middle",
-    )
-    d.card(1000, 460, 220, 210)
-    d.logo("postgresql", 1076, 478, 68)
-    d.text(1110, 576, "PostgreSQL", size=20, bold=True, anchor="middle")
-    d.lines(
-        1110,
-        604,
-        ["alerts, reports and", "the analysts' decisions"],
-        size=17,
-        soft=True,
-        anchor="middle",
-    )
-    d.arrow((870, 360), (870, 454), color=blue)
-    d.arrow((1110, 360), (1110, 454), color=orange)
+    # The stores stand in the middle. Everything below the streams reads them.
+    d.card(400, 450, 440, 226, dashed=True, fill="none", radius=22)
+    d.card(412, 462, 202, 202)
+    d.symbol("stack", 478, 476, 70, blue)
+    d.text(513, 574, "Delta Lake", size=20, bold=True, anchor="middle")
+    text = ["every payment with its", "score and its features"]
+    d.lines(513, 604, text, size=17, soft=True, anchor="middle")
+    d.card(626, 462, 202, 202)
+    d.logo("postgresql", 695, 478, 64)
+    d.text(727, 574, "PostgreSQL", size=20, bold=True, anchor="middle")
+    text = ["alerts, decisions, and", "what the services find"]
+    d.lines(727, 604, text, size=17, soft=True, anchor="middle")
+    d.arrow((784, 360), (784, 394), (513, 394), (513, 456), color=blue)
+    d.arrow((818, 360), (818, 424), (727, 424), (727, 456), color=orange)
 
-    d.card(340, 460, 310, 210)
-    d.logo("streamlit", 358, 474, 34)
-    d.text(400, 498, "Dashboard", size=20, bold=True)
-    _small_dashboard(d, 360, 522)
-    d.logo("duckdb", 687, 496, 36)
-    d.arrow((760, 550), (656, 550), color=blue)
-    d.text(705, 578, "DuckDB", size=16, soft=True, anchor="middle")
+    d.card(20, 456, 310, 214)
+    d.symbol("heartbeat", 32, 464, 44, blue)
+    d.text(82, 494, "Model watch", size=20, bold=True)
+    d.text(314, 494, "model owner", size=16, soft=True, anchor="end")
+    _small_verdicts(d, 40, 522)
+    d.arrow((400, 563), (336, 563), color=gray)
+    d.text(367, 549, "verdicts", size=15, soft=True, anchor="middle")
 
-    d.card(20, 460, 220, 210)
-    d.symbol("users-three", 90, 476, 80, blue)
-    d.text(130, 576, "Analysts", size=20, bold=True, anchor="middle")
-    d.lines(
-        130,
-        604,
-        ["review the cases with", "the largest losses"],
-        size=17,
-        soft=True,
-        anchor="middle",
-    )
-    d.arrow((240, 565), (334, 565), color=gray)
+    d.card(910, 456, 310, 214)
+    d.logo("streamlit", 928, 470, 34)
+    d.text(970, 494, "Dashboard", size=20, bold=True)
+    d.text(1204, 494, "the bank, live", size=16, soft=True, anchor="end")
+    _small_dashboard(d, 930, 518)
+    d.arrow((840, 563), (904, 563), color=blue)
+    d.logo("duckdb", 858, 514, 32)
 
     # What people decide goes back into the system.
-    d.arrow(
-        (560, 460),
-        (560, 410),
-        (705, 410),
-        (705, 320),
-        (754, 320),
-        color=gray,
-        flow=False,
-        dashed=True,
+    d.arrow((160, 456), (160, 366), color=gray, flow=False, dashed=True)
+    d.lines(174, 404, ["drift and faults, by", "hand or from a file"], step=20, size=16, soft=True)
+    d.arrow((1064, 456), (1064, 366), color=gray, flow=False, dashed=True)
+    d.text(1050, 414, "limit for alerts", size=16, soft=True, anchor="end")
+
+    d.card(20, 772, 310, 224)
+    d.logo("mageml", 36, 784, 32)
+    d.text(314, 808, "monitoring", size=17, soft=True, anchor="end")
+    checks = (
+        ("tray", blue, "Is the data whole?"),
+        ("sliders-horizontal", blue, "Did the inputs move?"),
+        ("gauge", blue, "Is the scorecard still good?"),
+        ("phone-call", orange, "Do the reports agree?"),
+        ("bell-ringing", orange, "Who has to know?"),
     )
-    d.text(550, 402, "limit for alerts", size=16, soft=True, anchor="end")
-    down = (1110, 676), (1110, 704), (495, 704), (495, 676)
-    d.arrow(*down, color=orange, both=True)
-    d.text(700, 696, "cases and decisions", size=16, soft=True, anchor="middle")
+    _questions(d, checks, 36, 828)
+    way = (430, 676), (430, 726), (175, 726), (175, 766)
+    d.arrow(*way, color=blue, both=True)
+    d.text(302, 714, "after each day", size=16, soft=True, anchor="middle")
+
+    d.card(910, 772, 310, 224)
+    d.logo("mageml", 926, 784, 32)
+    d.text(1204, 808, "case analysis", size=17, soft=True, anchor="end")
+    views = (
+        ("diamond", theme.violet, "Is the payment unusual?"),
+        ("tree-structure", blue, "What does a second model say?"),
+        ("stack", blue, "Do eight versions agree?"),
+        ("folders", blue, "How did similar cases end?"),
+        ("shapes", orange, "Which kind of fraud is it?"),
+    )
+    _questions(d, views, 926, 828)
+    way = (810, 676), (810, 726), (1065, 726), (1065, 766)
+    d.arrow(*way, color=blue, both=True)
+    d.text(938, 714, "after each alert", size=16, soft=True, anchor="middle")
+
+    d.card(400, 772, 440, 224, line=blue)
+    d.symbol("traffic-signal", 412, 780, 42, blue)
+    d.text(460, 808, "Case desk", size=20, bold=True)
+    d.text(824, 808, "for fraud analysts", size=17, soft=True, anchor="end")
+    _small_case(d, 416, 830)
+    d.arrow((560, 676), (560, 766), color=blue)
+    d.text(548, 726, "cases", size=16, soft=True, anchor="end")
+    d.arrow((680, 772), (680, 682), color=orange)
+    d.text(692, 726, "decisions", size=16, soft=True)
     return d
+
+
+def _questions(d: Drawing, rows: Sequence[tuple[str, str, str]], x: float, top: float) -> None:
+    """What a service asks, one question per line."""
+    for number, (symbol, color, text) in enumerate(rows):
+        y = top + number * 32
+        d.symbol(symbol, x, y, 26, color)
+        d.text(x + 38, y + 19, text, size=16)
+
+
+def _steps(d: Drawing, steps: Sequence[tuple], top: float) -> None:
+    """What a service does, two steps in a row."""
+    for number, (symbol, color, title, text) in enumerate(steps):
+        x, y = 780 + number % 2 * 232, top + number // 2 * 104
+        d.symbol(symbol, x, y, 54, color)
+        d.text(x + 62, y + 20, title, size=19, bold=True)
+        d.lines(x + 62, y + 44, text, size=17, soft=True, step=22)
+
+
+def _small_verdicts(d: Drawing, x: float, y: float) -> None:
+    """Four questions over fourteen days, and the last days have a problem."""
+    theme = d.theme
+    for row in range(4):
+        d.card(x, y + row * 33, 270, 26, fill=theme.surface, radius=6)
+        d.bar(x + 10, y + row * 33 + 9, (58, 46, 40, 64)[row], 8, theme.soft)
+        for day in range(14):
+            trouble = row == 3 and day > 9
+            d.dot(
+                x + 96 + day * 12.4,
+                y + row * 33 + 13,
+                5,
+                theme.orange if trouble else theme.line,
+            )
 
 
 def _small_dashboard(d: Drawing, x: float, y: float) -> None:
@@ -155,6 +204,36 @@ def _small_dashboard(d: Drawing, x: float, y: float) -> None:
     d.card(x + 184, y + 46, 86, 86, fill=theme.surface, radius=6)
     for number, height in enumerate((22, 40, 14, 58, 30)):
         d.bar(x + 194 + number * 14, y + 122 - height, 9, height, theme.orange)
+
+
+def _small_case(d: Drawing, x: float, y: float) -> None:
+    """A page in miniature: cases in order, a traffic light, and bars to both sides of zero."""
+    theme = d.theme
+    levels = (theme.red, theme.red, theme.red, theme.amber, theme.amber, theme.green)
+    for row, color in enumerate(levels):
+        d.card(x, y + row * 25, 122, 21, fill=theme.surface, radius=6)
+        d.dot(x + 13, y + row * 25 + 10.5, 5, color)
+        d.bar(x + 26, y + row * 25 + 7, (56, 70, 48, 62, 40, 54)[row], 7, theme.soft)
+    d.card(x + 132, y, 276, 146, fill=theme.surface, radius=6)
+    _light(d, x + 144, y + 12, 0.98)
+    d.text(x + 182, y + 44, "98%", size=30, bold=True)
+    for row, (length, name) in enumerate(((62, 34), (44, 42), (30, 26), (-22, 38), (-12, 30))):
+        middle = y + 17 + row * 16
+        d.bar(x + 256, middle, name, 7, theme.line)
+        d.bar(
+            x + 330 + min(length, 0),
+            middle,
+            abs(length),
+            8,
+            theme.red if length > 0 else theme.green,
+        )
+    d.rule((x + 330, y + 10), (x + 330, y + 94))
+    colors = theme.violet, theme.red, theme.red, theme.orange, theme.gray
+    for place, color in enumerate(colors):
+        left = x + 144 + place * 51.5
+        d.card(left, y + 104, 46, 30, radius=6)
+        d.dot(left + 11, y + 119, 4.5, color)
+        d.bar(left + 20, y + 116, (18, 14, 19, 12, 16)[place], 6, theme.soft)
 
 
 def streams(theme: Theme) -> Drawing:
@@ -206,13 +285,13 @@ def streams(theme: Theme) -> Drawing:
         ("detect_card_testing", "remembers the last day of each device", "device-payments", green),
         ("archive_scores", "a commit every 5 seconds", "scored-payments", blue),
         ("store_alerts", "a repeated alert changes nothing", "fraud-alerts", orange),
-        ("store_reports", "from cardholders, hours or days later", "fraud-reports", gray),
+        ("store_reports", "broken ones go to refused-reports", "fraud-reports", gray),
     )
     steps = (
         (192, "robot", orange, "card_testing", "4 cards in an hour"),
         (232, "table", blue, "scored_to_lake", "adds the rows"),
         (232, "bell-ringing", orange, "alerts_to_postgres", "a row per alert"),
-        (242, "phone-call", gray, "reports_to_postgres", "a row per payment"),
+        (222, "phone-call", gray, "check_reports", "takes four fields"),
     )
     for number, (stream, step) in enumerate(zip(streams, steps, strict=True)):
         title, note, topic, color = stream
@@ -458,25 +537,26 @@ def payment(theme: Theme) -> Drawing:
 
     d.card(20, 386, 890, 404)
     d.symbol("scales", 36, 398, 42, orange)
-    d.text(90, 426, "Each feature brings points", size=20, bold=True)
-    _points(d, story, step, (560, 452, 300, 304))
+    d.text(90, 426, "Each feature raises or lowers the probability", size=20, bold=True)
+    _shares(d, step, (600, 462, 232, 290))
     d.arrow((910, 588), (954, 588), color=orange)
 
     d.card(960, 386, 260, 404)
     d.symbol("bell-ringing", 976, 398, 42, orange)
     d.text(1030, 426, "The alert", size=20, bold=True)
-    d.text(984, 490, f"{step['probability']:.1%}", size=38, bold=True)
-    d.text(984, 516, "probability of fraud", size=16, soft=True)
-    d.text(984, 576, f"€{step['expected_loss']:,.2f}", size=30, bold=True)
-    d.text(984, 602, "expected loss", size=16, soft=True)
-    d.rule((984, 626), (1196, 626))
+    _light(d, 984, 458, step["probability"])
+    d.text(1024, 492, f"{step['probability']:.1%}", size=38, bold=True)
+    d.text(1024, 518, "probability of fraud", size=16, soft=True)
+    d.text(984, 578, f"€{step['expected_loss']:,.2f}", size=30, bold=True)
+    d.text(984, 604, "expected loss", size=16, soft=True)
+    d.rule((984, 628), (1196, 628))
     rest = [
         f"A review costs €{story['review_cost']:.0f}, so",
         "an analyst gets this case,",
-        "with the points and the",
+        "with all features and the",
         "three strongest reasons.",
     ]
-    d.lines(984, 656, rest, size=17)
+    d.lines(984, 658, rest, size=17)
     return d
 
 
@@ -509,39 +589,40 @@ def _past(d: Drawing, story: dict, box: tuple[float, float, float, float]) -> No
     d.text(x - 14, y + 6, "this payment", size=15, anchor="end", halo=True)
 
 
-def _points(d: Drawing, story: dict, step: dict, box: tuple[float, float, float, float]) -> None:
-    """The points of the strongest features as steps from the start to the final score."""
+def _shares(d: Drawing, step: dict, box: tuple[float, float, float, float]) -> None:
+    """The percentage points of the strongest features, to both sides of zero."""
     left, top, width, height = box
-    theme, points = d.theme, step["points"]
+    theme, points = d.theme, step["percentage_points"]
     strongest = sorted(points, key=lambda name: -abs(points[name]))[:9]
-    rest = sum(value for name, value in points.items() if name not in strongest)
     rows = [(name, step["sentences"][name], points[name]) for name in strongest]
+    rows.sort(key=lambda row: -row[2])
+    rest = sum(value for name, value in points.items() if name not in strongest)
     rows.append((f"{len(points) - len(strongest)} others", "", rest))
 
-    low, high = story["base"] - 0.6, story["base"] + sum(points.values()) + 1.4
-
-    def x(score: float) -> float:
-        return left + width * (score - low) / (high - low)
-
-    line = height / len(rows)
-    for share, text in ((0.001, "0.1%"), (0.1, "10%"), (0.9, "90%"), (0.999, "99.9%")):
-        across = x(log(share / (1 - share)))
-        d.rule((across, top), (across, top + height))
-        d.text(across, top + height + 20, text, size=14, soft=True, anchor="middle")
-    d.text(226, top + height + 20, "Probability of fraud after each step", size=14, soft=True)
-    score = story["base"]
+    low, high = min(value for *_, value in rows), max(value for *_, value in rows)
+    zero, line = left - width * min(low, 0) / (high - low), height / len(rows)
+    d.rule((zero, top), (zero, top + height))
+    d.text(zero - 10, top - 10, "lowers", size=14, soft=True, anchor="end")
+    d.text(zero + 10, top - 10, "raises", size=14, soft=True)
     for row, (name, sentence, value) in enumerate(rows):
         middle = top + (row + 0.5) * line
+        length = width * abs(value) / (high - low)
         d.text(44, middle + 5, name, size=15, mono=True)
         d.text(226, middle + 5, sentence, size=15, soft=True)
-        begin, end = sorted((x(score), x(score + value)))
-        d.bar(begin, middle - 8, max(end - begin, 2), 16, theme.orange if value > 0 else theme.blue)
-        d.text(end + 6, middle + 5, f"{value:+.1f}", size=14, halo=True)
-        score += value
-    loss = step["payment"]["amount"] + story["fraud_fee"]
-    limit = x(log(story["review_cost"] / (loss - story["review_cost"])))
-    d.rule((limit, top - 6), (limit, top + height), dashed=True)
-    d.text(limit, top - 12, "alerts start here", size=14, anchor="middle")
+        color = theme.red if value > 0 else theme.green
+        d.bar(zero if value > 0 else zero - length, middle - 8, max(length, 2), 16, color)
+        shown = f"{value:+.1f}".replace("-", "\N{MINUS SIGN}")
+        d.text(884, middle + 5, shown, size=15, anchor="end")
+    total = f"The percentage points of all {len(points)} features add up to the probability."
+    d.text(226, top + height + 22, total, size=14, soft=True)
+
+
+def _light(d: Drawing, x: float, y: float, probability: float) -> None:
+    """A traffic light with the lamp of the level that the dashboard shows."""
+    d.bar(x, y, 26, 66, "#2b313b", radius=13)
+    lit = 0 if probability >= 0.5 else 1 if probability >= 0.05 else 2
+    for place, color in enumerate((d.theme.red, d.theme.amber, d.theme.green)):
+        d.dot(x + 13, y + 14 + 19 * place, 7.5, color if place == lit else "#565e6a")
 
 
 def _fit(points: Sequence[Point], box: tuple[float, float, float, float]) -> list[Point]:
@@ -561,6 +642,9 @@ DIAGRAMS: tuple[Callable[[Theme], Drawing], ...] = (
     simulator,
     timeline,
     payment,
+    *monitoring_diagrams.DIAGRAMS,
+    *case_diagrams.DIAGRAMS,
+    *component_diagrams.DIAGRAMS,
 )
 
 
@@ -603,7 +687,8 @@ def main() -> None:
     for theme in THEMES:
         banner(theme).save(IMAGES / f"banner-{theme.name}.svg")
         for diagram in DIAGRAMS:
-            diagram(theme).save(IMAGES / "diagrams" / f"{diagram.__name__}-{theme.name}.svg")
+            name = diagram.__name__.replace("_", "-")
+            diagram(theme).save(IMAGES / "diagrams" / f"{name}-{theme.name}.svg")
 
 
 if __name__ == "__main__":

@@ -8,10 +8,9 @@ from functools import cache
 from typing import Any
 
 import numpy as np
-import pyarrow as pa
 
 from fraud_prevention_pipeline.explanations import NAMES, plain
-from fraud_prevention_pipeline.scorecard import PATH, Axis, current
+from fraud_prevention_pipeline.scorecard import PATH
 
 # Drawn on a scale that stretches small values. The others are days up to 14, or shares.
 WIDE = (
@@ -104,29 +103,6 @@ def grid(term: dict[str, Any]) -> list[dict[str, Any]]:
         for row in range(skip[0], len(first))
         for column in range(skip[1], len(second))
     ]
-
-
-def drift(recent: pa.Table) -> list[dict[str, Any]]:
-    """The population stability index of each feature, the largest first.
-
-    It compares the share of the payments in each range of the feature's own table with the
-    share there in training: sum((now - then) * ln(now / then)).
-    """
-    if not recent.num_rows:
-        return []
-    rows, floor = [], 0.5 / recent.num_rows
-    for term in current().terms:
-        if len(term.axes) > 1:
-            continue
-        axis: Axis = term.axes[0]
-        places = axis.places(recent[axis.feature].to_pylist())
-        now = np.bincount(places, minlength=len(axis)) / len(places)
-        then = np.array(shares_of(axis.feature))
-        now, then = np.maximum(now, floor), np.maximum(then, floor)
-        rows.append(
-            {"name": NAMES[axis.feature], "index": float(((now - then) * np.log(now / then)).sum())}
-        )
-    return sorted(rows, key=lambda row: -row["index"])
 
 
 def _features(term: dict[str, Any]) -> tuple[str, ...]:

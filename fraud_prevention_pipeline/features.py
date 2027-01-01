@@ -3,32 +3,24 @@
 `observe` compares a payment with the card's profile, returns the features and brings the
 profile up to date. The stream calls it with MageML's keyed state. The training code calls
 it payment by payment on simulated days, so both sides see the same numbers.
+
+Sources:
+  Whitrow et al. (2009), Transaction aggregation as a strategy for credit card fraud detection,
+      https://doi.org/10.1007/s10618-008-0116-z
+  Bahnsen et al. (2016), Feature engineering strategies for credit card fraud detection, also
+      on the hours at which a card usually pays, https://doi.org/10.1016/j.eswa.2015.12.030
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from math import asin, cos, exp, isfinite, log1p, radians, sin, sqrt
+from math import asin, cos, exp, log1p, radians, sin, sqrt
 from typing import Any
 
-MINUTE, HOUR, DAY = 60_000, 3_600_000, 86_400_000  # in milliseconds
+from fraud_prevention_pipeline.contracts import BrokenMessage, check_payment
 
-# The fields of a payment, as in contracts/payment.schema.json.
-TEXTS = (
-    "payment_id",
-    "event_time",
-    "card_id",
-    "merchant_id",
-    "category",
-    "channel",
-    "city",
-    "country",
-)
-NUMBERS = ("amount", "latitude", "longitude")
-FIELDS = (*TEXTS, *NUMBERS, "device_id")
-EVENT_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z")
+MINUTE, HOUR, DAY = 60_000, 3_600_000, 86_400_000  # in milliseconds
 
 CATEGORIES = (
     "clothing",
@@ -79,10 +71,6 @@ HOURS_PER_BLOCK = 3
 BLOCKS = 24 // HOURS_PER_BLOCK
 
 
-class BrokenPayment(ValueError):
-    """Says how a message breaks the contract of a payment."""
-
-
 def new_profile(at: int) -> dict[str, Any]:
     return {
         "since": at,
@@ -103,15 +91,21 @@ def new_profile(at: int) -> dict[str, Any]:
 
 
 def observe(
-    profile: dict[str, Any] | None, payment: Mapping[str, Any]
+    profile: dict[str, Any] | None, payment: Mapping[str, Any], latest: float | None = None
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """The features of a payment, and the card's profile after it.
 
     Habits (usual amount, shares, known shops) come from the payments before this one.
-    Counts and sums include it. A payment that breaks the contract raises BrokenPayment and
-    leaves the profile as it was.
+    Counts and sums include it. A payment that arrives after a newer one of its card, or that has
+    a wrong date, is compared with the newest one and leaves the last place of the card as it is.
+
+    A payment that breaks the contract, or whose time is later than `latest`, raises
+    BrokenMessage and leaves the profile as it was.
     """
-    at, amount, place = check(payment)
+    at = check_payment(payment)
+    if latest is not None and at > latest:
+        raise BrokenMessage(f"event_time {payment['event_time']} lies in the future")
+    amount, place = float(payment["amount"]), [payment["latitude"], payment["longitude"]]
     if profile is None:
         profile = new_profile(at)
 
@@ -125,7 +119,7 @@ def observe(
         times.append(time)
         amounts.append(paid)
         spent += paid
-        if elapsed < HOUR:
+        if -HOUR < elapsed < HOUR:
             in_1h += 1
             small += paid <= SMALL_AMOUNT
             same += paid == amount
@@ -135,13 +129,15 @@ def observe(
     count, logs = profile["payments"], profile["log_amounts"]
     usual = (logs + PRIOR_PAYMENTS * MEDIAN_LOG_AMOUNT) / (count + PRIOR_PAYMENTS)
     since_last = speed = None
-    if profile["last_at"] is not None:
-        since_last = round(max(0, at - profile["last_at"]) / MINUTE, 3)
+    last_at = profile["last_at"]
+    if last_at is not None:
+        since_last = round(abs(at - last_at) / MINUTE, 3)
         speed = round(distance_km(profile["last_place"], place) / max(since_last / 60, 1 / 60), 1)
 
     block = at // HOUR % 24 // HOURS_PER_BLOCK
     hours, categories = profile["hours"], profile["categories"]
     category, country = payment["category"], payment["country"]
+    kind = category if category in CATEGORIES else "unknown"
     countries, device = profile["countries"], payment["device_id"]
     features = {
         "amount": amount,
@@ -160,7 +156,7 @@ def observe(
         if device is None
         else meet(profile["devices"], profile["devices_since"], device, at, DEVICES),
         "country_days": age(countries.setdefault(country, at), at),
-        "category_share": round((categories.get(category, 0) + 1) / (count + len(CATEGORIES)), 4),
+        "category_share": round((categories.get(kind, 0) + 1) / (count + len(CATEGORIES)), 4),
         "hour_share": round((hours[block] + 1) / (count + BLOCKS), 4),
         "history_days": age(profile["since"], at),
         "channel": payment["channel"],
@@ -168,10 +164,11 @@ def observe(
     }
 
     hours[block] += 1
-    categories[category] = categories.get(category, 0) + 1
+    categories[kind] = categories.get(kind, 0) + 1
     profile["recent_times"], profile["recent_amounts"] = times[-RECENT:], amounts[-RECENT:]
     profile["payments"], profile["log_amounts"] = count + 1, logs + log1p(amount)
-    profile["last_at"], profile["last_place"] = at, place
+    if last_at is None or at >= last_at:
+        profile["last_at"], profile["last_place"] = at, place
     return features, profile
 
 
@@ -195,37 +192,8 @@ def meet(known: list[str], since: list[int], name: str, at: int, limit: int) -> 
 
 
 def age(since: int, at: int) -> float:
-    """Days between two times, up to `MEMORY_DAYS`."""
-    return min(round((at - since) / DAY, 4), MEMORY_DAYS)
-
-
-def check(payment: Mapping[str, Any]) -> tuple[int, float, list[float]]:
-    """Time in milliseconds, amount and place, if the payment keeps its contract."""
-    for name in TEXTS:
-        if not isinstance(payment.get(name), str):
-            raise BrokenPayment(f"{name} is not text")
-    for name in NUMBERS:
-        value = payment.get(name)
-        if type(value) not in (int, float) or not isfinite(value):
-            raise BrokenPayment(f"{name} is not a number")
-    if not isinstance(payment.get("device_id", 0), str | None):
-        raise BrokenPayment("device_id is neither text nor null")
-    if not EVENT_TIME.fullmatch(payment["event_time"]):
-        raise BrokenPayment("event_time is not a time such as 2026-01-31T09:30:00.125Z")
-    try:
-        at = round(datetime.fromisoformat(payment["event_time"]).timestamp() * 1000)
-    except ValueError as error:  # such as the 31st of June
-        raise BrokenPayment(f"event_time is not a date: {error}") from None
-    amount, latitude, longitude = (payment[name] for name in NUMBERS)
-    if amount < 0:
-        raise BrokenPayment("amount is negative")
-    if abs(latitude) > 90 or abs(longitude) > 180:
-        raise BrokenPayment("latitude and longitude are not a place on Earth")
-    if payment["category"] not in CATEGORIES:
-        raise BrokenPayment(f"category {payment['category']} is unknown")
-    if payment["channel"] not in CHANNELS:
-        raise BrokenPayment(f"channel {payment['channel']} is unknown")
-    return at, float(amount), [latitude, longitude]
+    """Days between two times, from 0 to `MEMORY_DAYS`."""
+    return min(max(0.0, round((at - since) / DAY, 4)), MEMORY_DAYS)
 
 
 def timestamp(time_ms: float) -> str:
@@ -235,9 +203,9 @@ def timestamp(time_ms: float) -> str:
 
 
 def distance_km(one: list[float], other: list[float]) -> float:
-    """Great-circle distance between two places given as latitude and longitude."""
+    """Great-circle distance between two places given as latitude and longitude (haversine)."""
     if one == other:
         return 0.0
     lat1, lon1, lat2, lon2 = map(radians, (*one, *other))
     half = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2) ** 2
-    return 12_742 * asin(sqrt(half))
+    return 12_742 * asin(sqrt(min(1.0, half)))  # rounding takes the sum above 1 at times

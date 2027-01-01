@@ -1,0 +1,10 @@
+triggers:
+  - name: every_minute
+    schedule_type: time
+    schedule_interval: "* * * * *"
+    start_time: "2026-01-01T00:00:00+00:00"
+    status: active
+    settings:
+      skip_if_previous_running: true
+    # In the exported service only. The editor has no payments to look at.
+    envs: [prod]

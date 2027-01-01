@@ -85,6 +85,16 @@ def test_reliability_compares_bands(lake: Lake, reports: pa.Table) -> None:
     assert (low["reported"], high["reported"]) == pytest.approx((1 / 9912, 0.5))
 
 
+def test_the_closest_payments_say_what_a_probability_was_worth(
+    lake: Lake, reports: pa.Table
+) -> None:
+    until = days_before(NOW, 7)
+    period = days_before(until, 7), until
+    assert lake.closest(reports, 0.7, *period, 100) == {"payments": 100, "fraud": 50}
+    assert lake.closest(reports, 0.0005, *period, 100)["fraud"] <= 1
+    assert lake.closest(reports, 0.7, NOW, NOW, 100) == {"payments": 0, "fraud": 0}
+
+
 def test_what_if_answers_for_every_limit(lake: Lake, reports: pa.Table) -> None:
     until = days_before(NOW, 7)
     everything, some, nothing = lake.what_if(
@@ -103,24 +113,7 @@ def test_nobody_reported_anything_yet(lake: Lake) -> None:
     assert lake.what_if(nothing, [5.0], since, NOW)[0]["recall"] is None
 
 
-def test_schemes_follow_each_fraud_to_its_end(lake: Lake, reports: pa.Table) -> None:
-    truth = pa.table(
-        {
-            "payment_id": ["p-0", "p-60", "p-7", "not scored"],
-            "scheme": ["card_testing", "stolen_number", "stolen_number", "stolen_number"],
-            "amount": [1.0, 100.0, 50.0, 9.0],
-        }
-    )
-    alerts = pa.table(
-        {"payment_id": ["p-0", "p-60", "p-60"], "detector": [*["card_testing"] * 2, "model"]}
-    )
-    stolen, testing = lake.schemes(truth, alerts, reports)
-    assert (stolen["payments"], stolen["by_model"], stolen["missed"]) == (2, 1, 1)
-    assert (testing["by_model"], testing["by_device_only"], testing["reported"]) == (0, 1, 1)
-
-
-def test_columns_and_storage(lake: Lake) -> None:
-    assert lake.columns(["amount", "channel"], days_before(NOW, 2)).shape == (2880, 2)
+def test_storage(lake: Lake) -> None:
     assert lake.storage()["files"] == DAYS + 1
 
 

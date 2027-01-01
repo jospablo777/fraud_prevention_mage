@@ -1,5 +1,8 @@
 """What every simulated day must hold, and how close it comes to the measured payments."""
 
+import json
+from hashlib import sha256
+
 import numpy as np
 import pytest
 
@@ -44,6 +47,19 @@ def test_a_day_is_the_same_however_it_is_reached(simulation, days) -> None:
     assert same(alone.payments(39), days[39 - DAYS.start])
     assert same(alone.reports(30), simulation.reports(30))
     assert not np.intersect1d(Simulation(seed=2).payments(39).number, days[-1].number).size
+
+
+def test_the_documentation_shows_this_bank(simulation) -> None:
+    """The tutorials name single payments, and most pages have numbers of this bank.
+
+    A new minor version of NumPy may draw other numbers from the same seed: NumPy Developers
+    (2026), Compatibility policy, https://numpy.org/doc/stable/reference/random/compatibility.html
+    """
+    payments = simulation.payments(54)
+    digest = sha256()
+    for message in payments.messages(simulation.world):
+        digest.update(json.dumps(message, sort_keys=True).encode())
+    assert digest.hexdigest()[:16] == "19bc5c97e53cd1c4", "docs/tutorials show another bank"
 
 
 def test_days_meet_without_a_gap(days, payments) -> None:
@@ -147,6 +163,14 @@ def test_an_incident_leaves_the_past_alone(days) -> None:
         added.number,
         Reports.concat([simulation.reports(day) for day in range(39, 90)]).number,
     ).any()
+
+
+def test_the_hundredth_incident_has_payments_of_its_own() -> None:
+    simulation, noon = Simulation(cards=1_000), day_start(39) + 8 * 3_600_000
+    simulation.incidents += [Incident("number_leak", noon, attacks=1, minutes=60)] * 205
+    both = Payments.concat([simulation.payments(39), simulation.payments(40)])
+    assert len(np.unique(both.number)) == len(both)
+    assert len(np.unique(both.attack[both.scheme != GENUINE])) >= 205
 
 
 def test_new_cards_start_to_pay_on_their_first_day(simulation, payments) -> None:

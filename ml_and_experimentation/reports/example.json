@@ -405,6 +405,25 @@
         "channel": 2.354,
         "category": 0.902
       },
+      "percentage_points": {
+        "amount": 1.65,
+        "times_usual_amount": -1.36,
+        "spent_24h": 0.2,
+        "payments_1h": 0.27,
+        "payments_24h": 0.4,
+        "small_payments_1h": -0.63,
+        "same_amount_1h": -0.04,
+        "minutes_since_last": 7.92,
+        "travel_kmh": 5.73,
+        "shop_days": 1.35,
+        "device_days": 17.02,
+        "country_days": 26.15,
+        "category_share": 0.01,
+        "hour_share": 12.55,
+        "history_days": 4.76,
+        "channel": 15.92,
+        "category": 5.56
+      },
       "sentences": {
         "amount": "Amount of \u20ac51.27",
         "times_usual_amount": "2.2 times the usual amount of the card",
@@ -481,6 +500,25 @@
         "channel": 2.343,
         "category": 2.224
       },
+      "percentage_points": {
+        "amount": 9.58,
+        "times_usual_amount": 7.16,
+        "spent_24h": 0.47,
+        "payments_1h": 0.03,
+        "payments_24h": 0.22,
+        "small_payments_1h": -0.51,
+        "same_amount_1h": -0.03,
+        "minutes_since_last": -5.99,
+        "travel_kmh": -0.13,
+        "shop_days": 20.67,
+        "device_days": 12.72,
+        "country_days": 19.92,
+        "category_share": -0.02,
+        "hour_share": 7.49,
+        "history_days": 3.99,
+        "channel": 12.54,
+        "category": 11.82
+      },
       "sentences": {
         "amount": "Amount of \u20ac866.03",
         "times_usual_amount": "36.4 times the usual amount of the card",
@@ -556,6 +594,25 @@
         "history_days": 0.808,
         "channel": 2.348,
         "category": 1.786
+      },
+      "percentage_points": {
+        "amount": 7.17,
+        "times_usual_amount": 2.11,
+        "spent_24h": 0.41,
+        "payments_1h": -1.13,
+        "payments_24h": 0.16,
+        "small_payments_1h": -0.6,
+        "same_amount_1h": -0.04,
+        "minutes_since_last": -5.7,
+        "travel_kmh": -0.17,
+        "shop_days": 24.57,
+        "device_days": 14.68,
+        "country_days": 21.42,
+        "category_share": -0.14,
+        "hour_share": 5.15,
+        "history_days": 4.71,
+        "channel": 14.91,
+        "category": 10.98
       },
       "sentences": {
         "amount": "Amount of \u20ac217.97",

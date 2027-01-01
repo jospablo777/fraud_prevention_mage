@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from fraud_prevention_pipeline.blocks import block
 from fraud_prevention_pipeline.features import FEATURES
 
 PIPELINES = Path(__file__).resolve().parents[1] / "pipelines"
@@ -17,7 +18,7 @@ def sample(pipeline: str, name: str) -> list[Any]:
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
-def test_the_stream_computes_what_the_model_was_trained_with(block) -> None:
+def test_the_stream_computes_what_the_model_was_trained_with() -> None:
     """`fraud-ml train` wrote the features and the scores next to the scorecard."""
     golden = json.loads(GOLDEN.read_text())
     payments = sample("score_payments", "payments")
@@ -34,22 +35,38 @@ def test_the_stream_computes_what_the_model_was_trained_with(block) -> None:
         )
 
 
-def test_every_bad_message_is_refused_with_a_reason(block, contract) -> None:
+def test_every_bad_message_is_refused_with_a_reason(contract) -> None:
     messages = sample("score_payments", "refused")
     state = {}
     results = block("card_features")(messages, state=state)
     refused = block("refused_payments")(results)
     assert block("score_payments")(results) == []
     assert state == {}
-    assert len(refused) == len(messages)
-    for message in refused:
-        contract("refused-payment").validate(message)
-    assert len({message["reason"] for message in refused}) == len(messages) - 2  # three not JSON
+    refusals = [message["data"] for message in refused]
+    assert len(refusals) == len(messages)
+    for refusal in refusals:
+        contract("refused-payment").validate(refusal)
+    wanted = ["Not a JSON object"] * 3 + ["amount"] * 3 + ["event_time"] * 2 + ["latitude"]
+    wanted += ["category", "merchant_id", "city", "city", "city", "device_id"]
+    wanted += ["The key of the message"] * 2
+    told = [refusal["reason"] for refusal in refusals]
+    assert all(one.startswith(other) for one, other in zip(told, wanted, strict=True)), told
 
 
-def test_the_bot_is_the_only_device_with_alerts(block, contract) -> None:
+def test_a_report_keeps_what_the_database_stores(contract) -> None:
+    messages = sample("store_reports", "reports")
+    reports = block("check_reports")(messages)
+    assert [set(report) for report in reports] == [
+        {"payment_id", "card_id", "amount", "reported_at"}
+    ] * len(messages)
+    for report in reports:
+        contract("fraud-report").validate(report)
+
+
+def test_the_bot_is_the_only_device_with_alerts(contract) -> None:
     payments = sample("detect_card_testing", "devices")
-    found = block("card_testing")(payments, state={}, timers={}, fired={})
+    memory = {"state": {}, "timers": {}, "fired": {}, "watermark": None}  # as MageML replays them
+    found = block("card_testing")(payments, **memory)
     alerts = [message["data"] for message in found]
     cards = {}
     for payment in payments:

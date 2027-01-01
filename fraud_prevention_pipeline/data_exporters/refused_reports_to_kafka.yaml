@@ -1,0 +1,10 @@
+connector_type: kafka
+bootstrap_server: "{{ env_var('KAFKA_BOOTSTRAP') }}"
+topic: refused-reports
+dead_letter: true
+# MageML stops a stream that refuses 100 messages in a row, because the code may be wrong. These
+# reports share a service with the scoring, which a stopped stream would end.
+stop_after_refused: 0
+# The producer takes 1 MB by default. A dead letter is the message and a header with the error.
+librdkafka:
+  message.max.bytes: 2097152

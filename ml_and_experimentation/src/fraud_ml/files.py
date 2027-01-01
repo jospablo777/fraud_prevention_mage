@@ -10,8 +10,12 @@ from fraud_ml.paths import REPOSITORY
 
 
 def write(path: Path, text: str) -> None:
+    write_bytes(path, text.encode())
+
+
+def write_bytes(path: Path, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_bytes(content)
     print(f"wrote {path.relative_to(REPOSITORY)}")
 
 

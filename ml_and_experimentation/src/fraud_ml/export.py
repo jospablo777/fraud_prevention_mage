@@ -53,6 +53,23 @@ def terms(model: ExplainableBoostingClassifier) -> list[dict[str, Any]]:
     return found
 
 
+def versions(model: ExplainableBoostingClassifier, version: str) -> dict[str, np.ndarray]:
+    """The models behind the scorecard, one per sample of the training payments.
+
+    Points are kept in thousandths as small whole numbers, which takes 160 kB for all eight.
+    The mean of the versions is the scorecard, up to that rounding.
+    """
+    arrays = {"version": np.array(version), "base": np.ravel(model.bagged_intercept_)}
+    for number, (features, scores) in enumerate(
+        zip(model.term_features_, model.bagged_scores_, strict=True)
+    ):
+        axis = _axis(model, features[0], len(features))
+        if "cuts" in axis and len(features) == 1:
+            arrays[f"cuts_{number}"] = np.array(axis["cuts"])
+        arrays[f"thousandths_{number}"] = np.round(1000 * np.asarray(scores)).astype(np.int16)
+    return arrays
+
+
 def _axis(model: ExplainableBoostingClassifier, feature: int, size: int) -> dict[str, Any]:
     """The names or cuts of a feature. Pairs use coarser ranges than single features.
 

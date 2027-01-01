@@ -23,6 +23,12 @@ def test_the_points_add_up_to_the_probability(story: dict) -> None:
         assert from_points == pytest.approx(odds, rel=0.02)
 
 
+def test_the_percentage_points_add_up_to_the_probability(story: dict) -> None:
+    for step in story["attack"]:
+        total = sum(step["percentage_points"].values())
+        assert total == pytest.approx(100 * step["probability"], abs=0.1)
+
+
 def test_every_step_of_the_attack_raises_an_alert(story: dict) -> None:
     assert len(story["attack"]) > 1
     assert all(step["expected_loss"] > current().review_cost for step in story["attack"])

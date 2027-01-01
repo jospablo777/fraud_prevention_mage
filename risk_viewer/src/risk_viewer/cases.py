@@ -1,4 +1,4 @@
-"""Alerts, reports of fraud and the analysts' decisions, in PostgreSQL."""
+"""Alerts, reports of fraud, the analysts' decisions and the monitor's verdict, in PostgreSQL."""
 
 from __future__ import annotations
 
@@ -9,9 +9,21 @@ import psycopg
 import pyarrow as pa
 from psycopg.rows import dict_row
 
+from fraud_prevention_pipeline.risk import LEVELS
 from risk_viewer.settings import settings
 
 LONGEST_QUEUE = 200
+# The place of a probability among the levels, rounded as `risk.level` does it.
+_LEVEL = " + ".join(
+    f"(round(fraud_probability::numeric, 3) >= {one.start})::int" for one in LEVELS[1:]
+)
+# The orders of the Case desk. Its module `queue` has the reasons for them.
+ORDERS = {
+    "level": f"{_LEVEL} DESC, expected_loss DESC",
+    "risk": "fraud_probability DESC, expected_loss DESC",
+    "loss": "expected_loss DESC",
+    "newest": "event_time DESC",
+}
 
 
 def _rows(sql: str, **parameters: object) -> list[dict[str, Any]]:
@@ -31,14 +43,14 @@ def _rows(sql: str, **parameters: object) -> list[dict[str, Any]]:
 
 
 def queue(
-    *, only_open: bool = True, detector: str = "", limit: int = LONGEST_QUEUE
+    *, only_open: bool = True, detector: str = "", order: str = "level", limit: int = LONGEST_QUEUE
 ) -> list[dict[str, Any]]:
-    """Flagged payments, the largest expected loss first. `detector` keeps the ones it found."""
+    """Flagged payments in one of the `ORDERS`. `detector` keeps the ones it found."""
     return _rows(
-        """
+        f"""
         SELECT * FROM review_queue
         WHERE (is_open OR NOT %(only_open)s) AND strpos(detectors, %(detector)s) > 0
-        ORDER BY expected_loss DESC, event_time DESC
+        ORDER BY {ORDERS[order]}, event_time DESC, payment_id
         LIMIT %(limit)s
         """,
         only_open=only_open,
@@ -70,18 +82,23 @@ def alerts_per_hour(since: datetime) -> list[dict[str, Any]]:
     )
 
 
-def alerts() -> pa.Table:
-    """Which detector flagged which payment."""
-    rows = _rows("SELECT payment_id, detector FROM alerts")
-    return pa.Table.from_pylist(
-        rows, pa.schema({"payment_id": pa.string(), "detector": pa.string()})
-    )
-
-
 def reports() -> pa.Table:
     """The payments that cardholders reported as fraud."""
     rows = _rows("SELECT payment_id FROM fraud_reports")
     return pa.Table.from_pylist(rows, pa.schema({"payment_id": pa.string()}))
+
+
+def verdict() -> dict[str, Any] | None:
+    """What the monitoring found on the last day it judged. None before its first verdict."""
+    [table] = _rows("SELECT to_regclass('monitoring.days') IS NOT NULL AS exists")
+    rows = table["exists"] and _rows(
+        """
+        SELECT day, findings FROM monitoring.days
+        JOIN monitoring.reference USING (model_version)
+        ORDER BY set_at DESC, day DESC LIMIT 1
+        """
+    )
+    return rows[0] if rows else None
 
 
 def decide(payment_id: str, decision: str, analyst: str, note: str) -> None:

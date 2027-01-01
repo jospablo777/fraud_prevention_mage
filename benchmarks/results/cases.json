@@ -1,0 +1,1211 @@
+{
+ "banks": [
+  11,
+  12,
+  13,
+  14,
+  15,
+  16
+ ],
+ "days_after": 7,
+ "seconds": {
+  "learn_usual": {
+   "median": 8.15,
+   "banks": [
+    8.5,
+    8.1,
+    8.2,
+    8.1,
+    8.1,
+    8.2
+   ]
+  },
+  "find_patterns": {
+   "median": 2.55,
+   "banks": [
+    2.8,
+    2.5,
+    2.3,
+    2.5,
+    2.6,
+    2.6
+   ]
+  },
+  "explain_cases": {
+   "median": 6.1,
+   "banks": [
+    6.2,
+    6.0,
+    6.2,
+    6.3,
+    5.6,
+    5.8
+   ]
+  },
+  "describe_model": {
+   "median": 24.05,
+   "banks": [
+    23.6,
+    23.8,
+    23.7,
+    25.1,
+    24.3,
+    25.3
+   ]
+  }
+ },
+ "orders": {
+  "days": 210,
+  "alerts": 35142,
+  "fraud": 12822,
+  "euros": 1755555,
+  "high": 10336,
+  "reviews": {
+   "20": {
+    "level": {
+     "decided": 4200,
+     "fraud": 3788,
+     "euros": 515184,
+     "high": 4169
+    },
+    "risk": {
+     "decided": 4200,
+     "fraud": 3997,
+     "euros": 367310,
+     "high": 4169
+    },
+    "loss": {
+     "decided": 4200,
+     "fraud": 1810,
+     "euros": 666078,
+     "high": 1801
+    },
+    "newest": {
+     "decided": 4200,
+     "fraud": 1708,
+     "euros": 236781,
+     "high": 1384
+    }
+   },
+   "60": {
+    "level": {
+     "decided": 12600,
+     "fraud": 6179,
+     "euros": 736002,
+     "high": 5814
+    },
+    "risk": {
+     "decided": 12600,
+     "fraud": 6464,
+     "euros": 716208,
+     "high": 5816
+    },
+    "loss": {
+     "decided": 12600,
+     "fraud": 5477,
+     "euros": 771397,
+     "high": 5315
+    },
+    "newest": {
+     "decided": 12600,
+     "fraud": 3538,
+     "euros": 455303,
+     "high": 2923
+    }
+   },
+   "100": {
+    "level": {
+     "decided": 21000,
+     "fraud": 6673,
+     "euros": 815832,
+     "high": 5817
+    },
+    "risk": {
+     "decided": 21000,
+     "fraud": 6720,
+     "euros": 812676,
+     "high": 5817
+    },
+    "loss": {
+     "decided": 21000,
+     "fraud": 6399,
+     "euros": 821551,
+     "high": 5817
+    },
+    "newest": {
+     "decided": 21000,
+     "fraud": 5123,
+     "euros": 660570,
+     "high": 4283
+    }
+   }
+  }
+ },
+ "unusual": {
+  "all": {
+   "payments": 2020324,
+   "fraud": 3364,
+   "labelled": 10314,
+   "labelled_fraud": 992
+  },
+  "levels": {
+   "low": {
+    "payments": 2015175,
+    "fraud": 655,
+    "labelled": 9040,
+    "labelled_fraud": 41
+   },
+   "medium": {
+    "payments": 3045,
+    "fraud": 702,
+    "labelled": 375,
+    "labelled_fraud": 99
+   },
+   "high": {
+    "payments": 2104,
+    "fraud": 2007,
+    "labelled": 899,
+    "labelled_fraud": 852
+   }
+  },
+  "alerts": {
+   "payments": 6964,
+   "fraud": 2611,
+   "labelled": 1534,
+   "labelled_fraud": 962
+  },
+  "without_alert": {
+   "payments": 2013360,
+   "fraud": 753,
+   "labelled": 8780,
+   "labelled_fraud": 30
+  },
+  "missed_fraud": {
+   "fraud": 753,
+   "labelled": 30
+  },
+  "same_labels": {
+   "100": {
+    "median": 0.6036,
+    "banks": [
+     0.598,
+     0.56,
+     0.59,
+     0.628,
+     0.61,
+     0.6092
+    ]
+   },
+   "1000": {
+    "median": 0.877,
+    "banks": [
+     0.87,
+     0.884,
+     0.892,
+     0.836,
+     0.838,
+     0.89
+    ]
+   }
+  },
+  "first_weeks": {
+   "labelled": {
+    "median": 0.0773,
+    "banks": [
+     0.0764,
+     0.0708,
+     0.0744,
+     0.0795,
+     0.0783,
+     0.0838
+    ]
+   },
+   "same_labels": {
+    "median": 0.4248,
+    "banks": [
+     0.4511,
+     0.4286,
+     0.42,
+     0.4319,
+     0.3931,
+     0.4209
+    ]
+   }
+  }
+ },
+ "opinions": {
+  "levels": {
+   "low": {
+    "alerts": 14643,
+    "fraud": 384
+   },
+   "medium": {
+    "alerts": 10163,
+    "fraud": 2632
+   },
+   "high": {
+    "alerts": 10336,
+    "fraud": 9806
+   }
+  },
+  "second": {
+   "low": {
+    "low": {
+     "alerts": 13587,
+     "fraud": 264
+    },
+    "medium": {
+     "alerts": 1045,
+     "fraud": 112
+    },
+    "high": {
+     "alerts": 11,
+     "fraud": 8
+    }
+   },
+   "medium": {
+    "low": {
+     "alerts": 3788,
+     "fraud": 287
+    },
+    "medium": {
+     "alerts": 5552,
+     "fraud": 1710
+    },
+    "high": {
+     "alerts": 823,
+     "fraud": 635
+    }
+   },
+   "high": {
+    "low": {
+     "alerts": 19,
+     "fraud": 1
+    },
+    "medium": {
+     "alerts": 718,
+     "fraud": 508
+    },
+    "high": {
+     "alerts": 9599,
+     "fraud": 9297
+    }
+   }
+  },
+  "versions": {
+   "low": {
+    "8": {
+     "alerts": 12124,
+     "fraud": 237
+    },
+    "6 or 7": {
+     "alerts": 1671,
+     "fraud": 98
+    },
+    "5 or fewer": {
+     "alerts": 848,
+     "fraud": 49
+    }
+   },
+   "medium": {
+    "8": {
+     "alerts": 6906,
+     "fraud": 1806
+    },
+    "6 or 7": {
+     "alerts": 2208,
+     "fraud": 543
+    },
+    "5 or fewer": {
+     "alerts": 1049,
+     "fraud": 283
+    }
+   },
+   "high": {
+    "8": {
+     "alerts": 9477,
+     "fraud": 9151
+    },
+    "6 or 7": {
+     "alerts": 585,
+     "fraud": 451
+    },
+    "5 or fewer": {
+     "alerts": 274,
+     "fraud": 204
+    }
+   }
+  }
+ },
+ "similar": {
+  "error_of_score": {
+   "median": 0.0804,
+   "banks": [
+    0.069,
+    0.0821,
+    0.0855,
+    0.0781,
+    0.0825,
+    0.0788
+   ]
+  },
+  "error_of_share": {
+   "median": 0.0991,
+   "banks": [
+    0.0837,
+    0.1045,
+    0.1124,
+    0.0937,
+    0.1059,
+    0.0881
+   ]
+  },
+  "by_fraud": {
+   "0": {
+    "alerts": 2550,
+    "fraud": 70
+   },
+   "1 to 9": {
+    "alerts": 2498,
+    "fraud": 614
+   },
+   "10 to 14": {
+    "alerts": 1110,
+    "fraud": 987
+   },
+   "15 to 20": {
+    "alerts": 1065,
+    "fraud": 1032
+   }
+  }
+ },
+ "patterns": {
+  "like_the_schemes": {
+   "median": 0.1507,
+   "banks": [
+    0.1714,
+    0.1489,
+    0.1525,
+    0.1227,
+    0.161,
+    0.1431
+   ]
+  },
+  "like_each_other": {
+   "median": 0.8068,
+   "banks": [
+    0.7489,
+    0.7812,
+    0.8578,
+    0.7475,
+    0.9023,
+    0.8323
+   ]
+  },
+  "names": [
+   [
+    "Small payments at home",
+    "Small payments in a new country",
+    "Many payments in an hour in a new country",
+    "Many tiny payments in a new country",
+    "Large payments in a new country",
+    "Large payments at home"
+   ],
+   [
+    "Small payments at home",
+    "Large payments at home",
+    "Small payments in a new country",
+    "Large payments in a new country",
+    "Many payments in an hour at home",
+    "Many tiny payments in a new country"
+   ],
+   [
+    "Small payments at home",
+    "Large payments in a new country",
+    "Small payments in a new country",
+    "Many payments in an hour at home",
+    "Many tiny payments in a new country",
+    "Large payments at home"
+   ],
+   [
+    "Many payments in an hour in a new country",
+    "Small payments at home",
+    "Small payments in a new country",
+    "Large payments in a new country",
+    "Large payments at home",
+    "Many tiny payments in a new country"
+   ],
+   [
+    "Small payments at home",
+    "Small payments in a new country",
+    "Large payments in a new country",
+    "Large payments at home",
+    "Many tiny payments in a new country",
+    "Many payments in an hour in a new country"
+   ],
+   [
+    "Small payments at home",
+    "Small payments in a new country",
+    "Large payments in a new country",
+    "Many payments in an hour in a new country",
+    "Large payments at home",
+    "Many tiny payments in a new country"
+   ]
+  ]
+ },
+ "rules": {
+  "sure": [
+   [
+    {
+     "text": "At least 4 payments with the same amount in an hour",
+     "all": {
+      "payments": 51,
+      "fraud": 45,
+      "worth": 1113
+     },
+     "without_alert": {
+      "payments": 6,
+      "fraud": 0,
+      "worth": -30
+     }
+    },
+    {
+     "text": "New device, new country and less than 10% of the card's payments are at this time of day",
+     "all": {
+      "payments": 66,
+      "fraud": 64,
+      "worth": 6477
+     },
+     "without_alert": {
+      "payments": 1,
+      "fraud": 0,
+      "worth": -5
+     }
+    },
+    {
+     "text": "At least 4 payments in 24 hours, new device and new country",
+     "all": {
+      "payments": 51,
+      "fraud": 49,
+      "worth": 7434
+     },
+     "without_alert": {
+      "payments": 1,
+      "fraud": 1,
+      "worth": 28
+     }
+    }
+   ],
+   [
+    {
+     "text": "At least \u20ac200 spent in 24 hours and at least 4 payments with the same amount in an hour",
+     "all": {
+      "payments": 21,
+      "fraud": 21,
+      "worth": 639
+     },
+     "without_alert": {
+      "payments": 0,
+      "fraud": 0,
+      "worth": 0
+     }
+    },
+    {
+     "text": "At least \u20ac100 spent in 24 hours, new device and new country",
+     "all": {
+      "payments": 91,
+      "fraud": 79,
+      "worth": 20673
+     },
+     "without_alert": {
+      "payments": 4,
+      "fraud": 1,
+      "worth": 9
+     }
+    },
+    {
+     "text": "At least 5 payments in an hour, country known for less than 1 day and the shop sells digital goods",
+     "all": {
+      "payments": 22,
+      "fraud": 9,
+      "worth": 1070
+     },
+     "without_alert": {
+      "payments": 12,
+      "fraud": 0,
+      "worth": -60
+     }
+    },
+    {
+     "text": "Device known for less than 1 day, country known for less than 1 day and less than 5% of the card's payments are at this time of day",
+     "all": {
+      "payments": 53,
+      "fraud": 53,
+      "worth": 6308
+     },
+     "without_alert": {
+      "payments": 0,
+      "fraud": 0,
+      "worth": 0
+     }
+    },
+    {
+     "text": "At least 4 payments in an hour, less than 1 minute after the payment before and device known for less than 1 day",
+     "all": {
+      "payments": 42,
+      "fraud": 23,
+      "worth": 2569
+     },
+     "without_alert": {
+      "payments": 14,
+      "fraud": 0,
+      "worth": -70
+     }
+    }
+   ],
+   [
+    {
+     "text": "At least 100 km/h from the payment before, new device and new country",
+     "all": {
+      "payments": 77,
+      "fraud": 75,
+      "worth": 9000
+     },
+     "without_alert": {
+      "payments": 0,
+      "fraud": 0,
+      "worth": 0
+     }
+    },
+    {
+     "text": "At least 3 payments with the same amount in an hour and shop known for less than 1 day",
+     "all": {
+      "payments": 102,
+      "fraud": 81,
+      "worth": 5357
+     },
+     "without_alert": {
+      "payments": 21,
+      "fraud": 0,
+      "worth": -105
+     }
+    },
+    {
+     "text": "New device, new country and less than 10% of the card's payments are at this time of day",
+     "all": {
+      "payments": 51,
+      "fraud": 49,
+      "worth": 4844
+     },
+     "without_alert": {
+      "payments": 0,
+      "fraud": 0,
+      "worth": 0
+     }
+    }
+   ],
+   [
+    {
+     "text": "At least 2 payments with the same amount in an hour and device known for less than 1 day",
+     "all": {
+      "payments": 48,
+      "fraud": 34,
+      "worth": 1830
+     },
+     "without_alert": {
+      "payments": 15,
+      "fraud": 1,
+      "worth": -49
+     }
+    },
+    {
+     "text": "Device known for less than 1 day, country known for less than 1 day and less than 10% of the card's payments are at this time of day",
+     "all": {
+      "payments": 123,
+      "fraud": 91,
+      "worth": 12179
+     },
+     "without_alert": {
+      "payments": 28,
+      "fraud": 0,
+      "worth": -140
+     }
+    },
+    {
+     "text": "At least \u20ac1,000 spent in 24 hours, country known for less than 1 day and the shop sells digital goods",
+     "all": {
+      "payments": 53,
+      "fraud": 20,
+      "worth": 2752
+     },
+     "without_alert": {
+      "payments": 33,
+      "fraud": 0,
+      "worth": -165
+     }
+    },
+    {
+     "text": "At least \u20ac200 spent in 24 hours, new device and new country",
+     "all": {
+      "payments": 67,
+      "fraud": 56,
+      "worth": 16151
+     },
+     "without_alert": {
+      "payments": 2,
+      "fraud": 0,
+      "worth": -10
+     }
+    }
+   ],
+   [
+    {
+     "text": "At least \u20ac500 spent in 24 hours, device known for less than 1 day and country known for less than 1 day",
+     "all": {
+      "payments": 83,
+      "fraud": 46,
+      "worth": 12825
+     },
+     "without_alert": {
+      "payments": 32,
+      "fraud": 0,
+      "worth": -160
+     }
+    },
+    {
+     "text": "At least 4 payments with the same amount in an hour",
+     "all": {
+      "payments": 74,
+      "fraud": 70,
+      "worth": 1846
+     },
+     "without_alert": {
+      "payments": 4,
+      "fraud": 0,
+      "worth": -20
+     }
+    },
+    {
+     "text": "At least 100 km/h from the payment before, new device and new country",
+     "all": {
+      "payments": 71,
+      "fraud": 67,
+      "worth": 7407
+     },
+     "without_alert": {
+      "payments": 0,
+      "fraud": 0,
+      "worth": 0
+     }
+    },
+    {
+     "text": "Device known for less than 1 day, country known for less than 1 day and less than 5% of the card's payments are at this time of day",
+     "all": {
+      "payments": 103,
+      "fraud": 103,
+      "worth": 8467
+     },
+     "without_alert": {
+      "payments": 0,
+      "fraud": 0,
+      "worth": 0
+     }
+    }
+   ],
+   [
+    {
+     "text": "Device known for less than 1 day and new country",
+     "all": {
+      "payments": 176,
+      "fraud": 131,
+      "worth": 19333
+     },
+     "without_alert": {
+      "payments": 35,
+      "fraud": 0,
+      "worth": -175
+     }
+    },
+    {
+     "text": "At least 2 payments with the same amount in an hour, shop known for less than 1 day and device known for less than 1 day",
+     "all": {
+      "payments": 61,
+      "fraud": 56,
+      "worth": 1148
+     },
+     "without_alert": {
+      "payments": 4,
+      "fraud": 0,
+      "worth": -20
+     }
+    },
+    {
+     "text": "At least 5 payments in an hour, country known for less than 1 day and the shop sells digital goods",
+     "all": {
+      "payments": 36,
+      "fraud": 20,
+      "worth": 343
+     },
+     "without_alert": {
+      "payments": 16,
+      "fraud": 0,
+      "worth": -80
+     }
+    }
+   ]
+  ],
+  "missed": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   [
+    {
+     "text": "At least 900 km/h from the payment before and new country",
+     "all": {
+      "payments": 68,
+      "fraud": 40,
+      "worth": 12059
+     },
+     "without_alert": {
+      "payments": 22,
+      "fraud": 0,
+      "worth": -110
+     }
+    }
+   ]
+  ],
+  "review": [
+   [
+    {
+     "text": "Amount from \u20ac50 and country known for less than 1 day",
+     "all": {
+      "payments": 1778,
+      "fraud": 98,
+      "worth": 28426
+     },
+     "without_alert": {
+      "payments": 1551,
+      "fraud": 3,
+      "worth": -7160
+     }
+    },
+    {
+     "text": "Amount from \u20ac50 and device known for less than 1 day",
+     "all": {
+      "payments": 625,
+      "fraud": 64,
+      "worth": 23832
+     },
+     "without_alert": {
+      "payments": 383,
+      "fraud": 4,
+      "worth": -1433
+     }
+    },
+    {
+     "text": "At least 2 times the usual amount, at least \u20ac500 spent in 24 hours and the terminal read the magnetic stripe",
+     "all": {
+      "payments": 287,
+      "fraud": 3,
+      "worth": -334
+     },
+     "without_alert": {
+      "payments": 238,
+      "fraud": 1,
+      "worth": -1070
+     }
+    },
+    {
+     "text": "New device and new country",
+     "all": {
+      "payments": 169,
+      "fraud": 126,
+      "worth": 20778
+     },
+     "without_alert": {
+      "payments": 35,
+      "fraud": 1,
+      "worth": -142
+     }
+    }
+   ],
+   [
+    {
+     "text": "Device known for less than 1 day",
+     "all": {
+      "payments": 1788,
+      "fraud": 333,
+      "worth": 39075
+     },
+     "without_alert": {
+      "payments": 1289,
+      "fraud": 34,
+      "worth": -4800
+     }
+    },
+    {
+     "text": "At least 8 times the usual amount and country known for less than 1 day",
+     "all": {
+      "payments": 540,
+      "fraud": 54,
+      "worth": 27648
+     },
+     "without_alert": {
+      "payments": 412,
+      "fraud": 5,
+      "worth": 949
+     }
+    }
+   ],
+   [
+    {
+     "text": "Amount from \u20ac50 and device known for less than 1 day",
+     "all": {
+      "payments": 667,
+      "fraud": 127,
+      "worth": 34487
+     },
+     "without_alert": {
+      "payments": 383,
+      "fraud": 7,
+      "worth": -959
+     }
+    },
+    {
+     "text": "Amount from \u20ac50 and new country",
+     "all": {
+      "payments": 547,
+      "fraud": 86,
+      "worth": 32313
+     },
+     "without_alert": {
+      "payments": 355,
+      "fraud": 3,
+      "worth": -1253
+     }
+    }
+   ],
+   [
+    {
+     "text": "Device known for less than 1 day",
+     "all": {
+      "payments": 1781,
+      "fraud": 300,
+      "worth": 32335
+     },
+     "without_alert": {
+      "payments": 1314,
+      "fraud": 27,
+      "worth": -4589
+     }
+    },
+    {
+     "text": "Amount from \u20ac50 and new country",
+     "all": {
+      "payments": 560,
+      "fraud": 84,
+      "worth": 30122
+     },
+     "without_alert": {
+      "payments": 396,
+      "fraud": 8,
+      "worth": -296
+     }
+    },
+    {
+     "text": "At least 5 payments in an hour, country known for less than 1 day and online payment",
+     "all": {
+      "payments": 136,
+      "fraud": 68,
+      "worth": 6355
+     },
+     "without_alert": {
+      "payments": 67,
+      "fraud": 1,
+      "worth": -208
+     }
+    }
+   ],
+   [
+    {
+     "text": "Device known for less than 1 day",
+     "all": {
+      "payments": 1808,
+      "fraud": 392,
+      "worth": 32546
+     },
+     "without_alert": {
+      "payments": 1256,
+      "fraud": 27,
+      "worth": -4257
+     }
+    },
+    {
+     "text": "At least 4 times the usual amount and new country",
+     "all": {
+      "payments": 318,
+      "fraud": 50,
+      "worth": 23029
+     },
+     "without_alert": {
+      "payments": 193,
+      "fraud": 2,
+      "worth": -294
+     }
+    },
+    {
+     "text": "At least 2 payments with the same amount in an hour and country known for less than 1 day",
+     "all": {
+      "payments": 90,
+      "fraud": 75,
+      "worth": 2292
+     },
+     "without_alert": {
+      "payments": 15,
+      "fraud": 1,
+      "worth": -49
+     }
+    }
+   ],
+   [
+    {
+     "text": "Device known for less than 1 day",
+     "all": {
+      "payments": 1731,
+      "fraud": 294,
+      "worth": 29193
+     },
+     "without_alert": {
+      "payments": 1281,
+      "fraud": 28,
+      "worth": -4019
+     }
+    },
+    {
+     "text": "Amount from \u20ac100 and new country",
+     "all": {
+      "payments": 381,
+      "fraud": 68,
+      "worth": 29251
+     },
+     "without_alert": {
+      "payments": 224,
+      "fraud": 1,
+      "worth": -986
+     }
+    },
+    {
+     "text": "At least 5 payments in an hour and country known for less than 1 day",
+     "all": {
+      "payments": 193,
+      "fraud": 38,
+      "worth": 1556
+     },
+     "without_alert": {
+      "payments": 153,
+      "fraud": 0,
+      "worth": -765
+     }
+    }
+   ]
+  ]
+ },
+ "rules_of_thumb": {
+  "rules": 27,
+  "payments": 1153,
+  "high": 1020,
+  "all_high": 2104
+ },
+ "importance": {
+  "alike": {
+   "median": 0.6292,
+   "banks": [
+    0.5743,
+    0.6443,
+    0.6147,
+    0.5923,
+    0.6437,
+    0.6524
+   ]
+  },
+  "least_alike": {
+   "median": 0.2635,
+   "banks": [
+    0.0319,
+    0.3284,
+    0.0882,
+    0.2574,
+    0.2868,
+    0.2696
+   ]
+  },
+  "agreed": [
+   [
+    "channel",
+    "device_days"
+   ],
+   [
+    "channel",
+    "shop_days",
+    "travel_kmh",
+    "device_days"
+   ],
+   [
+    "channel",
+    "shop_days",
+    "device_days"
+   ],
+   [
+    "channel",
+    "shop_days",
+    "device_days"
+   ],
+   [
+    "channel",
+    "category",
+    "device_days"
+   ],
+   [
+    "channel",
+    "shop_days",
+    "device_days"
+   ]
+  ],
+  "order": [
+   [
+    "channel",
+    "device_days",
+    "category",
+    "amount",
+    "shop_days",
+    "country_days",
+    "minutes_since_last",
+    "hour_share",
+    "times_usual_amount",
+    "history_days",
+    "category_share",
+    "spent_24h",
+    "travel_kmh",
+    "payments_1h",
+    "payments_24h",
+    "small_payments_1h",
+    "same_amount_1h"
+   ],
+   [
+    "channel",
+    "device_days",
+    "category",
+    "amount",
+    "shop_days",
+    "country_days",
+    "minutes_since_last",
+    "hour_share",
+    "times_usual_amount",
+    "history_days",
+    "spent_24h",
+    "travel_kmh",
+    "payments_1h",
+    "payments_24h",
+    "category_share",
+    "same_amount_1h",
+    "small_payments_1h"
+   ],
+   [
+    "channel",
+    "device_days",
+    "category",
+    "amount",
+    "country_days",
+    "shop_days",
+    "minutes_since_last",
+    "hour_share",
+    "times_usual_amount",
+    "history_days",
+    "spent_24h",
+    "travel_kmh",
+    "payments_1h",
+    "payments_24h",
+    "category_share",
+    "small_payments_1h",
+    "same_amount_1h"
+   ],
+   [
+    "channel",
+    "device_days",
+    "category",
+    "amount",
+    "country_days",
+    "shop_days",
+    "minutes_since_last",
+    "times_usual_amount",
+    "hour_share",
+    "history_days",
+    "payments_1h",
+    "category_share",
+    "spent_24h",
+    "travel_kmh",
+    "payments_24h",
+    "small_payments_1h",
+    "same_amount_1h"
+   ],
+   [
+    "channel",
+    "device_days",
+    "category",
+    "amount",
+    "shop_days",
+    "country_days",
+    "minutes_since_last",
+    "hour_share",
+    "times_usual_amount",
+    "history_days",
+    "spent_24h",
+    "travel_kmh",
+    "payments_1h",
+    "payments_24h",
+    "category_share",
+    "small_payments_1h",
+    "same_amount_1h"
+   ],
+   [
+    "channel",
+    "device_days",
+    "category",
+    "amount",
+    "shop_days",
+    "country_days",
+    "minutes_since_last",
+    "hour_share",
+    "times_usual_amount",
+    "history_days",
+    "spent_24h",
+    "travel_kmh",
+    "payments_1h",
+    "payments_24h",
+    "small_payments_1h",
+    "category_share",
+    "same_amount_1h"
+   ]
+  ]
+ },
+ "what_if": {
+  "alerts": 600,
+  "one_change": 549,
+  "two_changes": 44,
+  "milliseconds": {
+   "median": 5.1102,
+   "banks": [
+    5.4756,
+    4.9636,
+    5.4139,
+    4.8634,
+    5.2568,
+    4.4784
+   ]
+  },
+  "payments": 2020324,
+  "broken_rules": 1
+ }
+}

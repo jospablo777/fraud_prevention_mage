@@ -4,6 +4,10 @@ A bank does not see the truth. It has the reports of its cardholders: some fraud
 reported, some reports come after the training, and a few are wrong. A first model finds the
 labels that look out of place, and analysts settle those cases with a call. The final model
 trains on the corrected labels.
+
+Finding wrong labels with the predictions of a model that did not see them is the idea of
+Northcutt et al. (2021), Confident Learning: Estimating Uncertainty in Dataset Labels,
+https://arxiv.org/abs/1911.00068. They derive the limits from the data. Here they are fixed.
 """
 
 from __future__ import annotations

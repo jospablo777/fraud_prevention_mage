@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../contracts/scenario.schema.json
+title: Fraudsters learn
+story: Within a week, fraudsters begin to copy the habits of the cardholders far more often.
+task: The inputs look as before. Which numbers show that something is wrong?
+answer: >-
+  This is concept drift, and no input shows it. The estimate from the scores falls less than
+  the truth. The reports tell the rest: more cards with fraud that got no alert, fewer with an
+  alert. The reported frauds get fewer points for the country and the device. The scorecard
+  needs a training on recent days.
+skip_days: 14
+changes:
+  - kind: careful_fraudsters
+    shape: gradual
+    days: 7
+    first_day: 3

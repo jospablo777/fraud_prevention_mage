@@ -6,6 +6,16 @@ scheme, which is an assumption of this module (`SCHEMES`).
 
 `imitation` is the chance that a fraudster copies one habit of the cardholder: the place,
 the device, the shop or the hour. The higher it is, the harder the fraud is to see.
+
+Sources of the schemes:
+  UK Finance, Annual Fraud Report 2026, pages 23 to 26, on purchases with a stolen number, lost
+      and stolen cards, copies of the magnetic stripe and account takeovers. Page 44 is on
+      remote access,
+      https://www.ukfinance.org.uk/system/files/2026-06/UK%20Finance%20Fraud%20Report%202026.pdf
+  Stripe, on tiny payments that test a card,
+      https://docs.stripe.com/disputes/prevention/card-testing
+  Phua et al. (2010), A Comprehensive Survey of Data Mining-based Fraud Detection Research, on
+      fraudsters who imitate, https://arxiv.org/abs/1009.6119
 """
 
 from __future__ import annotations
@@ -15,6 +25,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from data_synthesizer.chance import Purpose, draws, hashed
+from data_synthesizer.changes import CALM, Levels
 from data_synthesizer.payments import CHIP, CONTACTLESS, NO_DEVICE, ONLINE, SWIPE, Payments
 from data_synthesizer.purchases import CONTACTLESS_LIMIT_CENTS, Purchases
 from data_synthesizer.rhythm import START_HOUR, day_start, fraud_rhythm, genuine_rhythm
@@ -69,7 +80,8 @@ SCHEMES = (
         online=False,
         chances=(0.0, 0.25),
     ),
-    # No attack of the simulated days uses it, so no model has seen it. An incident starts it.
+    # No attack of the simulated days uses it, so no model has seen it. An incident or a change
+    # starts it.
     Scheme(
         "remote_access",
         "Purchases through the cardholder's own phone, controlled from afar",
@@ -89,9 +101,15 @@ SMALL_CENTS = CONTACTLESS_LIMIT_CENTS
 
 GAP_SPREAD, AMOUNT_SPREAD = 0.3, 0.2  # of the logarithm, around the replayed attack
 
+# Changes at full strength: how often careful fraudsters copy a habit, the share of the attacks
+# that become the new scheme, and how many attacks a wave adds to each usual one.
+CAREFUL, TAKEN_OVER, WAVE = 0.95, 0.7, 2.0
+
 # Fraudulent payments are numbered from here, so they never meet the numbers of purchases.
 FIRST_NUMBER = 1 << 32
-ATTACKS_PER_DAY_LIMIT = 100_000
+# A day has a hundred series of attacks. The next hundred get the numbers of a day that no
+# simulation reaches.
+ATTACKS_PER_SERIES, SERIES_PER_DAY, FURTHER_DAYS = 100_000, 100, 10_000_000
 
 
 class Attacks:
@@ -104,7 +122,6 @@ class Attacks:
         calibration = purchases.calibration
         self._rhythm = fraud_rhythm(calibration)
         self._usual = genuine_rhythm(calibration)
-        self._others = self._rhythm.without(self._usual, imitation)
 
         shapes = calibration.attacks
         self.sizes = np.array([len(shape) for shape in shapes])
@@ -119,27 +136,42 @@ class Attacks:
         # Per genuine payment, so that fraud keeps its share while new cards open.
         self.per_payment = fraud_share / (1 - fraud_share) / self.sizes.mean()
 
-    def day(self, day: int) -> Payments:
+    def day(self, day: int, levels: Levels = CALM) -> Payments:
         """Every payment of the attacks that start on a day, in no order."""
         rng, people = draws(self.world.seed, Purpose.ATTACKS, day), self.world.cardholders
         genuine = people.payments_per_day[people.paying(day)].sum()
-        shape = rng.integers(len(self.sizes), size=rng.poisson(genuine * self.per_payment))
+        rate = self.per_payment * (1 + WAVE * levels.fraud_wave)
+        shape = rng.integers(len(self.sizes), size=rng.poisson(genuine * rate))
         victim = rng.choice(people.paying(day), size=len(shape))
-        begins = self._begins(rng, day, victim, self.tests[shape])
+        begins = self._begins(rng, day, victim, self.tests[shape], self._imitation(levels))
         scheme = self._schemes(rng, shape, begins)
-        return self.commit(rng, day, victim, scheme, shape, begins)
+        if levels.remote_access:
+            luck = draws(self.world.seed, Purpose.CHANGES, day, 1).random(len(scheme))
+            taken = (luck < TAKEN_OVER * levels.remote_access) & (scheme != CARD_TESTING)
+            scheme = np.where(taken, REMOTE_ACCESS, scheme)
+        return self.commit(rng, day, victim, scheme, shape, begins, levels=levels)
+
+    def _imitation(self, levels: Levels) -> float:
+        more = max(CAREFUL - self.imitation, 0.0) * levels.careful_fraudsters
+        return self.imitation + more
 
     def _begins(
-        self, rng: np.random.Generator, day: int, victim: np.ndarray, bots: np.ndarray
+        self,
+        rng: np.random.Generator,
+        day: int,
+        victim: np.ndarray,
+        bots: np.ndarray,
+        imitation: float,
     ) -> np.ndarray:
         """When the attacks start. Together they keep the hours measured on real fraud.
 
         Some fraudsters wait for the hour at which the cardholder usually pays. The others
         leave room for them. Bots do not wait.
         """
-        waits, rank = rng.random(len(victim)) < self.imitation, rng.random(len(victim))
+        waits, rank = rng.random(len(victim)) < imitation, rng.random(len(victim))
         usual = self._usual.times(day, self.world.cardholders.usual_time[victim, 0])
-        others = np.where(waits, usual, self._others.times(day, rank))
+        rest = self._rhythm.without(self._usual, imitation)
+        others = np.where(waits, usual, rest.times(day, rank))
         return np.where(bots, self._rhythm.times(day, rank), others)
 
     def commit(
@@ -151,24 +183,29 @@ class Attacks:
         shape: np.ndarray,
         begins: np.ndarray,
         series: int = 0,
+        levels: Levels = CALM,
     ) -> Payments:
         """The payments of attacks on given cards, with a scheme, a shape and a start each.
 
         `series` tells apart several groups of attacks on one day.
         """
         world, count = self.world, len(scheme)
-        first = (day * 100 + series) * ATTACKS_PER_DAY_LIMIT
+        further, place = divmod(series, SERIES_PER_DAY)
+        numbered = (day + further * FURTHER_DAYS) * SERIES_PER_DAY + place
+        first = numbered * ATTACKS_PER_SERIES
         online, near, known_shop, known_device = (
             np.array([getattr(kind, trait) for kind in SCHEMES])[scheme]
             for trait in ("online", "near_cardholder", "known_shop", "known_device")
         )
-        copies = dict(zip(HABITS, rng.random((len(HABITS), count)) < self.imitation, strict=True))
+        luck = rng.random((len(HABITS), count))
+        copies = dict(zip(HABITS, luck < self._imitation(levels), strict=True))
         testing = scheme == CARD_TESTING
         bot = campaigns(rng, testing)  # tests share the place, device, shop and start of one
 
         near |= copies["place"]
         away = rng.integers(len(world.cities), size=count)[bot]
-        city = np.where(near, self.purchases.city(day)[victim], away)
+        cardholder = self.purchases.city(day, levels.travel_season)[victim]
+        city = np.where(near, cardholder, away)
 
         own = hashed(world.seed, Purpose.DEVICES, FIRST_NUMBER, first + bot)
         known = self.purchases.device(victim, 0, day)
