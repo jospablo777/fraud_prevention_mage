@@ -33,7 +33,10 @@ The page Pipelines lists all 14 pipelines of the project. Six of them belong to 
 
 Open `score_payments`. The blocks are in the middle, and the tree on the right shows how they are connected:
 
-![The pipeline score_payments in the MageML editor, with its blocks as a graph](../images/screenshots/editor.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/screenshots/editor-dark.png">
+  <img alt="The pipeline score_payments in the MageML editor, with its blocks as a graph" src="../images/screenshots/editor-light.png">
+</picture>
 
 Blue blocks read from Kafka, purple ones compute, and yellow ones write. Reading and writing are a few lines of YAML. The logic is in Python, for example in [card_features.py](../../fraud_prevention_pipeline/transformers/card_features.py).
 
@@ -41,11 +44,14 @@ Blue blocks read from Kafka, purple ones compute, and yellow ones write. Reading
 
 The project comes with sample messages, so you can run the blocks without Kafka.
 
-1. Click the flask at the top right. The panel Samples opens, and `payments` is selected. It holds 211 payments: the whole past of a few cards.
+1. Click the flask at the top right. The panel Samples opens. Press Use next to `payments`, unless this sample already has the blue frame. It holds 211 payments: the whole past of a few cards.
 2. Go to the block `card_features` and press its round play button. Below the code you see the 211 payments with their new fields, such as `times_usual_amount` and `travel_kmh`.
 3. Do the same at `model_alerts`. MageML runs the blocks before it too. Of 211 payments, 12 become alerts, and `reasons` says why.
 
-![The block model_alerts after a run on the sample: 211 payments in, 12 alerts out, with the reasons of the first one](../images/screenshots/editor-sample.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/screenshots/editor-sample-dark.png">
+  <img alt="The block model_alerts after a run on the sample: 211 payments in, 12 alerts out, with the reasons of the first one" src="../images/screenshots/editor-sample-light.png">
+</picture>
 
 Two more samples to try:
 
