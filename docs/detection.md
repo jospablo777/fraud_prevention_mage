@@ -104,7 +104,7 @@ with a fee of 25 euros per fraud and 5 euros per review. Both numbers are assump
 
 The pages show a probability below 5% in green, one below 50% in amber and a higher one in red. The color says how likely a fraud is, and the alert whether a review pays off. So 42% of the alerts are green, large payments with a small probability. On the test days 25 of these 980 were fraud. They saved 13,110 euros, and the 980 reviews cost 4,900.
 
-Analysts can change the cost of a review in the dashboard while the stream runs. At 5 euros the scorecard raises 165 alerts a day and stops 90% of the stolen euros. At 20 euros it raises 78 and stops 84%.
+Whoever leads the analysts can change the cost of a review in the dashboard while the stream runs. At 5 euros the scorecard raises 165 alerts a day and stops 90% of the stolen euros. At 20 euros it raises 78 and stops 84%.
 
 ## The rule for devices
 
@@ -112,10 +112,10 @@ A bot that tests stolen numbers [[8](#references)] uses each card once. The scor
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/charts/card-testing-dark.svg">
-  <img alt="Precision and recall of the rule for limits of 2 to 10 cards. At 4 cards the precision is 79% and the recall 93%." src="images/charts/card-testing-light.svg">
+  <img alt="Precision and recall of the rule for limits of 2 to 10 cards. At 4 cards the precision is 79% and the recall 65%." src="images/charts/card-testing-light.svg">
 </picture>
 
-Couples share a tablet, and phones with factory settings look alike. With a limit of two cards the rule would raise 2,293 alerts in the two test weeks, 14% of them right. With four it raises 394, 79% of them right, and finds 28 of the 33 bots.
+Couples share a tablet, and phones with factory settings look alike. With a limit of two cards the rule would raise 2,293 alerts in the two test weeks, 14% of them right. With four it raises 394, 79% of them right, and finds 28 of the 33 bots that show their device. Other bots hide it, and the rule cannot see them. Three in ten card tests come from those, so the recall is 65% of all card tests and 93% of the ones with a device.
 
 ## What they miss
 
@@ -126,7 +126,7 @@ Couples share a tablet, and phones with factory settings look alike. With a limi
 
 A lost card that pays a few euros nearby looks like its owner. The scorecard finds none of these payments. All 48 of them took 790 euros in two weeks, about 16 euros each, and a review costs 5.
 
-The scheme `remote_access` pays from the cardholder's own phone, and no training day contains it. The scorecard finds a quarter of these payments, mostly the large ones. Start this incident in the dashboard and watch it slip through.
+The scheme `remote_access` pays from the cardholder's own phone, and no training day contains it. The scorecard finds a quarter of these payments, mostly the large ones. Start this incident on the page Changes of Model watch, and see how many of its payments get an alert.
 
 A new card has no habits. On its first day, 0.98% of the genuine payments raise an alert. For cards known for more than a week the share is 0.22%.
 
