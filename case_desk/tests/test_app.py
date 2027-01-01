@@ -168,6 +168,20 @@ def test_the_points_add_up_to_the_score(client, alerts) -> None:
         assert steps[-1] == pytest.approx(100 * score["probability"])
 
 
+def test_a_detail_says_what_to_compare_it_with(client, alerts) -> None:
+    seen = {"shop": 0, "online": 0}
+    for payment_id in alerts:
+        case = client.get(f"/api/cases/{payment_id}").json()
+        usual = {one["feature"]: one["usual"] for one in case["details"]}
+        assert usual["amount"].endswith("for this card")
+        assert usual["channel"].endswith("of payments")
+        # A payment in a shop has no device, which many others have in common with it.
+        device = next(one["value"] for one in case["details"] if one["feature"] == "device_days")
+        assert usual["device_days"].endswith("of payments") == (device is None)
+        seen["shop" if device is None else "online"] += 1
+    assert min(seen.values()) > 0, seen
+
+
 def test_a_case_has_the_answers_of_all_models(client, content) -> None:
     stored = {one["payment_id"]: one for one in content["analysis.cases"]}
     case = a_case(client)

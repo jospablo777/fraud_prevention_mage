@@ -10,6 +10,8 @@ const LATER = [
   { value: "passed on", icon: "send", name: "Pass it on", done: "Passed on" },
   { value: "watched", icon: "eye", name: "Watch the card", done: "The card is watched" },
 ];
+// The last decision counts, so an analyst who learns more can take the other one.
+const OTHER = { fraud: "genuine", genuine: "fraud" };
 const PLACES = [["score", "Score"], ["why", "Why"], ["change", "What would change it"], ["whatif", "What if"], ["past", "Past cases"], ["around", "Card and connections"], ["feedback", "Feedback"]];
 
 /** How long a case was open and visible, in seconds. A hidden tab does not count. */
@@ -49,6 +51,7 @@ export function CaseHead({ data, opened, seconds }) {
       : { kind: "decision", decision: asked, note, seconds: Math.round(seconds()), opened: [...opened.current] };
     await keep(payment.payment_id, analyst.trim(), content);
     refresh(queue.url);
+    refresh("/api/decided");
     say(content.kind === "decision" ? `Marked as ${asked}` : LATER.find((one) => one.value === asked).done);
     setAsked(null);
     setNote("");
@@ -64,6 +67,7 @@ export function CaseHead({ data, opened, seconds }) {
       </div>
       <div class="decide">
         ${outcome.reported_at || outcome.decision ? html`<${Ending} outcome=${outcome} />` : null}
+        ${outcome.decision && !outcome.reported_at && html`<${Button} kind="quiet" action=${() => setAsked(OTHER[outcome.decision])}>Change to ${OTHER[outcome.decision]}<//>`}
         ${!outcome.decision && !outcome.reported_at && html`
           ${waits && html`<span class="pill blue" title=${`${state.analyst}, ${ago(state.made_at)}`}><${Icon} name=${waits.icon} size="13" />${waits.done}</span>`}
           <${Button} action=${() => setAsked("genuine")}>Genuine<//>

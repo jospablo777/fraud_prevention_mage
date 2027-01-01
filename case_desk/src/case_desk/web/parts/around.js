@@ -49,6 +49,9 @@ function History({ payment, rows }) {
     </section>`;
 }
 
+// The width of a letter of the small text, in pixels, with a little room to spare.
+const LETTER = 6.6;
+
 const KEY = [
   { tone: "green", name: "Low", shape: "dot" }, { tone: "watch", name: "Medium", shape: "dot" }, { tone: "alarm", name: "High score", shape: "dot" },
   { tone: "ink", name: "Known as fraud", shape: "ring" }, { tone: "ink", name: "Online", shape: "square" },
@@ -72,6 +75,16 @@ function Timeline({ own, payment, rows, span }) {
     for (let at = Math.ceil(from / step) * step; at <= until; at += step) all.push(at);
     return width < 420 ? all.filter((_, place) => place % 2 === 0) : all;
   };
+  // The label stands on the side where it covers the fewest other payments.
+  const ownLabel = (x, y, width) => {
+    const [cx, cy] = [x(own), y(Math.max(0.5, payment.amount))];
+    const length = "this payment".length * LETTER;
+    const covered = (from, to) => rows.filter((one, place) => one.payment_id !== payment.payment_id
+      && x(times[place]) > from - 6 && x(times[place]) < to + 6 && Math.abs(y(amounts[place]) - cy) < 13).length;
+    const left = cx - 14 - length < 0 ? Infinity : covered(cx - 14 - length, cx - 14);
+    const right = cx + 14 + length > width ? Infinity : covered(cx + 14, cx + 14 + length);
+    return html`<text class="tick own" x=${right < left ? cx + 14 : cx - 14} y=${cy + 4} text-anchor=${right < left ? "start" : "end"}>this payment</text>`;
+  };
   return html`
     <${Legend} items=${KEY} />
     <${Plot} height=${240} left=${48} right=${16} top=${36} bottom=${24} label=${`${many(rows.length, "payment")} of ${payment.card_id}, amount over time`}
@@ -83,10 +96,11 @@ function Timeline({ own, payment, rows, span }) {
           const isLast = place === stays.length - 1;
           const end = isLast ? width : x(stays[place + 1].from) - 6;
           const start = Math.max(0, x(stay.from) - 4);
-          const isShort = end - start < 120;
-          const room = isLast ? 120 : end - start;
+          const name = `${stay.city}, ${stay.country}`;
+          const isNarrow = end - start < name.length * LETTER;
+          const toTheLeft = isLast && isNarrow;
           return html`<g key=${place} class="stay"><line x1=${start} x2=${Math.max(start + 2, end)} y1="-14" y2="-14" />
-            ${room > 24 && html`<text class="tick" x=${isLast && isShort ? width : start} y="-20" text-anchor=${isLast && isShort ? "end" : "start"}>${room >= 120 ? `${stay.city}, ${stay.country}` : stay.country}</text>`}</g>`;
+            ${(toTheLeft || end - start > 24) && html`<text class="tick" x=${toTheLeft ? width : start} y="-20" text-anchor=${toTheLeft ? "end" : "start"}>${isNarrow && !isLast ? stay.country : name}</text>`}</g>`;
         })}
         <line class="now-line" x1=${x(own)} x2=${x(own)} y1="-6" y2=${height} />
         ${rows.map((one, place) => {
@@ -104,11 +118,17 @@ function Timeline({ own, payment, rows, span }) {
             ${isFraud && html`<circle class="known" cx=${cx} cy=${cy} r=${size + 3.5} />`}
             ${one.channel === "online" ? html`<rect x=${cx - size * 0.9} y=${cy - size * 0.9} width=${size * 1.8} height=${size * 1.8} rx="1.5" ...${mark} />` : html`<circle cx=${cx} cy=${cy} r=${size} ...${mark} />`}</g>`;
         })}
-        <text class="tick own" x=${x(own) + (x(own) > width / 2 ? -14 : 14)} y=${y(Math.max(0.5, payment.amount)) + 4} text-anchor=${x(own) > width / 2 ? "end" : "start"}>this payment</text>`}
+        ${ownLabel(x, y, width)}`}
     <//>`;
 }
 
 // --- Connections ---
+
+/** What is said about the payments of other cards at the shop if none of them has an alert. */
+const atTheShop = (others) => {
+  if (others === 0) return "No other card paid there.";
+  return others === 1 ? "Another card paid there, without an alert." : `${count(others)} payments of other cards, none with an alert.`;
+};
 
 function Connected({ payment, data }) {
   const [view, setView] = useState("table");
@@ -116,7 +136,7 @@ function Connected({ payment, data }) {
   const groups = [
     { name: "Other alerts of this card", icon: "case", rows: alerts, none: "This card has no other alert in 30 days." },
     { name: "Same device, other cards", icon: "link", rows: data.device, none: payment.device_id ? "No other card paid with this device." : payment.channel === "online" ? "The device hides its identity." : "Payments in a shop tell no device." },
-    { name: "Other alerts at this shop within a day", icon: "pattern", rows: data.shop.alerts, none: `None among ${many(data.shop.payments, "payment")}.` },
+    { name: "Other alerts at this shop within a day", icon: "pattern", rows: data.shop.alerts, none: atTheShop(data.shop.payments) },
   ];
   const total = groups.reduce((sum, one) => sum + one.rows.length, 0);
   const isFraud = (one) => one.outcome === "reported" || one.outcome === "fraud";
@@ -124,7 +144,7 @@ function Connected({ payment, data }) {
   return html`
     <section class="card">
       <header class="row spread wrap"><div><h2>Connected payments</h2>
-        <p class="soft">${total ? `${many(total, "payment")} share the card, the device or the shop, and ${known} ${known === 1 ? "is" : "are"} known as fraud.` : "Nothing else shares the card, the device or the shop."}</p></div>
+        <p class="soft">${total ? `${many(total, "payment")} ${total === 1 ? "shares" : "share"} the card, the device or the shop, and ${known || "none"} ${known === 1 || !known ? "is" : "are"} known as fraud.` : "Nothing else shares the card, the device or the shop."}</p></div>
         ${total > 0 && html`<${Choice} label="Show the connections" value=${view} onChange=${setView} items=${[{ value: "table", name: "List" }, { value: "graph", name: "Graph" }]} />`}</header>
       ${view === "graph" && total
         ? html`<${Graph} payment=${payment} groups=${groups} isFraud=${isFraud} />`

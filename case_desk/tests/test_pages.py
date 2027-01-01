@@ -165,6 +165,10 @@ def test_a_case_is_decided(open_page) -> None:
     expect(page.locator(f'.queue [data-case="{number}"]')).to_have_count(0)
     page.get_by_role("radio", name="Decided").click()
     expect(rows(page).first).to_contain_text("genuine by Ana")
+    page.get_by_role("button", name="Change to fraud").click()
+    dialog.get_by_role("button", name="Mark as fraud").click()
+    expect(page.locator(".decide")).to_contain_text("Fraud, says Ana")
+    expect(rows(page).first).to_contain_text("fraud by Ana")
 
 
 def test_a_case_waits_for_the_cardholder(open_page) -> None:
@@ -320,6 +324,21 @@ def test_a_dot_leads_to_its_case(open_page) -> None:
     expect(tip).not_to_have_text(first)
     dots.press("Enter")
     expect(page.locator(".case-page")).to_be_visible()
+
+
+def test_a_case_says_who_else_paid_at_the_shop(open_page) -> None:
+    page = open_page("")
+    connected = page.locator("#around .links-of", has_text="Other alerts at this shop")
+    expect(connected).to_be_visible()
+    payment = re.search(r"case=(\w+)", page.url)
+    first = page.request.get("/api/queue").json()["cases"][0]["payment_id"]
+    around = page.request.get(f"/api/cases/{payment[1] if payment else first}/around").json()
+    others = around["shop"]["payments"]
+    if around["shop"]["alerts"]:
+        expect(connected.locator("li").first).to_be_visible()
+    else:
+        words = {0: "No other card paid there.", 1: "Another card paid there"}
+        expect(connected).to_contain_text(words.get(others, f"{others} payments of other cards"))
 
 
 def test_a_round_of_practice_hides_the_outcome_until_the_answer(open_page) -> None:

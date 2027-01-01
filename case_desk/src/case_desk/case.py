@@ -136,13 +136,15 @@ def details(subject: Subject, usual: Usual | None, bars: Mapping[str, Any] | Non
 
 
 def _usual(feature: str, values: Mapping[str, Any], usual: Usual) -> str:
-    """What to compare a value with: the card itself for the amount, else the median payment."""
+    """What to compare a value with: the card itself for the amount, else the median payment.
+
+    A name and a missing value have no median. The share of the payments with the same one
+    stands in its place.
+    """
     if feature == "amount":
         return f"{value_text(feature, usual_amount(values))} for this card"
-    if feature in usual.shares:
-        return f"{_part(usual.shares[feature].get(values[feature], 0.0))} of payments"
-    if values[feature] is None:
-        return "missing"
+    if feature in usual.shares or values[feature] is None:
+        return f"{_part(usual.at_least(feature, values[feature])[1])} of payments"
     return value_text(feature, usual.values[feature])
 
 
