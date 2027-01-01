@@ -86,7 +86,7 @@ A model learns from old payments and then meets new ones. A second MageML servic
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/watch-overview-dark.png">
-  <img alt="The overview of Model watch. The scorecard finds 32% of the reported fraud, and 67% is usual. The data, the inputs and the scores are as usual, so three of four questions are gray and the fourth is red. A grid shows the state of every day." src="docs/images/screenshots/watch-overview-light.png">
+  <img alt="The overview of Model watch. The scorecard finds 32% of the reported fraud, and 70% is usual. The data, the inputs and the scores are as usual, so three of four questions are gray and the fourth is red. A grid shows the state of every day." src="docs/images/screenshots/watch-overview-light.png">
 </picture>
 
 These thieves have learned to copy the habits of their victims. No input moved, and only the reports of the cardholders tell that the thefts go unseen.

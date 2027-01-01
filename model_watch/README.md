@@ -4,7 +4,7 @@ A web app that shows whether the fraud scorecard still works, and what changed i
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/images/screenshots/watch-overview-dark.png">
-  <img alt="The overview on a day with a problem. The scorecard finds 32% of the reported fraud and 67% is usual. Three of four questions have the answer yes, and the fourth is red." src="../docs/images/screenshots/watch-overview-light.png">
+  <img alt="The overview on a day with a problem. The scorecard finds 32% of the reported fraud and 70% is usual. Three of four questions have the answer yes, and the fourth is red." src="../docs/images/screenshots/watch-overview-light.png">
 </picture>
 
 `make up` in the root folder starts it at http://127.0.0.1:8502.

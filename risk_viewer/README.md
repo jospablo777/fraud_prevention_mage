@@ -4,7 +4,7 @@ A Streamlit app that shows the bank live. It reads the Delta table with DuckDB, 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/images/screenshots/review-dark.png">
-  <img alt="The review queue, with the red cases first. An online payment of 1,014.66 euros in Mexico City has a probability of fraud of 99.9%, shown in red on a traffic light. Bars show how many percentage points each reason raised or lowered it." src="../docs/images/screenshots/review-light.png">
+  <img alt="The review queue, with the red cases first. A card was swiped for €1,223.71 in Mumbai. The probability of fraud is 82.4%, shown in red on a traffic light. Bars show how many percentage points each reason raised or lowered it." src="../docs/images/screenshots/review-light.png">
 </picture>
 
 | Page | What it answers |
