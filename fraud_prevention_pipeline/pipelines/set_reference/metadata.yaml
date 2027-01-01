@@ -18,7 +18,7 @@ blocks:
     name: fit_monitors
     type: transformer
     language: python
-    upstream_blocks: [reference_payments]
+    upstream_blocks: [reference_payments, usual_reports]  # the condition below needs both
   - uuid: describe_reference
     name: describe_reference
     type: transformer
@@ -35,3 +35,8 @@ conditionals:
     type: conditional
     language: python
     upstream_blocks: [reference_payments, usual_reports]
+  - uuid: enough_fraud_is_known
+    name: enough_fraud_is_known
+    type: conditional
+    language: python
+    upstream_blocks: [fit_monitors]

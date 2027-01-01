@@ -18,7 +18,8 @@ def days_to_judge(*args, **kwargs) -> pd.DataFrame:
 
     `reports` counts all reports up to the end of the day. A verdict uses no later ones, so it
     is the same for a day that was judged at once and for one that waited for a week. The
-    oldest days come first, `days_per_run` of them, which bounds the memory of a run.
+    oldest days come first. `days_per_run` and `payments_per_run` bound the memory of a run,
+    and the next one goes on. A day with more payments than that comes alone.
     """
     nothing = pd.DataFrame(
         {"day": pd.Series(dtype="datetime64[us]"), "payments": [], "reports": []}
@@ -57,7 +58,9 @@ def days_to_judge(*args, **kwargs) -> pd.DataFrame:
     judged["day"] = pd.to_datetime(judged.day)
     both = days.merge(judged, on="day", how="left", suffixes=("", "_then"))
     new = (both.payments != both.payments_then) | (both.reports != both.reports_then)
-    return days[new.to_numpy()].head(int(kwargs["days_per_run"])).reset_index(drop=True)
+    waiting = days[new.to_numpy()].head(int(kwargs["days_per_run"]))
+    fits = waiting.payments.cumsum() <= int(kwargs["payments_per_run"])
+    return waiting.head(max(1, int(fits.sum()))).reset_index(drop=True)
 
 
 @test

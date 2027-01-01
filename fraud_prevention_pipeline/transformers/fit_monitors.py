@@ -35,17 +35,18 @@ def fit_monitors(payments: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
 
     The univariate monitor compares the distribution of each feature with the reference. The
     estimator (CBPE) turns the scores of a day into the recall and the precision that they
-    promise.
+    promise. NannyML copies what it gets several times, so each one gets only its columns.
     """
+    compared = [*NUMBERS, *TEXTS, SCORE]
     spread = {name: np.log1p(payments[name]) for name in SKEWED}
-    table = payments.assign(**spread, is_reported=payments.is_reported.astype(int))
     inputs = nml.UnivariateDriftCalculator(
-        column_names=[*NUMBERS, *TEXTS, SCORE],
+        column_names=compared,
         timestamp_column_name="bank_time",
         continuous_methods=["kolmogorov_smirnov"],
         categorical_methods=["l_infinity"],
         chunk_period="D",
-    ).fit(table)
+    ).fit(payments[["bank_time", *compared]].assign(**spread))
+    inputs.result.reference_data = None  # 73 MB that only its own plots of distributions use
     performance = nml.CBPE(
         problem_type="classification_binary",
         y_pred_proba=SCORE,
@@ -54,8 +55,11 @@ def fit_monitors(payments: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
         timestamp_column_name="bank_time",
         metrics=["recall", "precision"],
         chunk_period="D",
-    ).fit(table.astype({"is_alert": int}))
-    inputs.result.reference_data = None  # 73 MB that only its own plots of distributions use
+    ).fit(
+        payments[["bank_time", SCORE, "is_alert", "is_reported"]].astype(
+            {"is_alert": int, "is_reported": int}
+        )
+    )
     store = FilesystemStore(root_path=str(folder() / current().version))
     store.store(inputs, filename="inputs.pkl")
     store.store(performance, filename="performance.pkl")

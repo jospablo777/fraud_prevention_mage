@@ -42,4 +42,6 @@ def save_reference(
             """,
             [version, payments.day.min().date(), payments.day.max().date(), as_json(facts)],
         )
+        # They compare days with the reference before.
+        connection.execute("DELETE FROM monitoring.reports")
     print(f"{len(payments)} payments of {facts['days']} days are the reference of {version}")

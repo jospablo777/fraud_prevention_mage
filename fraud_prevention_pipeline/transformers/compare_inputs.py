@@ -35,7 +35,8 @@ def compare_inputs(payments: pd.DataFrame, facts: dict, *args, **kwargs) -> pd.D
 
     For a number it is the Kolmogorov-Smirnov statistic, for a name the L-infinity distance.
     Both say the same: at least this share of the payments moved to other values. NannyML
-    leaves missing values out, so a change of their share counts here as well.
+    leaves missing values out, so a change of their share counts here as well. On a day without
+    any value, this change is all there is.
 
     https://nannyml.readthedocs.io/en/stable/how_it_works/univariate_drift_detection.html
     defines both.
@@ -51,11 +52,11 @@ def compare_inputs(payments: pd.DataFrame, facts: dict, *args, **kwargs) -> pd.D
     rows = []
     for name in calculator.column_names:
         smallest = max(facts["limits"][name]["limit"], SMALLEST_SHIFT)
-        limits = np.maximum(smallest, CHANCE / np.sqrt(known[name].loc[days]))
+        limits = np.maximum(smallest, CHANCE / np.sqrt(known[name].loc[days].clip(lower=1)))
         values = shifts[name].droplevel(0, axis=1)["value"].to_numpy()
         if name in MISSING:
             usual = facts["shares"][name]["usual"][0]  # the first bar has the missing values
-            values = np.maximum(values, (missing[name].loc[days] - usual).abs())
+            values = np.fmax(values, (missing[name].loc[days] - usual).abs())
         rows += [
             {
                 "day": day,

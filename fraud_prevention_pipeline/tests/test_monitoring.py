@@ -60,6 +60,10 @@ def every_other_device_hidden(paid: pd.DataFrame) -> pd.DataFrame:
     return paid.assign(device_days=paid.device_days.mask(paid.index % 2 == 0))
 
 
+def nobody_pays_online(paid: pd.DataFrame) -> pd.DataFrame:
+    return paid.assign(channel="contactless", device_days=np.nan)
+
+
 def shops_in_cents(paid: pd.DataFrame) -> pd.DataFrame:
     broken = paid.merchant_id.isin([f"shop-{one:04d}" for one in range(12, 16)])
     factor = np.where(broken, 100, 1)
@@ -135,6 +139,16 @@ def test_each_problem_has_its_own_finding(bank, cause) -> None:
     assert told == ([cause] if finding["severity"] == "alarm" else [])
 
 
+def test_a_day_without_any_device_is_judged(bank) -> None:
+    """NannyML has no distance for a column without values."""
+    bank.live(LIVE, LIVE, lambda paid: paid.assign(device_days=np.nan))
+    bank.live(LIVE + pd.Timedelta(days=1), LAST, nobody_pays_online)
+    run_pipeline("judge_days", days_per_run=30)
+    causes = {day: [one["cause"] for one in found] for day, found in bank.verdicts().items()}
+    assert causes["2026-03-02"] == ["silent_shops"]
+    assert "inputs_moved" in causes["2026-03-04"]
+
+
 def test_broken_data_hides_what_follows_from_it(bank) -> None:
     """The amounts moved as well, but only because of the unit."""
     bank.live(LIVE, LAST, shops_in_cents)
@@ -151,6 +165,84 @@ def test_a_day_is_judged_again_when_its_counts_change(bank) -> None:
     assert again.day.min() == LIVE
     causes = [one["cause"] for one in bank.verdicts()["2026-03-02"]]
     assert causes == ["fraud_changed", "fraud_wave"]  # 60 cards more, none of them with an alert
+
+
+def test_a_large_bank_is_judged_in_several_runs(bank) -> None:
+    """Fourteen days of 60,000 cards at once took 2.3 GB."""
+    bank.live(LIVE, LAST)
+    days = block("days_to_judge", "data_loader")
+    waiting = days(days_per_run=30, payments_per_run=10**9)
+    four = int(waiting.payments.head(4).sum())
+    for most, count in ((four, 4), (four - 1, 3), (1, 1)):
+        found = days(days_per_run=30, payments_per_run=most)
+        assert found.day.tolist() == waiting.day.head(count).tolist()
+    assert len(days(days_per_run=2, payments_per_run=10**9)) == 2
+
+
+def test_a_wrong_date_does_not_move_the_clock_of_the_bank(bank) -> None:
+    bank.live(LIVE, LAST)
+    days, hours = block("days_to_judge", "data_loader"), block("hours_so_far", "data_loader")
+    before = days(days_per_run=30, payments_per_run=10**9), hours()
+    odd = bank.payments_of(LIVE, 0, 0).head(3)
+    odd = odd.assign(payment_id=["a", "b", "c"], event_time=pd.Timestamp("2031-01-01", tz="UTC"))
+    bank.live(LIVE, LIVE, lambda _: odd)
+    bank.report(odd.assign(reported_at=odd.event_time))
+    after = days(days_per_run=30, payments_per_run=10**9), hours()
+    for old, new in zip(before, after, strict=True):
+        pd.testing.assert_frame_equal(old, new)
+
+
+def test_a_reference_is_set_again_when_its_files_are_lost(bank) -> None:
+    bank.live(LIVE, LIVE)
+    days = block("reference_days", "data_loader")
+    assert days().empty
+    shutil.rmtree(bank.folder / "monitoring")
+    assert len(days()) == 14
+
+
+def test_a_bank_with_hardly_any_fraud_waits(new_bank, tmp_path, monkeypatch) -> None:
+    bank = new_bank(tmp_path, "monitoring_small", monkeypatch.setenv)
+    bank.live(FIRST, LIVE, thefts=3)
+    outputs = run_pipeline("set_reference")
+    assert set(outputs) == {"reference_days", "reference_payments", "usual_reports"}
+
+
+def test_a_new_scorecard_is_compared_with_itself(new_bank, tmp_path, monkeypatch) -> None:
+    """The stream scored the days of the reference with the scorecard before it."""
+    bank = new_bank(tmp_path, "monitoring_release", monkeypatch.setenv)
+    bank.live(FIRST - pd.Timedelta(days=7), LIVE - pd.Timedelta(days=1), version="1.9.0")
+    bank.live(LIVE, LAST)
+    assert "save_reference" in run_pipeline("set_reference")
+    run_pipeline("judge_days", days_per_run=30)
+    assert len(bank.verdicts()) == 17
+    assert not any(bank.verdicts().values())
+    assert run_pipeline("watch_hours")["find_shifts"].empty
+
+
+def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
+    """One of the partitions of Kafka is 12 hours behind the others, which is the most."""
+    late = pd.Timestamp("2026-03-05T16:00", tz="UTC")
+
+    def behind(paid: pd.DataFrame) -> pd.Series:
+        return (paid.card_id.str[-1].astype(int) % 3 == 0) & (paid.event_time >= late)
+
+    def counted() -> int:
+        [[payments]] = bank.rows(
+            "SELECT sum(value)::int FROM monitoring.hours WHERE signal = 'payments'"
+            " AND hour >= '2026-03-05T16:00Z'"
+        )
+        return payments
+
+    bank.live(LIVE, LAST, lambda paid: paid[~behind(paid)])
+    assert run_pipeline("watch_hours")["find_shifts"].signal.tolist() == ["payments"]
+    assert bank.rows("SELECT * FROM monitoring.notices") == []
+    first = counted()
+    bank.live(LAST, LAST, lambda paid: paid[behind(paid)])
+    assert run_pipeline("watch_hours")["find_shifts"].empty
+    assert bank.rows("SELECT * FROM monitoring.notices") == []
+    paid = bank.payments_of(LAST, 40, 0.3)
+    last = bank.rows("SELECT max(hour) FROM monitoring.hours")[0][0]
+    assert first < counted() == paid.event_time.between(late, last + pd.Timedelta(hours=1)).sum()
 
 
 def test_the_hourly_watch_names_the_hour(bank) -> None:
@@ -170,6 +262,8 @@ def test_the_hourly_watch_names_the_hour(bank) -> None:
     waited = (shifts.found_at - shifts.started_at) / pd.Timedelta(hours=1)
     assert waited.tolist() == [3, 11]
     assert shifts.is_back.tolist() == [False, True]
+    assert bank.rows("SELECT * FROM monitoring.notices") == []  # until a second look agrees
+    assert "tell_people" in run_pipeline("watch_hours")
     assert "save_hours" not in run_pipeline("watch_hours")
     [first, second] = bank.rows("SELECT title FROM monitoring.notices ORDER BY since")
     assert first[0].startswith("Online payments without a device: 100% in place of ")

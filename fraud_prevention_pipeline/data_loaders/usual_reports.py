@@ -36,7 +36,7 @@ def usual_reports(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
         cards AS (
             SELECT p.day, p.card_id, bool_or(p.is_alert) AS alerted,
                 bank_day(min(r.reported_at)) AS told_on
-            FROM payments((SELECT min(day) FROM counted), $last) AS p
+            FROM scored((SELECT min(day) FROM counted), $last) AS p
             JOIN reports AS r USING (payment_id)
             GROUP BY ALL
         ),
@@ -63,10 +63,3 @@ def usual_reports(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
 @test
 def starts_on_the_day_of_the_payment(usual: pd.DataFrame, *args) -> None:
     assert usual.age.tolist() == list(range(len(usual))), f"Ages {usual.age.tolist()}"
-
-
-@test
-def expects_some_reports_on_the_first_day(usual: pd.DataFrame, *args) -> None:
-    first = usual.iloc[0]
-    assert first.alerted > 0, "No fraud with an alert is known at the end of its day"
-    assert first.missed > 0, "No fraud without an alert is known at the end of its day"

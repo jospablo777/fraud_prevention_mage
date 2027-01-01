@@ -148,21 +148,25 @@ class Bank:
         thefts: int = 40,
         quiet: float = 0.3,
         lost: float = 0.0,
+        version: str = "",
     ) -> None:
         """Writes the scored payments of some days, their alerts and the reports of the thefts.
 
-        One theft in four is reported within the day, the others within four days.
+        One theft in four is reported within the day, the others within four days. Another
+        `version` of the scorecard gives every payment the same score.
         """
         card = current()
         for day in pd.date_range(first, last):
             paid = change(payments_of(day, thefts, quiet)).reset_index(drop=True)
             points = card.points({name: paid[name].to_numpy() for name in FEATURES})
-            probability = card.probability(points)
+            probability = card.probability(points) if not version else np.full(len(paid), 0.002)
             loss = probability * (paid.amount + card.fraud_fee)
             scored = paid.assign(
                 fraud_probability=probability.round(6),  # as the stream does
+                expected_loss=loss.round(4),
                 is_alert=loss > card.review_cost,
                 review_cost=card.review_cost,
+                model_version=version or card.version,
                 event_date=paid.event_time.dt.strftime("%Y-%m-%d"),
             )
             write_deltalake(
@@ -171,7 +175,7 @@ class Bank:
                 partition_by=["event_date"],
                 mode="append",
             )
-            self.alert(scored.assign(expected_loss=loss)[scored.is_alert])
+            self.alert(scored[scored.is_alert])
             told = scored[scored.stolen].reset_index(drop=True)
             told = told[np.arange(len(told)) % 10 >= round(10 * lost)]
             wait = pd.to_timedelta((np.arange(len(told)) * 13) % 97, unit="h")

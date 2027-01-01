@@ -20,6 +20,15 @@ import psycopg
 HOURS_WITHOUT_REPORTS = 6
 EXTREME = 0.999  # Fewer than one in a thousand amounts of the reference is above this quantile.
 
+# What `set_reference` leaves on the volume for each scorecard.
+FILES = (
+    "inputs.pkl",
+    "performance.pkl",
+    "sample.parquet",
+    "shops.parquet",
+    "usual_reports.parquet",
+)
+
 MEASURE = ("day", "monitor", "subject", "value", "usual", "low", "high", "detail")
 
 TABLES = """
@@ -57,21 +66,24 @@ CREATE TABLE IF NOT EXISTS monitoring.measures (
     PRIMARY KEY (model_version, day, monitor, subject)
 );
 CREATE TABLE IF NOT EXISTS monitoring.hours (
-    hour   timestamptz NOT NULL,
-    signal text NOT NULL,
-    value  double precision NOT NULL,
-    PRIMARY KEY (hour, signal)
+    model_version text NOT NULL,
+    hour          timestamptz NOT NULL,
+    signal        text NOT NULL,
+    value         double precision NOT NULL,
+    PRIMARY KEY (model_version, hour, signal)
 );
--- The hours at which a signal went to another level.
+-- The hours at which a signal went to another level. Two runs in a row have found a sure one.
 CREATE TABLE IF NOT EXISTS monitoring.shifts (
-    signal     text NOT NULL,
-    found_at   timestamptz NOT NULL,
-    started_at timestamptz NOT NULL,
-    value      double precision NOT NULL,
-    usual      double precision NOT NULL,
-    size       double precision NOT NULL,
-    is_back    boolean NOT NULL,
-    PRIMARY KEY (signal, found_at)
+    model_version text NOT NULL,
+    signal        text NOT NULL,
+    found_at      timestamptz NOT NULL,
+    started_at    timestamptz NOT NULL,
+    value         double precision NOT NULL,
+    usual         double precision NOT NULL,
+    size          double precision NOT NULL,
+    is_back       boolean NOT NULL,
+    is_sure       boolean NOT NULL,
+    PRIMARY KEY (model_version, signal, found_at)
 );
 -- What people were told, once per cause and start.
 CREATE TABLE IF NOT EXISTS monitoring.notices (
@@ -97,6 +109,11 @@ def folder() -> Path:
     return Path(os.environ["MONITORING_ROOT"])
 
 
+def has_files(version: str) -> bool:
+    """False if the volume has lost a file of this scorecard's reference."""
+    return all((folder() / version / name).exists() for name in FILES)
+
+
 def known_until(
     payments: duckdb.DuckDBPyConnection, connection: psycopg.Connection
 ) -> pd.Timestamp:
@@ -105,12 +122,12 @@ def known_until(
     A long silence counts as well: a monitor that waits for the next report would never
     notice that no report comes any more.
     """
-    [reported] = connection.execute("SELECT max(reported_at) FROM fraud_reports").fetchone()
-    [paid] = payments.execute(
-        f"SELECT max(event_time) - INTERVAL {HOURS_WITHOUT_REPORTS} HOUR"
-        f" FROM delta_scan('{os.environ['LAKE_ROOT']}/scored_payments')"
+    [now] = payments.execute("SELECT bank_clock()").fetchone()
+    [reported] = connection.execute(
+        "SELECT max(reported_at) FROM fraud_reports WHERE reported_at <= %s", [now]
     ).fetchone()
-    return max(pd.Timestamp(time) for time in (reported, paid) if time is not None)
+    silent = now - pd.Timedelta(hours=HOURS_WITHOUT_REPORTS)
+    return pd.Timestamp(silent if reported is None else max(silent, reported))
 
 
 def measured(rows: Iterable[Mapping[str, Any]]) -> pd.DataFrame:

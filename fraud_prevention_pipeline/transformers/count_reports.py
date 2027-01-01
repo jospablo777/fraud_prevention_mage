@@ -28,8 +28,9 @@ FURTHEST = 3.5
 def count_reports(days: pd.DataFrame, facts: dict, *args, **kwargs) -> pd.DataFrame:
     """Compares the cards with reported fraud with the usual number so soon after the payment.
 
-    Half of the fraud is unknown on the day after it. The table `usual_reports.parquet` has
-    the usual number for each age of a payment, so that nobody has to wait for the rest.
+    At the simulated bank, four in ten thefts are unknown on the day after. The table
+    `usual_reports.parquet` has the usual number for each age of a payment, so that nobody has
+    to wait for the rest.
 
     `reports`/`total` is the number of cards as a multiple of the usual one, `reports`/`share`
     the part of them for which the scorecard had raised an alert. A verdict uses the window
@@ -140,7 +141,7 @@ def _reported_cards(days: pd.DataFrame) -> tuple[pd.DataFrame, dict[pd.Timestamp
         """
         SELECT p.day::TIMESTAMP AS day, p.card_id, bool_or(p.is_alert) AS alerted,
             bank_day(min(r.reported_at))::TIMESTAMP AS told_on
-        FROM payments($first, $last) AS p
+        FROM scored($first, $last) AS p
         JOIN reports AS r USING (payment_id)
         GROUP BY ALL
         """,

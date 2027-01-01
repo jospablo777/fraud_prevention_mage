@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from fraud_prevention_pipeline.monitoring import folder
+from fraud_prevention_pipeline.monitoring import folder, has_files
 from fraud_prevention_pipeline.scorecard import current
 from fraud_prevention_pipeline.stores import database
 
@@ -25,7 +25,4 @@ def reference_facts(days: pd.DataFrame, *args, **kwargs) -> dict:
 
 @test
 def has_the_fitted_monitors(facts: dict, *args) -> None:
-    from pathlib import Path
-
-    for name in ("inputs.pkl", "performance.pkl", "shops.parquet", "usual_reports.parquet"):
-        assert Path(facts["folder"], name).exists(), f"{name} is missing on the volume"
+    assert has_files(current().version), f"A file is missing in {facts['folder']}"

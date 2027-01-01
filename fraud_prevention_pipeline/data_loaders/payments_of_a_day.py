@@ -21,7 +21,7 @@ def payments_of_a_day(*args, day: str, **kwargs) -> pd.DataFrame:
         .execute(
             f"""
         SELECT {", ".join(FEATURES)}, {SCORE}, is_alert
-        FROM payments($day, $day)
+        FROM scored($day, $day)
         ORDER BY hash(payment_id)
         LIMIT {SAMPLE}
         """,

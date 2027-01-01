@@ -29,7 +29,7 @@ SECONDS = 10
 
 @data_exporter
 def tell_people(*args, **kwargs) -> None:
-    """Writes a notice for each new alarm and each change that the hourly watch found.
+    """Writes a notice for each new alarm and each sure change that the hourly watch found.
 
     A problem that goes on for weeks has one notice: its cause and its first day are the key
     of the table. A finding to `watch` stays on the pages, because nobody has to act on it.
@@ -81,7 +81,9 @@ def _shifts(connection) -> list[tuple]:
     """One notice per event. A fault moves several signals, and some of them take longer."""
     rows = connection.execute(
         "SELECT signal, found_at, started_at, value, usual, size, is_back"
-        " FROM monitoring.shifts ORDER BY found_at, abs(size) DESC"
+        " FROM monitoring.shifts WHERE model_version = %s AND is_sure"
+        " ORDER BY found_at, abs(size) DESC",
+        [current().version],
     ).fetchall()
     notices, since, told_at = [], None, None
     for signal, found_at, started_at, value, usual, _, is_back in rows:

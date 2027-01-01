@@ -4,8 +4,10 @@ description: Measure each day of payments, compare it with the reference and say
 type: python
 variables:
   days_per_run: 14
+  payments_per_run: 700000  # 14 days of a bank with 20,000 cards
 variable_types:
   days_per_run: integer
+  payments_per_run: integer
 blocks:
   - {uuid: days_to_judge, name: days_to_judge, type: data_loader, language: python, upstream_blocks: []}
   - {uuid: payments_to_judge, name: payments_to_judge, type: data_loader, language: python, upstream_blocks: [days_to_judge]}

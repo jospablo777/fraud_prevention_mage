@@ -20,7 +20,7 @@ def payments_to_judge(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
         SELECT day, event_time::TIMESTAMP - INTERVAL {DAY_STARTS_AT} HOUR AS bank_time,
             payment_id, card_id, merchant_id, {", ".join(TEXTS)}, {numbers},
             {SCORE}::FLOAT AS {SCORE}, is_alert, review_cost
-        FROM payments($first, $last)
+        FROM scored($first, $last)
         WHERE day IN (SELECT day::DATE FROM wanted)
         ORDER BY event_time
         """,

@@ -73,7 +73,7 @@ def _reported_payments(days: pd.DataFrame) -> pd.DataFrame:
         f"""
         SELECT p.day::TIMESTAMP AS day, bank_day(r.reported_at)::TIMESTAMP AS told_on,
             payment_id, event_time, card_id, merchant_id, is_alert, {SCORE}, {", ".join(FEATURES)}
-        FROM payments($first, $last) AS p
+        FROM scored($first, $last) AS p
         JOIN reports AS r USING (payment_id)
         ORDER BY event_time
         """,

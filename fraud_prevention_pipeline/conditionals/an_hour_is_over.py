@@ -1,4 +1,4 @@
-"""At the speed of the real world, 59 of 60 runs end here."""
+"""At the speed of the real world, most runs end here."""
 
 import pandas as pd
 

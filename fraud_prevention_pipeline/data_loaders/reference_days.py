@@ -8,7 +8,7 @@ profiles are full, and by less than 0.02 a week later. Such young days are no re
 import pandas as pd
 
 from fraud_prevention_pipeline.features import MEMORY_DAYS
-from fraud_prevention_pipeline.monitoring import TABLES, known_until
+from fraud_prevention_pipeline.monitoring import TABLES, has_files, known_until
 from fraud_prevention_pipeline.scorecard import current
 from fraud_prevention_pipeline.stores import database, lake, lake_is_ready
 
@@ -25,7 +25,8 @@ LOCK = 7_001
 def reference_days(*args, **kwargs) -> pd.DataFrame:
     """Empty once the reference of this scorecard is set, and while its days are not over.
 
-    If the table has less than a week of the test days, its first week takes their place.
+    If the table has less than a week of the test days, its first week takes their place. A
+    reference whose files are lost is set again.
     """
     nothing = pd.DataFrame({"day": pd.Series(dtype="datetime64[us]"), "payments": []})
     card = current()
@@ -35,7 +36,7 @@ def reference_days(*args, **kwargs) -> pd.DataFrame:
         known = connection.execute(
             "SELECT 1 FROM monitoring.reference WHERE model_version = %s", [card.version]
         ).fetchone()
-        if known or not lake_is_ready():
+        if (known and has_files(card.version)) or not lake_is_ready():
             return nothing
         payments = lake()
         days = payments.sql("FROM full_days() ORDER BY day").df()
