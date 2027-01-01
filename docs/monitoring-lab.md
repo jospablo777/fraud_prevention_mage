@@ -150,14 +150,14 @@ The shape matters for the monitor. In [the study](monitoring.md#how-well-it-work
 
 ## Tell the causes apart
 
-The table [What each cause looks like](monitoring.md#what-each-cause-looks-like) has the measured symptoms of all twelve. These questions lead to the answer:
+The table [What each cause looks like](monitoring.md#what-each-cause-looks-like) has the measured symptoms of all twelve. Go through them in this order:
 
-1. Did a check of the data fail? Then repair the data first, whatever else moved.
-2. Do fewer cards report fraud, while the alerts stay the same? Then reports are late or lost. If the fraud had gone, the alerts would have fallen too.
-3. Had fewer of the reported cards an alert? Then the fraud has changed. The points on the page Fraud found say which habit the thieves no longer break.
-4. Do more cards report fraud, and as many of them had an alert as before? Then it is a wave.
-5. Are there many more alerts without more fraud? Then honest people do something new. The points on the page Score say what.
-6. Did only the inputs move? Then watch the reports, and leave the scorecard alone as long as they are as usual.
+1. If a check of the data failed, repair the data first, whatever else moved.
+2. If fewer cards report fraud while the alerts stay the same, the reports are late or lost. Had the fraud gone, the alerts would have fallen too.
+3. If fewer of the reported cards had an alert, the fraud has changed. The points on the page Fraud found say which habit the thieves no longer break.
+4. If more cards report fraud, and as many of them had an alert as before, it is a wave.
+5. If there are many more alerts without more fraud, honest people do something new. The points on the page Score say what.
+6. If only the inputs moved, watch the reports, and leave the scorecard alone as long as they are as usual.
 
 ## For a class
 

@@ -179,7 +179,7 @@ In version 2.0 the analysts' dashboard had a page to control the simulator. A vi
 
 Everything about the simulated bank is in Model watch now: its clock, its incidents and changes, its scenario files, and what became of every theft. The dashboard, the streams and the monitoring get only what a bank has. Whoever puts real payments in the place of the simulator can keep all three, and starts Model watch without the address of a simulator.
 
-The dashboard stays the place where analysts work on cases, and it stays on Streamlit. Its pages show tables and a few charts, and a script that runs again after a click is fast enough for them. Its page Model health begins with the verdict of the monitoring and links to it. The price is a second address for a visitor to know.
+The dashboard stays the place where analysts work on cases, and it stays on Streamlit. Its pages show tables and a few charts, and a script that runs again after a click is fast enough for them. Its page Model health begins with the verdict of the monitoring and links to it. The price is a second address for a visitor to know. A button on the first page of the dashboard leads there.
 
 ### The charts are part of the project
 
