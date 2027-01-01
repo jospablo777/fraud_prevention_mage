@@ -1,7 +1,7 @@
 // Designs a rule and tests it on the payments of the last weeks.
 import { html, useState } from "../kit/dom.js";
 import { ago, count, day, dayShort, decimal, euros, many, share } from "../kit/format.js";
-import { address, ask, refresh, useChoice, useData } from "../kit/live.js";
+import { address, ask, reload, useChoice, useData } from "../kit/live.js";
 import { Plot, Tip, withTip } from "../kit/plot.js";
 import { around, band, linear } from "../kit/scales.js";
 import { Button, Empty, Field, Icon, Legend, Note, say, To, Waiting } from "../kit/ui.js";
@@ -10,6 +10,7 @@ import { SOURCES } from "../sources.js";
 import { Distribution } from "./why.js";
 
 const MOST = 4;
+const EXAMPLE = [{ feature: "times_usual_amount", sign: ">=", value: 4 }]; // while there are no suggestions
 const GROUPS = [
   { name: "review", title: "Pay for their reviews", says: "The fraud they find is worth more than the reviews cost." },
   { name: "sure", title: "Few false alarms", says: "Chosen because more than half of what they flagged was fraud." },
@@ -22,7 +23,7 @@ export function Rules({ start }) {
   const [conditions, setConditions] = useState(start ?? null);
   if (!facts) return html`<${Waiting} error=${error} url="/api/facts/rules" />`;
   const questions = facts.content?.questions;
-  const first = questions?.review.rules[0]?.conditions ?? [{ feature: "times_usual_amount", sign: ">=", value: 4 }];
+  const first = questions?.review.rules[0]?.conditions ?? EXAMPLE;
   const rule = conditions ?? first;
   return html`
     <div class="designer">
@@ -189,7 +190,7 @@ function Propose({ rule, isReady }) {
   const send = async () => {
     if (!analyst.trim()) return say("Write your name first", "watch");
     await ask("/api/rules", { method: "POST", body: { conditions: rule, note, analyst: analyst.trim() } });
-    await refresh("/api/rules");
+    await reload("/api/rules");
     say("The proposal is in the list below");
     setOpen(false);
     setNote("");
@@ -208,7 +209,7 @@ function Proposed({ onOpen }) {
   if (!data?.length) return null;
   const withdraw = async (id) => {
     await ask(`/api/rules/${id}`, { method: "DELETE" });
-    await refresh("/api/rules");
+    await reload("/api/rules");
     say("Withdrawn");
   };
   return html`

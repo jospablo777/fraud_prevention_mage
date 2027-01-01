@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS desk.practice (
     seconds     double precision NOT NULL,
     answered_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS practice_by_analyst ON desk.practice (analyst, payment_id);
+CREATE UNIQUE INDEX IF NOT EXISTS practice_once ON desk.practice (analyst, payment_id);
 """
 
 # One row per payment, as the view `review_queue` has it. The evidence of the scorecard holds
@@ -434,7 +434,10 @@ class Store:
         return row and row["payment_id"]
 
     def add_answer(self, answer: Mapping[str, Any]) -> dict[str, Any]:
-        """Keeps an answer, and says if the cardholder had reported the payment."""
+        """Keeps an answer, and says if the cardholder had reported the payment.
+
+        Only the first answer about a case counts, because after it the analyst knows the end.
+        """
         with self._connection() as connection:
             return connection.execute(
                 """
@@ -444,7 +447,8 @@ class Store:
                     EXISTS (SELECT FROM fraud_reports AS r WHERE r.payment_id = a.payment_id),
                     amount, %(seconds)s
                 FROM alerts AS a WHERE detector = 'model' AND payment_id = %(payment_id)s
-                RETURNING was_fraud, amount
+                ON CONFLICT (analyst, payment_id) DO UPDATE SET analyst = EXCLUDED.analyst
+                RETURNING decision, was_fraud, amount
                 """,
                 answer,
             ).fetchone()

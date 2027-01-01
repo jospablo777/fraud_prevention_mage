@@ -36,7 +36,7 @@ export function Cases() {
 }
 
 function Case({ id }) {
-  const url = `/api/cases/${id}`;
+  const url = `/api/cases/${encodeURIComponent(id)}`;
   const { data, error } = useData(url, { every: 15 });
   const { data: usual } = useData("/api/facts/usual");
   const [asked, setAsked] = useState(null);

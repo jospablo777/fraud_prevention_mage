@@ -49,8 +49,8 @@ def checked(values: Payment) -> dict[str, Any]:
         raise ValueError("A payment needs each of its 17 details")
     for name, value in values.items():
         if name in TEXTS:
-            if value not in TEXTS[name]:
-                raise ValueError(f"{NAMES[name]} must be one of {', '.join(TEXTS[name])}")
+            if not isinstance(value, str):
+                raise ValueError(f"{NAMES[name]} must be a name")
         elif value is None:
             if name not in CAN_MISS:
                 raise ValueError(f"{NAMES[name]} cannot be missing")
@@ -80,6 +80,9 @@ class Questions:
     def if_changed(self, values: Payment, changes: Payment, usual: Usual | None) -> dict[str, Any]:
         """The score with some details changed by hand, and what each change does."""
         checked({**values, **changes})
+        for name in TEXTS.keys() & changes.keys():
+            if changes[name] not in TEXTS[name]:
+                raise ValueError(f"{NAMES[name]} must be one of {', '.join(TEXTS[name])}")
         scenario = follow(values, {name: [value] for name, value in changes.items()})
         now = scenario.payment(0)
         answer: dict[str, Any] = {
@@ -288,9 +291,12 @@ def _where(name: str, stretch: Mapping[str, Any]) -> str | None:
 
 
 def _closest(runs: Sequence[dict[str, Any]], value: float | None) -> list[dict[str, Any]]:
-    """Of these stretches, the last one below a value and the first one above it."""
+    """Of these stretches, the last one below a value and the first one above it.
+
+    A detail without a value is close to none of them, so the two lowest ones have to do.
+    """
     if value is None:
-        return []
+        return list(runs[:2])
     below = [one for one in runs if one["until"] <= value]
     above = [one for one in runs if one["from"] > value]
     return [*below[-1:], *above[:1]]
@@ -328,9 +334,9 @@ def _ranks(usual: Usual) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _place(ladder: Sequence[Any], value: Any) -> int | None:
-    """The step of a ladder that is closest to a value."""
+    """The step of a ladder that is closest to a value. None for no value or an unknown name."""
     if value is None:
         return None
     if isinstance(value, str):
-        return ladder.index(value)
+        return ladder.index(value) if value in ladder else None
     return int(np.argmin(np.abs(np.array(ladder, dtype=np.float64) - value)))

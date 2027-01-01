@@ -36,16 +36,21 @@ function Suggestion({ one, was, onTry }) {
     </li>`;
 }
 
+/** An alert keeps the score of its time. The answers below come from the scorecard in use. */
+const Newer = ({ score }) => !score.is_current && html`
+  <p class="newer"><${Icon} name="clock" size="16" /><span>Another scorecard gave this payment its ${percent(score.probability)}. The one in use says <b>${percent(score.now.probability)}</b>, and the changes start from there.</span></p>`;
+
 export function WhatWouldChange({ data, onTry }) {
   const { score, changes, next_level: target } = data;
-  const isUp = LEVELS.findIndex((one) => one.name === target) > LEVELS.findIndex((one) => one.name === score.level);
+  const isUp = LEVELS.findIndex((one) => one.name === target) > LEVELS.findIndex((one) => one.name === score.now.level);
   return html`
     <section class="card" id="change">
       <header><h2>What would change it</h2>
         <p class="soft">${isUp ? "The smallest changes that would raise" : "The smallest changes that would lower"} this payment to ${target}.</p></header>
+      <${Newer} score=${score} />
       ${changes.options.length
         ? html`<ol class="options">${changes.options.map((one, place) => html`
-            <${Suggestion} key=${place} one=${one} was=${score.probability} onTry=${onTry} />`)}</ol>`
+            <${Suggestion} key=${place} one=${one} was=${score.now.probability} onTry=${onTry} />`)}</ol>`
         : html`<p>No believable change of one or two details leads there. That makes the level firm.</p>`}
       <${Note} sources=${[SOURCES.wachter, SOURCES.dice, SOURCES.gamcoach, SOURCES.marx]}>
         Each answer changes as little as possible and differs from the others. Details that depend on a changed one move along: a smaller amount is also a smaller multiple of the usual one.
@@ -225,7 +230,7 @@ function Several({ data, changes, onChanges }) {
       </div>
       <div class=${`result ${old ? "old" : ""}`} aria-live="polite">
         ${error && html`<p class="problem"><${Icon} name="alarm" />${error.message}</p>`}
-        ${!names.length && html`<${Empty} icon="fork" title="The same payment so far">Its score is ${percent(score.probability)}.<//>`}
+        ${!names.length && html`<${Empty} icon="fork" title="The same payment so far">Its score is ${percent(score.now.probability)}.<//>`}
         ${names.length > 0 && answer && html`<${Result} data=${data} answer=${answer} onDrop=${drop} />`}
       </div>
     </div>
@@ -308,7 +313,7 @@ function Scenarios({ data, changes, answer, onLoad }) {
       ${saved.length > 0 && html`
         <div class="scroll" tabindex="0"><table><thead><tr><th>Saved</th><th>Changes</th><th class="number">Score</th><th>Level</th><th>By</th><th /></tr></thead>
           <tbody>
-            <tr><td>This payment</td><td class="soft">none</td><td class="number">${percent(data.score.probability)}</td><td><${Level} level=${data.score.level} /></td><td /><td /></tr>
+            <tr><td>This payment</td><td class="soft">none</td><td class="number">${percent(data.score.now.probability)}</td><td><${Level} level=${data.score.now.level} /></td><td /><td /></tr>
             ${saved.map((one) => html`
               <tr key=${one.step_id}><td><b>${one.content.name}</b></td>
                 <td>${Object.entries(one.content.changes).map(([feature, value]) => `${NAMES[feature]}: ${isText(feature) ? said(value) : write(feature, value)}`).join(", ")}</td>
@@ -322,7 +327,7 @@ function Scenarios({ data, changes, answer, onLoad }) {
 // 3. The smallest changes
 
 function Smallest({ data, onEdit, onTool, onChanges }) {
-  const others = LEVELS.filter((one) => one.name !== data.score.level);
+  const others = LEVELS.filter((one) => one.name !== data.score.now.level);
   const [target, setTarget] = useState(data.next_level);
   const [most, setMost] = useState(2);
   const [realistic, setRealistic] = useState(true);
@@ -345,7 +350,7 @@ function Smallest({ data, onEdit, onTool, onChanges }) {
     ${answer && html`
       <div class=${`stack ${old ? "old" : ""}`}>
         ${answer.options.length
-          ? html`<ol class="options">${answer.options.map((one, place) => html`<${Suggestion} key=${place} one=${one} was=${data.score.probability}
+          ? html`<ol class="options">${answer.options.map((one, place) => html`<${Suggestion} key=${place} one=${one} was=${data.score.now.probability}
               onTry=${(changes) => { onChanges(Object.fromEntries(changes.map(({ feature, value }) => [feature, value]))); onTool("several"); }} />`)}</ol>`
           : html`<p>Nothing leads to ${target} with ${most === 1 ? "one change" : `up to ${most} changes`}${locked.length ? " and these details as they are" : ""}.${realistic ? " Other payments might, if you also allow rare ones." : ""}</p>`}
         ${answer.parts.length > 0 && html`
@@ -368,7 +373,7 @@ function Firm({ data, curves, error, onFeature, onTool }) {
   const all = data.details.map((one) => ({ ...one, curve: curves.details[one.feature] }));
   const alone = all.filter((one) => one.curve.alone);
   const firm = all.filter((one) => !one.curve.alone && Math.abs(one.points) >= 1).toSorted((a, b) => Math.abs(b.points) - Math.abs(a.points));
-  const level = data.score.level;
+  const level = data.score.now.level;
   const open = (feature) => {
     onFeature(feature);
     onTool("one");

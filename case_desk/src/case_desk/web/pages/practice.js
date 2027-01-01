@@ -1,8 +1,8 @@
 // Decides closed cases again, to learn and to see if the score and its reasons help.
 import { html, useEffect, useRef, useState } from "../kit/dom.js";
 import { count, decimal, euros, many, moment } from "../kit/format.js";
-import { ask, refresh, useChoice, useData } from "../kit/live.js";
-import { Button, Empty, Field, Head, Icon, Note, Waiting } from "../kit/ui.js";
+import { ask, reload, useChoice, useData } from "../kit/live.js";
+import { Button, Empty, Field, Head, Icon, Note, say, Waiting } from "../kit/ui.js";
 import { likely, percent, said, THEMES, titleOf } from "../desk.js";
 import { SOURCES } from "../sources.js";
 import { useSeconds } from "../parts/decision.js";
@@ -45,16 +45,28 @@ function Round({ analyst }) {
   const [told, setTold] = useState(null);
   const [error, setError] = useState(null);
   const seconds = useSeconds(one?.payment.payment_id);
-  const next = () => {
+  // Two quick presses of a key are one answer.
+  const isBusy = useRef(false);
+  const alone = async (work) => {
+    if (isBusy.current) return;
+    isBusy.current = true;
+    try {
+      await work();
+    } finally {
+      isBusy.current = false;
+    }
+  };
+  const next = () => alone(async () => {
     setTold(null);
     setOne(null);
-    return ask(`/api/practice/case?analyst=${encodeURIComponent(analyst)}`).then(setOne, setError);
-  };
+    setError(null);
+    await ask(`/api/practice/case?analyst=${encodeURIComponent(analyst)}`).then(setOne, setError);
+  });
   useEffect(() => { next(); }, [analyst]);
   const press = useRef(null);
   press.current = (key) => {
     if (told && key === "n") next();
-    else if (one && !told && "gf".includes(key)) decide(key === "g" ? "genuine" : "fraud");
+    else if (one && !told && "gf".includes(key)) decide(key === "g" ? "genuine" : "fraud").catch((problem) => say(problem.message, "alarm"));
   };
   useEffect(() => {
     const listen = (event) => {
@@ -64,15 +76,16 @@ function Round({ analyst }) {
     addEventListener("keydown", listen);
     return () => removeEventListener("keydown", listen);
   }, []);
-  const decide = async (decision) => {
-    const body = { payment_id: one.payment.payment_id, analyst, shown: one.shown, decision, seconds: Math.round(seconds()) };
-    const answer = await ask("/api/practice", { method: "POST", body });
-    setTold({ ...answer, decision });
-    refresh(results);
-  };
+  const decide = (decision) => alone(async () => {
+    const body = { payment_id: one.payment.payment_id, analyst, shown: one.shown, decision, seconds: seconds() };
+    setTold(await ask("/api/practice", { method: "POST", body }));
+    reload(results);
+  });
   return html`
     <div class="practice">
-      ${error ? html`<section class="card"><${Empty} icon="done" title="No case left">${error.message}<//></section>`
+      ${error ? html`<section class="card">${error.status === 404
+          ? html`<${Empty} icon="done" title="No case left">${error.message}<//>`
+          : html`<${Empty} icon="alarm" title="No case came"><p>${error.message}</p><${Button} action=${next}>Try again<//><//>`}</section>`
         : !one ? html`<${Waiting} />`
           : html`<${Question} key=${one.payment.payment_id} one=${one} told=${told} onDecide=${decide} onNext=${next} />`}
       <${Results} url=${results} analyst=${analyst} />

@@ -80,6 +80,14 @@ class Lake:
         )
         return rows[0] if rows else None
 
+    def payments(self, payment_ids: list[str]) -> list[dict[str, Any]]:
+        """Those of the payments that the table still has."""
+        return self._rows(
+            f"SELECT {BASICS}, expected_loss FROM payments()"
+            " WHERE list_contains($payment_ids, payment_id)",
+            {"payment_ids": payment_ids},
+        )
+
     def found(self, column: str, value: str) -> list[dict[str, Any]]:
         """The newest payments of a card, a shop or a device."""
         if column not in SEARCHED:
@@ -99,16 +107,17 @@ class Lake:
         )
         return rows[::-1]
 
-    def of_device(self, device_id: str, card_id: str) -> list[dict[str, Any]]:
-        """What the same device paid with other cards."""
-        return self._rows(
-            f"SELECT {BASICS} FROM payments() WHERE device_id = $device_id AND card_id <> $card_id"
-            f" ORDER BY event_time DESC LIMIT {MOST_CONNECTED}",
-            {"device_id": device_id, "card_id": card_id},
-        )
+    def of_device(self, device_id: str, card_id: str) -> dict[str, Any]:
+        """What the same device paid with other cards: how many payments, and the newest ones."""
+        where = "FROM payments() WHERE device_id = $device_id AND card_id <> $card_id"
+        wanted = {"device_id": device_id, "card_id": card_id}
+        [total] = self._rows(f"SELECT count(*) AS payments {where}", wanted)
+        return total | {"newest": self._newest(where, wanted)}
 
     def of_shop(self, merchant_id: str, time: datetime, card_id: str) -> dict[str, Any]:
-        """The alerts of other cards at a shop within a day of a payment, and how many paid."""
+        """Other cards at a shop within a day of a payment: how many payments, how many of them
+        with an alert, and the newest of these.
+        """
         window = {
             "shop": merchant_id,
             "first": time - AROUND,
@@ -120,12 +129,15 @@ class Lake:
             " AND event_date BETWEEN strftime($first, '%Y-%m-%d') AND strftime($last, '%Y-%m-%d')"
             " AND card_id <> $card_id"
         )
-        [total] = self._rows(f"SELECT count(*) AS payments {where}", window)
-        alerts = self._rows(
-            f"SELECT {BASICS} {where} AND is_alert ORDER BY event_time DESC LIMIT {MOST_CONNECTED}",
-            window,
+        [total] = self._rows(
+            f"SELECT count(*) AS payments, count(*) FILTER (is_alert) AS alerts {where}", window
         )
-        return total | {"alerts": alerts}
+        return total | {"newest": self._newest(f"{where} AND is_alert", window)}
+
+    def _newest(self, where: str, values: dict[str, Any]) -> list[dict[str, Any]]:
+        return self._rows(
+            f"SELECT {BASICS} {where} ORDER BY event_time DESC LIMIT {MOST_CONNECTED}", values
+        )
 
     def scores(self) -> dict[str, Any]:
         """How many payments of the last seven days had which score, on the scale of log-odds."""
@@ -161,9 +173,10 @@ class Lake:
     ) -> dict[str, Any]:
         """What a rule would have done to the payments of each full day in the table.
 
-        `reported` are the payments known as fraud, and `flagged` those with an alert of any
-        detector. Payments from `closed` on can still be reported, so they have no outcome.
-        `of_fraud` counts all closed fraud of these days, with or without the rule.
+        A day on which it flags nothing has a row as well. `reported` are the payments known as
+        fraud, and `flagged` those with an alert of any detector. Payments from `closed` on can
+        still be reported, so they have no outcome. `of_fraud` counts all closed fraud of these
+        days, with or without the rule.
         """
         text, values = sql(rule, "rule_")
         rows = self._rows(
@@ -176,17 +189,21 @@ class Lake:
                     event_time < $closed AS is_closed
                 FROM payments() LEFT JOIN known USING (payment_id) LEFT JOIN seen USING (payment_id)
                 WHERE {text}
+            ),
+            calendar AS (
+                SELECT DISTINCT (event_time - INTERVAL 4 HOUR)::DATE AS day FROM payments()
+                WHERE day >= (SELECT min(event_date)::DATE FROM payments())
             )
-            SELECT (event_time - INTERVAL 4 HOUR)::DATE AS day, is_closed,
-                count(*) AS payments,
+            SELECT day, coalesce(is_closed, day + INTERVAL 4 HOUR < $closed) AS is_closed,
+                count(payment_id) AS payments,
                 count(*) FILTER (is_fraud) AS fraud,
                 coalesce(sum(amount) FILTER (is_fraud), 0) AS amount,
                 count(*) FILTER (NOT has_alert) AS new_payments,
                 count(*) FILTER (is_fraud AND NOT has_alert) AS new_fraud,
                 coalesce(sum(amount) FILTER (is_fraud AND NOT has_alert), 0) AS new_amount
-            FROM caught GROUP BY ALL
-            HAVING day >= (SELECT min(event_date)::DATE FROM payments())
-            ORDER BY day, is_closed
+            FROM calendar
+                LEFT JOIN caught ON (caught.event_time - INTERVAL 4 HOUR)::DATE = calendar.day
+            GROUP BY ALL ORDER BY day, is_closed
             """,
             {"reported": reported, "flagged": flagged, "closed": closed, **values},
         )

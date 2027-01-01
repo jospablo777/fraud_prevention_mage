@@ -17,7 +17,7 @@ const SPANS = [
 ];
 
 export function Around({ payment }) {
-  const url = `/api/cases/${payment.payment_id}/around`;
+  const url = `/api/cases/${encodeURIComponent(payment.payment_id)}/around`;
   const { data, error, old } = useData(url);
   if (!data || old) return html`<section class="card" id="around"><h2>Card and connections</h2><${Waiting} error=${error} url=${url} /></section>`;
   return html`
@@ -134,17 +134,22 @@ function Connected({ payment, data }) {
   const [view, setView] = useState("table");
   const alerts = data.card.filter((one) => one.is_alert && one.payment_id !== payment.payment_id);
   const groups = [
-    { name: "Other alerts of this card", icon: "case", rows: alerts, none: "This card has no other alert in 30 days." },
-    { name: "Same device, other cards", icon: "link", rows: data.device, none: payment.device_id ? "No other card paid with this device." : payment.channel === "online" ? "The device hides its identity." : "Payments in a shop tell no device." },
-    { name: "Other alerts at this shop within a day", icon: "pattern", rows: data.shop.alerts, none: atTheShop(data.shop.payments) },
+    { name: "Other alerts of this card", icon: "case", rows: alerts, all: alerts.length, none: "This card has no other alert in 30 days." },
+    { name: "Same device, other cards", icon: "link", rows: data.device.newest, all: data.device.payments, none: payment.device_id ? "No other card paid with this device." : payment.channel === "online" ? "The device hides its identity." : "Payments in a shop tell no device." },
+    { name: "Other alerts at this shop within a day", icon: "pattern", rows: data.shop.newest, all: data.shop.alerts, none: atTheShop(data.shop.payments) },
   ];
-  const total = groups.reduce((sum, one) => sum + one.rows.length, 0);
+  // Two cards on one device may pay at the same shop. The server sends the newest of each group.
+  const shown = [...new Map(groups.flatMap((one) => one.rows).map((one) => [one.payment_id, one])).values()];
+  const total = shown.length;
+  const isCut = groups.some((one) => one.all > one.rows.length);
   const isFraud = (one) => one.outcome === "reported" || one.outcome === "fraud";
-  const known = groups.reduce((sum, one) => sum + one.rows.filter(isFraud).length, 0);
+  const known = shown.filter(isFraud).length;
   return html`
     <section class="card">
       <header class="row spread wrap"><div><h2>Connected payments</h2>
-        <p class="soft">${total ? `${many(total, "payment")} ${total === 1 ? "shares" : "share"} the card, the device or the shop, and ${known || "none"} ${known === 1 || !known ? "is" : "are"} known as fraud.` : "Nothing else shares the card, the device or the shop."}</p></div>
+        <p class="soft">${total
+          ? `${isCut ? "More than " : ""}${many(total, "payment")} ${total === 1 ? "shares" : "share"} the card, the device or the shop. ${known ? count(known) : "None"} ${isCut ? `of the newest ${count(total)} ` : ""}${known === 1 || !known ? "is" : "are"} known as fraud.`
+          : "No other alert of this card or at this shop, and no other card on this device."}</p></div>
         ${total > 0 && html`<${Choice} label="Show the connections" value=${view} onChange=${setView} items=${[{ value: "table", name: "List" }, { value: "graph", name: "Graph" }]} />`}</header>
       ${view === "graph" && total
         ? html`<${Graph} payment=${payment} groups=${groups} isFraud=${isFraud} />`
@@ -154,7 +159,7 @@ function Connected({ payment, data }) {
                 ? html`<ul>${group.rows.slice(0, 6).map((one) => html`
                     <li key=${one.payment_id}><${To} href=${address("", { case: one.payment_id })}><${Lamp} level=${one.level} /><b>${euros(one.amount)}</b><span>${percent(one.probability)}</span>
                       <small class="soft">${dayShort(one.event_time)}, ${one.card_id === payment.card_id ? said(one.category) : one.card_id}</small>${isFraud(one) && html`<span class="pill orange-pill">Fraud</span>`}<//></li>`)}</ul>
-                    ${group.rows.length > 6 && html`<small class="soft">and ${count(group.rows.length - 6)} more</small>`}`
+                    ${group.all > 6 && html`<small class="soft">and ${count(group.all - 6)} more</small>`}`
                 : html`<p class="soft">${group.none}</p>`}</div>`)}</div>`}
       <${Note} sources=${[SOURCES.cardTesting]}>
         Card testers try a large number of stolen cards on the website of one shop. In this bank they also keep their device. Of the reported frauds in the demo, about 3 in 10 share their device with other cards, and most of those other payments were reported too.

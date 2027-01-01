@@ -8,7 +8,15 @@ from typing import Any
 import numpy as np
 import pytest
 
-from case_desk.questions import ENOUGH_VERSIONS, LEVEL, TEXTS, Questions, _where, checked
+from case_desk.questions import (
+    ENOUGH_VERSIONS,
+    LEVEL,
+    TEXTS,
+    Questions,
+    _closest,
+    _where,
+    checked,
+)
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.risk import level, level_numbers
 from fraud_prevention_pipeline.usual import Usual
@@ -173,6 +181,12 @@ def test_every_question_has_an_answer_before_the_first_forest(desk, payments) ->
     own = LEVEL[level(desk.score(values)).name]
     options = desk.smallest_changes(values, list(LEVEL)[own - 1 if own else 1], None)["options"]
     assert all(one["seen"] is None for one in options)
+
+
+def test_without_a_value_the_lowest_stretches_are_the_closest() -> None:
+    runs = [{"from": start, "until": start + 1} for start in (1, 3, 5)]
+    assert _closest(runs, None) == runs[:2]
+    assert _closest(runs, 4.5) == runs[1:]
 
 
 @pytest.mark.parametrize("value", [nan, -1, 1e12, True, "20", None])

@@ -1,7 +1,7 @@
 // The head of a case: what was paid, and what an analyst decides about it.
-import { html, useEffect, useRef, useState } from "../kit/dom.js";
+import { html, useEffect, useReducer, useRef, useState } from "../kit/dom.js";
 import { ago, euros, moment } from "../kit/format.js";
-import { ask, refresh, useChoice } from "../kit/live.js";
+import { ask, reload, useChoice } from "../kit/live.js";
 import { Button, copy, Dialog, Field, Icon, say } from "../kit/ui.js";
 import { percent, said, useQueue } from "../desk.js";
 
@@ -13,6 +13,8 @@ const LATER = [
 // The last decision counts, so an analyst who learns more can take the other one.
 const OTHER = { fraud: "genuine", genuine: "fraud" };
 const PLACES = [["score", "Score"], ["why", "Why"], ["change", "What would change it"], ["whatif", "What if"], ["past", "Past cases"], ["around", "Card and connections"], ["feedback", "Feedback"]];
+
+const LONGEST = 86_400; // seconds that the server accepts. A case left open overnight has more.
 
 /** How long a case was open and visible, in seconds. A hidden tab does not count. */
 export function useSeconds(key) {
@@ -27,13 +29,13 @@ export function useSeconds(key) {
     document.addEventListener("visibilitychange", change);
     return () => document.removeEventListener("visibilitychange", change);
   }, [key]);
-  return () => (watch.current.total + (watch.current.since ? Date.now() - watch.current.since : 0)) / 1000;
+  return () => Math.min(LONGEST, Math.round((watch.current.total + (watch.current.since ? Date.now() - watch.current.since : 0)) / 1000));
 }
 
 /** Keeps a step of an analyst and shows the case with it. */
 export async function keep(payment_id, analyst, content) {
   await ask("/api/steps", { method: "POST", body: { payment_id, analyst, content } });
-  await refresh(`/api/cases/${payment_id}`);
+  await reload(`/api/cases/${payment_id}`);
 }
 
 export function CaseHead({ data, opened, seconds }) {
@@ -48,10 +50,10 @@ export function CaseHead({ data, opened, seconds }) {
     if (!analyst.trim()) return say("Write your name first", "watch");
     const content = LATER.some((one) => one.value === asked)
       ? { kind: "state", state: asked, note }
-      : { kind: "decision", decision: asked, note, seconds: Math.round(seconds()), opened: [...opened.current] };
+      : { kind: "decision", decision: asked, note, seconds: seconds(), opened: [...opened.current] };
     await keep(payment.payment_id, analyst.trim(), content);
-    refresh(queue.url);
-    refresh("/api/decided");
+    reload(queue.url);
+    reload("/api/decided");
     say(content.kind === "decision" ? `Marked as ${asked}` : LATER.find((one) => one.value === asked).done);
     setAsked(null);
     setNote("");
@@ -110,6 +112,12 @@ function Later({ onPick }) {
 
 /** What an analyst can check, each with a place for the answer. */
 export function CheckFirst({ data, onTick }) {
+  const [, again] = useReducer((number) => number + 1, 0);
+  // Drawn again, a box shows what is stored. So a tick that got lost disappears.
+  const tick = (feature, isDone) => onTick(feature, isDone).catch((error) => {
+    say(error.message, "alarm");
+    again();
+  });
   const done = {};
   for (const step of data.steps) if (step.kind === "check") done[step.content.feature] = step.content.done ? step : null;
   if (!data.checks.length) return null;
@@ -118,7 +126,7 @@ export function CheckFirst({ data, onTick }) {
       <h3>Check first</h3>
       <ul>${data.checks.map(({ feature, text }) => html`
         <li key=${feature}><label>
-          <input type="checkbox" checked=${Boolean(done[feature])} onChange=${(event) => onTick(feature, event.target.checked)} />
+          <input type="checkbox" checked=${Boolean(done[feature])} onChange=${(event) => tick(feature, event.target.checked)} />
           <span>${text}${done[feature] && html`<small class="soft">${done[feature].analyst}, ${ago(done[feature].made_at)}</small>`}</span></label></li>`)}
       </ul>
     </section>`;

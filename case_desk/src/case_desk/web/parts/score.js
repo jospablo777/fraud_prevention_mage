@@ -38,7 +38,8 @@ export function Hundred({ probability, level }) {
 }
 
 export function Score({ data }) {
-  const { score, headline, payment, bots } = data;
+  const { score, headline, payment, bots, detectors } = data;
+  const isBelow = score.loss <= score.review_cost;
   return html`
     <section class="card score-card ${toneOf(score.level)}" id="score" aria-label="Score">
       <div class="verdict-line">
@@ -56,12 +57,12 @@ export function Score({ data }) {
           <span class="soft">Expected loss</span>
           <strong>${euros(score.loss)}</strong>
           <small class="soft">${percent(score.probability)} of ${euros(payment.amount)} and the ${euros(score.fraud_fee)} that each fraud costs.
-            ${score.loss > score.review_cost ? ` An alert needs more than ${euros(score.review_cost)}, the cost of a review.` : ` Below the ${euros(score.review_cost)} of a review, so there is no alert.`}</small>
+            ${isBelow ? ` Below the ${euros(score.review_cost)} of a review, ${detectors.length ? "so the alert has another reason" : "so there is no alert"}.` : ` An alert needs more than ${euros(score.review_cost)}, the cost of a review.`}</small>
         </div>
         <${Week} score=${score} />
       </div>
       ${bots && html`
-        <p class="bots"><${Icon} name="bot" /><span>The rule for bots flagged it too: its device paid with <b>${many(bots.cards, "card")}</b> within an hour.</span></p>`}
+        <p class="bots"><${Icon} name="bot" /><span>The rule for bots flagged it${detectors.length > 1 ? " too" : ""}: its device paid with <b>${many(bots.cards, "card")}</b> within an hour.</span></p>`}
       <${Note} sources=${[SOURCES.hoffrage, SOURCES.radar, SOURCES.wcag]}>
         The score is a probability. Of the payments with a score of 20%, about 20% are fraud, which the tests of the scorecard checked.
         The three levels have the colors, the order and the limits of the dashboard. The dots show counts because they are easier to understand: in a study, 16 of 24 physicians found the right answer from counts, and 1 of 24 from probabilities.

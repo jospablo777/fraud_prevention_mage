@@ -46,6 +46,7 @@ function Open({ chosen }) {
   useKeys(rows);
   if (!data) return html`<${Waiting} error=${error} url=${url} />`;
   const left = data.groups.reduce((sum, one) => sum + one.cases, 0) - rows.length;
+  const line = Math.min(capacity, rows.length);
   // A level has a heading if the order has levels. The other orders have one for all cases.
   const begins = (place) => place === 0 || (order === "level" && rows[place].level !== rows[place - 1].level);
   const headingOf = (one) => data.groups.find((group) => group.level === null || group.level === one.level);
@@ -69,10 +70,8 @@ function Open({ chosen }) {
         <${Row} key=${one.payment_id} one=${one} chosen=${chosen} now=${data.now} loss>
           ${one.themes.join(", ") || "Flagged by the rule for bots"}
         <//>
-        ${place + 1 === capacity && only === "all" && html`
-          <li class="capacity" key="capacity"><label>Your reviews of a day end here:
-            <input type="number" min="5" max="150" step="5" value=${capacity} aria-label="Reviews a day"
-                   onChange=${(event) => setCapacity(Math.max(1, Number(event.target.value) || 60))} /></label></li>`}`)}
+        ${place + 1 === line && only === "all" && html`
+          <${Capacity} key="capacity" value=${capacity} isEnough=${capacity > rows.length} onChange=${setCapacity} />`}`)}
     </ol>
     ${left > 0 && html`<p class="soft more">${many(left, "more case")}. A filter or the search shows them.</p>`}`;
 }
@@ -83,6 +82,20 @@ const WHY = {
   loss: "The largest expected loss comes first: the risk times what a fraud would cost. This saves the most money, and some small frauds wait until the end.",
   newest: "The newest payment comes first. In this order a case waits for no reason but its age.",
 };
+
+/** Where the day of an analyst ends. What is typed counts once the field is left. */
+function Capacity({ value, isEnough, onChange }) {
+  const [text, setText] = useState(value);
+  const keep = () => {
+    const wanted = Math.min(MOST_A_DAY, Math.max(1, Math.round(Number(text)) || 60));
+    setText(wanted);
+    onChange(wanted);
+  };
+  return html`
+    <li class="capacity"><label>${isEnough ? "Your reviews of a day reach beyond this list:" : "Your reviews of a day end here:"}
+      <input type="number" min="1" max=${MOST_A_DAY} value=${text} aria-label="Reviews a day" onInput=${(event) => setText(event.target.value)} onChange=${keep} /></label></li>`;
+}
+const MOST_A_DAY = 1000;
 
 /** What the numbers of the rows below add up to. */
 const Heading = ({ level, cases, loss }) => html`

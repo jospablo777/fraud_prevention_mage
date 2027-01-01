@@ -376,7 +376,12 @@ def pattern(number: int | None, facts: Mapping[str, Any] | None) -> dict[str, An
 
 
 def score(subject: Subject, desk: Questions) -> dict[str, Any]:
-    """`base` is the score of an average payment, in percent as the points and the themes."""
+    """`base` is the score of an average payment, in percent as the points and the themes.
+
+    `now` is the answer of the scorecard in use, with which every "what if" begins. An alert
+    keeps the score of the scorecard that raised it, which may be an older one.
+    """
+    now = desk.score(subject.values)
     return {
         "probability": subject.probability,
         "level": subject.level,
@@ -384,6 +389,7 @@ def score(subject: Subject, desk: Questions) -> dict[str, Any]:
         "loss": subject.loss,
         "version": subject.version,
         "is_current": subject.version == desk.card.version,
+        "now": {"probability": now, "level": level(now).name},
         "review_cost": desk.card.review_cost,
         "fraud_fee": desk.card.fraud_fee,
     }

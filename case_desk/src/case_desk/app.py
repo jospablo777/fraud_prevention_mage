@@ -85,8 +85,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/decided")
     def decided(request: Request) -> Response:
+        """The last decisions. PostgreSQL has the payments with an alert, the lake the others.
+
+        A decision stays when the lake deletes an old payment, but there is nothing to show.
+        """
         rows = store.decided()
-        return if_changed(request, [row | {"level": _level(row)} for row in rows])
+        others = [row["payment_id"] for row in rows if row["event_time"] is None]
+        try:
+            found = {one["payment_id"]: one for one in lake.payments(others)} if others else {}
+        except NoPayments:
+            found = {}
+        rows = [row | found.get(row["payment_id"], {}) for row in rows]
+        return if_changed(
+            request, [row | {"level": _level(row)} for row in rows if row["event_time"]]
+        )
 
     @app.get("/api/cases/{payment_id}")
     def opened(request: Request, payment_id: bodies.PaymentId) -> Response:
@@ -102,9 +114,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         similar = analysis and analysis["similar_cases"]
         rows = similar["closest"] + similar["exception"] if similar else []
         outcome = alert or store.outcome(payment_id)
+        score = case.score(about, desk)
+        target = case.next_level(score["now"]["level"])
         content = {
             "payment": about.payment,
-            "score": case.score(about, desk),
+            "score": score,
             "headline": case.headline(groups),
             "values": about.values,
             "details": found,
@@ -138,8 +152,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else None,
             "thumb": case.rule_of_thumb(about, facts["rules_of_thumb"]),
             "record": case.record(facts["track_record"], about, analysis),
-            "next_level": case.next_level(about.level),
-            "changes": desk.smallest_changes(about.values, case.next_level(about.level), usual),
+            "next_level": target,
+            "changes": desk.smallest_changes(about.values, target, usual),
             "steps": store.steps(payment_id),
         }
         return if_changed(request, content)
@@ -155,12 +169,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "card": lake.of_card(row["card_id"]),
                 "device": lake.of_device(row["device_id"], row["card_id"])
                 if row["device_id"]
-                else [],
+                else {"payments": 0, "newest": []},
                 "shop": lake.of_shop(row["merchant_id"], row["event_time"], row["card_id"]),
             }
         except NoPayments:
-            content = {"card": [], "device": [], "shop": {"payments": 0, "alerts": []}}
-        groups = (content["card"], content["device"], content["shop"]["alerts"])
+            nothing = {"payments": 0, "newest": []}
+            content = {"card": [], "device": nothing, "shop": nothing | {"alerts": 0}}
+        groups = (content["card"], content["device"]["newest"], content["shop"]["newest"])
         outcomes = store.outcomes([one["payment_id"] for group in groups for one in group])
         for group in groups:
             for one in group:

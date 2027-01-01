@@ -7,7 +7,14 @@ import re
 import pytest
 from playwright.sync_api import Browser, Page, Route, expect
 
-from web_kit.testing import SCREENS, charts_without_numbers, chromium, problems, visitor
+from web_kit.testing import (
+    SCREENS,
+    charts_without_numbers,
+    chromium,
+    connect,
+    problems,
+    visitor,
+)
 
 pytestmark = pytest.mark.postgres
 
@@ -359,9 +366,9 @@ def test_a_case_says_who_else_paid_at_the_shop(open_page) -> None:
     payment = re.search(r"case=(\w+)", page.url)
     first = page.request.get("/api/queue").json()["cases"][0]["payment_id"]
     around = page.request.get(f"/api/cases/{payment[1] if payment else first}/around").json()
-    others = around["shop"]["payments"]
-    if around["shop"]["alerts"]:
-        expect(connected.locator("li").first).to_be_visible()
+    others, alerts = around["shop"]["payments"], around["shop"]["alerts"]
+    if alerts:
+        expect(connected.locator("li")).to_have_count(min(alerts, 6))
     else:
         words = {0: "No other card paid there.", 1: "Another card paid there"}
         expect(connected).to_contain_text(words.get(others, f"{others} payments of other cards"))
@@ -381,9 +388,40 @@ def test_a_round_of_practice_hides_the_outcome_until_the_answer(open_page) -> No
     expect(page.locator("main")).to_contain_text("3")
 
 
-def test_the_page_says_so_when_the_server_is_gone(open_page) -> None:
+def test_an_alert_of_an_older_scorecard_says_where_the_changes_start(
+    open_page, site_database: str
+) -> None:
+    page = open_page("/")
+    chosen = page.request.get("/api/queue").json()["cases"][0]["payment_id"]
+    with connect(site_database) as connection:
+        set_version = "UPDATE alerts SET model_version = %s WHERE payment_id = %s RETURNING 1"
+        [[before]] = connection.execute(
+            "SELECT model_version FROM alerts WHERE payment_id = %s", [chosen]
+        )
+        connection.execute(set_version, ["1.9.0", chosen])
+        connection.commit()
+        try:
+            page.goto(f"/?case={chosen}")
+            note = "Another scorecard gave this payment its"
+            expect(page.locator("#change")).to_contain_text(note)
+        finally:
+            connection.execute(set_version, [before, chosen])
+
+
+def test_the_page_says_so_when_the_server_is_gone(browser, site) -> None:
     """The last data stays, and a message tells why nothing new comes."""
-    page = open_page("/model")
-    expect(page.locator("h1")).to_be_visible()
-    page.get_by_role("link", name="Cases").first.click()
-    expect(rows(page).first).to_be_visible()
+    with visitor(browser, site, is_cut=True) as open_page:
+        page = open_page("/")
+        page.clock.install()
+        page.reload()
+        expect(rows(page).first).to_be_visible()
+        warning = page.get_by_role("alert")
+        expect(warning).to_have_count(0)
+        page.context.set_offline(True)
+        page.clock.fast_forward(20_000)
+        expect(warning).to_contain_text("The server of this page does not answer")
+        expect(rows(page).first).to_be_visible()
+        assert problems(page) == []
+        page.context.set_offline(False)
+        warning.get_by_role("button", name="Try again").click()
+        expect(warning).to_have_count(0)

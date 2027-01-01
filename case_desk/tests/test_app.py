@@ -10,6 +10,7 @@ import duckdb
 import pytest
 from conftest import PAYMENTS, settings_for
 from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
 
 from case_desk.app import FACTS, PAGES, create_app
 from fraud_prevention_pipeline.explanations import THEME, THEMES
@@ -122,6 +123,16 @@ def test_the_last_decision_counts(client) -> None:
     case = client.get(f"/api/cases/{chosen}").json()
     assert case["outcome"]["decision"] == "fraud"
     assert not case["is_open"]
+
+
+def test_a_decision_without_an_alert_is_listed(client) -> None:
+    """The specialists also show payments that have no alert, and an analyst may decide them."""
+    [chosen, *_] = client.get("/api/facts/unusual_payments").json()["content"]["shown"]
+    decide(client, chosen["payment_id"], "fraud")
+    [decided] = client.get("/api/decided").json()
+    assert (decided["payment_id"], decided["decision"]) == (chosen["payment_id"], "fraud")
+    assert decided["probability"] == pytest.approx(chosen["probability"], abs=1e-6)
+    assert decided["level"] == level(chosen["probability"]).name
 
 
 def test_a_report_closes_a_case(client, database) -> None:
@@ -270,6 +281,44 @@ def test_without_news_the_answer_is_empty(client) -> None:
         assert (again.status_code, again.content) == (304, b"")
 
 
+def test_an_alert_of_an_older_scorecard_asks_the_one_in_use(client, database) -> None:
+    """The case keeps the score of its alert, and every question starts from the newer one."""
+    chosen = a_case(client, "medium")["payment"]["payment_id"]
+    with connect(database) as connection:
+        connection.execute(
+            "UPDATE alerts SET model_version = '1.9.0', fraud_probability = 0.9"
+            " WHERE payment_id = %s",
+            [chosen],
+        )
+    case = client.get(f"/api/cases/{chosen}").json()
+    assert (case["score"]["level"], case["score"]["now"]["level"]) == ("high", "medium")
+    assert not case["score"]["is_current"]
+    assert case["next_level"] == case["changes"]["target"] == "low"
+
+
+def test_a_name_that_nobody_knows_has_a_case_like_any_other(client, database) -> None:
+    chosen = a_case(client, "high")["payment"]["payment_id"]
+    with connect(database) as connection:
+        connection.execute(
+            "UPDATE alerts SET category = 'gas', channel = 'fax', evidence = evidence"
+            " || jsonb_build_object('values', evidence -> 'values' || %s) WHERE payment_id = %s",
+            [Jsonb({"category": "gas", "channel": "fax"}), chosen],
+        )
+    case = client.get(f"/api/cases/{chosen}").json()
+    values = case["values"]
+    assert (values["category"], values["channel"]) == ("gas", "fax")
+    assert next(one["text"] for one in case["details"] if one["feature"] == "category") == "gas"
+    for question, body in {
+        "whatif": {"changes": {"amount": 20}},
+        "whatif/curves": {},
+        "whatif/changes": {"target": case["next_level"]},
+        "whatif/map": {"across": "channel", "up": "category"},
+    }.items():
+        answer = client.post(f"/api/{question}", json={"values": values, **body})
+        assert answer.is_success, answer.text
+    assert answer.json()["own"] == [None, None]
+
+
 # --- Around a payment ---
 
 
@@ -282,14 +331,30 @@ def test_a_case_has_the_history_of_its_card_and_its_connections(client) -> None:
     assert times == sorted(times)
     assert {one["card_id"] for one in around["card"]} == {payment["card_id"]}
     assert chosen in {one["payment_id"] for one in around["card"]}
-    assert around["device"], "A bot uses several cards with one device"
-    for one in around["device"]:
+    assert around["device"]["payments"], "A bot uses several cards with one device"
+    for one in around["device"]["newest"]:
         assert one["device_id"] == payment["device_id"]
         assert one["card_id"] != payment["card_id"]
-    for one in around["shop"]["alerts"]:
+    for one in around["shop"]["newest"]:
         assert one["merchant_id"] == payment["merchant_id"]
         assert one["card_id"] != payment["card_id"]
-    for one in around["card"] + around["device"]:
+    [(device, shop, alerts)] = duckdb.sql(
+        f"""
+        WITH others AS (SELECT * FROM {PAYMENTS} WHERE card_id <> $card_id),
+        near AS (
+            SELECT * FROM others WHERE merchant_id = $merchant_id
+                AND abs(epoch(event_time - $event_time::TIMESTAMPTZ)) <= 86_400
+        )
+        SELECT (SELECT count(*) FROM others WHERE device_id = $device_id),
+            count(*), count(*) FILTER (is_alert) FROM near
+        """,
+        params={
+            name: payment[name] for name in ("card_id", "merchant_id", "event_time", "device_id")
+        },
+    ).fetchall()
+    assert around["device"]["payments"] == device
+    assert (around["shop"]["payments"], around["shop"]["alerts"]) == (shop, alerts)
+    for one in around["card"] + around["device"]["newest"] + around["shop"]["newest"]:
         assert one["level"] == level(one["probability"]).name
         assert one["outcome"] in (None, "reported", "fraud", "genuine", "alert")
 
@@ -463,6 +528,21 @@ def test_the_test_of_a_rule_agrees_with_a_plain_count(client, content) -> None:
         assert one["is_fraud"] == (one["payment_id"] in reported)
 
 
+def test_a_rule_has_a_result_for_every_day(client) -> None:
+    """A day on which the rule finds nothing counts for the number of reviews a day."""
+    rare = [{"feature": "amount", "sign": ">=", "value": 2_000}]
+    result = client.post("/api/rules/test", json={"conditions": rare}).json()
+    days = duckdb.sql(
+        f"SELECT DISTINCT (event_time - INTERVAL 4 HOUR)::DATE AS day FROM {PAYMENTS}"
+        f" WHERE day >= (SELECT min(event_date)::DATE FROM {PAYMENTS}) ORDER BY day"
+    ).fetchall()
+    assert sorted({one["day"] for one in result["days"]}) == [f"{day}" for (day,) in days]
+    quiet = [one for one in result["days"] if not one["payments"]]
+    assert quiet
+    assert not any(one["fraud"] or one["amount"] or one["new_payments"] for one in quiet)
+    assert {one["is_closed"] for one in quiet} <= {True, False}
+
+
 def test_a_rule_is_proposed_and_withdrawn(client) -> None:
     proposal = {"conditions": RULE, "analyst": ANALYST, "note": "For the night shift"}
     number = client.post("/api/rules", json=proposal).json()["rule_id"]
@@ -562,6 +642,20 @@ def test_practice_offers_each_closed_case_once_and_counts_the_answers(client, co
     assert client.get("/api/practice", params={"analyst": "Ben"}).json() == []
 
 
+def test_only_the_first_answer_about_a_case_counts(client) -> None:
+    """After it, the page shows what the cardholder said."""
+    chosen = client.get("/api/practice/case", params={"analyst": ANALYST}).json()
+    answer = {"payment_id": chosen["payment"]["payment_id"], "shown": chosen["shown"]}
+    for decision in ("fraud", "genuine"):
+        told = client.post(
+            "/api/practice",
+            json={**answer, "analyst": ANALYST, "decision": decision, "seconds": 3},
+        ).json()
+        assert told["decision"] == "fraud"
+    [result] = client.get("/api/practice", params={"analyst": ANALYST}).json()
+    assert result["cases"] == 1
+
+
 # --- The first minute, and a day on which something is missing ---
 
 
@@ -589,7 +683,8 @@ def test_without_a_lake_the_alerts_still_have_their_cases(database, tmp_path) ->
     with TestClient(create_app(settings_for(database, tmp_path))) as client:
         case = a_case(client)
         around = client.get(f"/api/cases/{case['payment']['payment_id']}/around").json()
-        assert around == {"card": [], "device": [], "shop": {"payments": 0, "alerts": []}}
+        nothing = {"payments": 0, "newest": []}
+        assert around == {"card": [], "device": nothing, "shop": nothing | {"alerts": 0}}
 
 
 def test_the_first_requests_may_come_at_once(new_system, lake) -> None:
@@ -627,6 +722,12 @@ def test_each_page_is_protected_and_knows_the_details(client, path: str) -> None
     assert '"device_days"' in page.text
     assert client.get("/kit/ui.js").status_code == 200
     assert client.get("/elsewhere").status_code == 404
+
+
+def test_another_name_for_this_computer_opens_nothing(client) -> None:
+    """A web site can point its own name to 127.0.0.1."""
+    for address in ("/", "/api/queue", "/kit/ui.js"):
+        assert client.get(address, headers={"Host": "elsewhere.example:8503"}).status_code == 400
 
 
 def test_another_web_site_cannot_decide(client) -> None:

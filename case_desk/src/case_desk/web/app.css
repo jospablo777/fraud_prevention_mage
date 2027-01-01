@@ -11,6 +11,7 @@
 
 main:has(.desk) { padding: 0; }
 .desk { display: grid; grid-template-columns: 324px minmax(0, 1fr); }
+main:has(.desk) > .trouble { margin: 12px 14px; max-width: none; }
 .opened { min-width: 0; }
 .opened > .waiting, .opened > .empty { margin: 24px; }
 .queue { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--surface); }
@@ -412,8 +413,8 @@ ul.differs b { font-weight: 560; }
 .designer select { width: auto; max-width: 100%; }
 .condition > select { width: 100%; }
 .tested { display: grid; gap: 14px; }
-.fresh { display: flex; gap: 9px; padding: 10px 12px; border-radius: 10px; background: var(--sunken); }
-.fresh .icon { margin-top: 3px; color: var(--faint); }
+.fresh, .newer { display: flex; gap: 9px; padding: 10px 12px; border-radius: 10px; background: var(--sunken); }
+.fresh .icon, .newer .icon { margin-top: 3px; color: var(--faint); }
 .propose { padding-top: 14px; border-top: 1px solid var(--line); }
 .proposed { display: grid; margin-top: 6px; }
 .proposed li { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }

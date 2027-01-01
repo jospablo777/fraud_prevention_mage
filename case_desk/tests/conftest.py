@@ -30,6 +30,7 @@ PAYMENTS = f"'{HERE / 'example.parquet'}'"
 
 def settings_for(database: str, lake: Path) -> Settings:
     return Settings(
+        allowed_hosts="127.0.0.1,testserver",
         postgres_host=SERVER["host"],
         postgres_port=SERVER["port"] or 1,
         postgres_db=database,
@@ -126,10 +127,13 @@ def new_site(tmp_path_factory) -> Iterator[str]:
 
 
 @pytest.fixture(scope="session")
-def site(example: str, lake: Path) -> Iterator[str]:
+def site_database(example: str) -> Iterator[str]:
+    with new_database("desk_site", template=example) as name:
+        yield name
+
+
+@pytest.fixture(scope="session")
+def site(site_database: str, lake: Path) -> Iterator[str]:
     """The address of the whole app, for a browser."""
-    with (
-        new_database("desk_site", template=example) as name,
-        Server(create_app(settings_for(name, lake))) as url,
-    ):
+    with Server(create_app(settings_for(site_database, lake))) as url:
         yield url
