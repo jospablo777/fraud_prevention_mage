@@ -140,7 +140,7 @@ export function Checks({ data }) {
         <${Check} icon="rare" name="Unusual" tone=${unusual?.label ? "violet" : ""} to="#unusual"
           basis=${unusual && html`<small class="soft">${unusual.label ? rarity(unusual.rank) : "995 of 1,000 payments have no flag"}</small>`}>
           ${unusual ? (unusual.label ? html`<${Unusual}>Flagged<//>` : "Not flagged") : "No label"}
-          ${!unusual && html`<small class="soft">The forest learns from two full weeks.</small>`}
+          ${!unusual && html`<small class="soft">The forest has not learned from these days.</small>`}
         <//>
         <${Check} icon="second" name="Second model" to="#why"
           basis=${second ? html`<${Ended} record=${record.second_opinion} like="alerts with these two levels" />` : wait}>

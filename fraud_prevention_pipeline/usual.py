@@ -21,6 +21,7 @@ from __future__ import annotations
 import io
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Self
 
 import numpy as np
@@ -47,6 +48,7 @@ ROWS_AT_ONCE = 2000
 LEAST_SHARE = 0.25  # a detail that matters less is no reason for the label
 RARE = 0.05  # nor is a value that more than one payment in 20 has
 LABELLED = 0.005  # the part of all payments that gets the label
+DAYS_AFTER = 2  # A forest judges the payments of its own days and of so many days after them.
 # The parts of the payments for which the file has the score. They lie closer near the top.
 RANKS = 1 - np.geomspace(1, 1e-4, 200)
 
@@ -170,6 +172,18 @@ class Usual:
             # In scikit-learn's order, the left branch is the next node.
             node = np.where(inner, np.where(goes_left, node + 1, node + right[node]), node)
         return self.arrays["depth"][node].mean(axis=1, dtype=np.float64)
+
+
+def knows(first_day: date, last_day: date, paid_at: Any) -> Any:
+    """Whether a forest of these days can judge a payment at this time, or each one of a column.
+
+    In the first weeks of a stream every card is new. A later forest would find all payments of
+    these weeks rare. One that learned from them finds the later payments rare: after six weeks
+    it labels 8% of them in place of 0.5% (benchmarks/cases.py). A new system has such a forest
+    for a minute, because its history arrives at once.
+    """
+    first, last = (datetime.combine(day, time.min, UTC) for day in (first_day, last_day))
+    return (paid_at >= first) & (paid_at < last + timedelta(days=1 + DAYS_AFTER))
 
 
 def inputs(

@@ -124,6 +124,35 @@ def test_unusual_payments_have_rare_details(bank) -> None:
     assert all(reason["rare"] <= 0.05 for one in unusual for reason in one["reasons"])
 
 
+def test_a_forest_does_not_judge_the_payments_of_much_later_days(bank) -> None:
+    """At the start the first one learns while the history still arrives."""
+
+    def labels() -> dict:
+        found = bank.rows("SELECT payment_id, event_time, unusual -> 'rank' FROM analysis.cases")
+        return {payment: (time, rank) for payment, time, rank in found if rank is not None}
+
+    def move(days: int) -> None:
+        with bank.connect() as connection:
+            connection.execute(
+                "UPDATE analysis.forests SET first_day = first_day + %(days)s,"
+                " last_day = last_day + %(days)s",
+                {"days": days},
+            )
+
+    before = labels()
+    with bank.connect() as connection:
+        connection.execute("UPDATE analysis.cases SET unusual = NULL")
+    move(-6)  # up to 24 February
+    assert "save_cases" in run_pipeline("explain_cases")
+    early = labels()
+    assert f"{max(time for time, _ in early.values()):%d %B}" == "26 February"
+    assert "save_cases" not in run_pipeline("explain_cases")
+    move(6)
+    later = run_pipeline("explain_cases")["alerts_to_explain"]
+    assert len(later) == len(early | before) - len(early) > 100
+    assert labels() == early | before
+
+
 def test_similar_cases_are_closed_and_of_other_cards(bank) -> None:
     newest = LAST + pd.Timedelta(hours=28)
     rows = bank.rows(

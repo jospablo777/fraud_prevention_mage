@@ -52,13 +52,13 @@ def _missing_facts(stack: Stack) -> list[str]:
 
 
 def _cases_without_answer(stack: Stack) -> list[str]:
-    """Alerts that wait for answers, and cases compared with patterns from before their own day.
+    """Alerts that wait for answers, for a label, or for patterns that know their day.
 
     At the start, six weeks of cases arrive before the first patterns or soon after them. All of
     them must get their answers in the end, except those whose payment has left the lake.
     """
     [[first]] = stack.lake("SELECT min(event_date)::DATE FROM scored_payments").fetchall()
-    [[unexplained, early]] = stack.database(
+    [[unexplained, unlabelled, early]] = stack.database(
         """
         WITH cases AS (
             SELECT compared_until, (event_time - interval '4 hours')::date AS day
@@ -68,12 +68,18 @@ def _cases_without_answer(stack: Stack) -> list[str]:
             (SELECT count(DISTINCT payment_id) FROM alerts AS a
              WHERE event_time >= %s AND NOT EXISTS
                 (SELECT FROM analysis.cases AS c WHERE c.payment_id = a.payment_id)),
+            (SELECT count(*) FROM analysis.cases WHERE unusual IS NULL
+                AND event_time > (SELECT max(event_time) FROM alerts) - interval '7 days'),
             (SELECT count(*) FROM cases WHERE coalesce(compared_until < day, true)
                 AND day <= (SELECT last_day FROM analysis.facts WHERE name = 'patterns'))
         """,
         first,
     )
-    waiting = {"cases without answers": unexplained, "comparisons with the patterns": early}
+    waiting = {
+        "cases without answers": unexplained,
+        "open cases without a label": unlabelled,
+        "comparisons with the patterns": early,
+    }
     return [f"{number} {name}" for name, number in waiting.items() if number]
 
 

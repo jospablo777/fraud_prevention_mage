@@ -263,6 +263,14 @@ def test_a_case_without_an_answer_yet_gets_its_label_from_the_newest_forest(
     assert case["unusual"]["rank"] == pytest.approx(before["unusual"]["rank"], abs=0.01)
 
 
+def test_a_forest_of_other_days_gives_no_label(client, database) -> None:
+    payment_id = a_case(client)["payment"]["payment_id"]
+    with connect(database) as connection:
+        connection.execute("DELETE FROM analysis.cases WHERE payment_id = %s", [payment_id])
+        connection.execute("UPDATE analysis.forests SET last_day = last_day - 20")
+    assert client.get(f"/api/cases/{payment_id}").json()["unusual"] is None
+
+
 def test_an_alert_of_the_rule_for_bots_gets_its_details_from_the_lake(client, alerts) -> None:
     queue = client.get("/api/queue").json()["cases"]
     only_bots = [one["payment_id"] for one in queue if one["detectors"] == ["card_testing"]]

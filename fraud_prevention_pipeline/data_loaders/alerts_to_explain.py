@@ -12,6 +12,7 @@ from fraud_prevention_pipeline.stores import (
     lake_is_ready,
     query,
 )
+from fraud_prevention_pipeline.usual import DAYS_AFTER
 
 if "data_loader" not in globals():
     from mage_ai.data_preparation.decorators import data_loader
@@ -27,9 +28,9 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
     """The newest ones first, `most_cases` of them at once.
 
     An open case comes again once a day, when other cases have closed and the patterns are new.
-    A case that no forest has judged comes again as soon as one has learned from its days, and
-    one that closed before the patterns knew its day as soon as they do. At the start the
-    simulator sends six weeks in two minutes, so there are many of both.
+    A case without a label comes again as soon as a forest knows its days, and one that closed
+    before the patterns knew its day as soon as they do. At the start the simulator sends six
+    weeks in two minutes, so there are many of both.
 
     Only the scorecard's alerts carry the details of the payment. The others need the lake and
     stay out once it has dropped their date.
@@ -43,6 +44,9 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
             """
             WITH newest AS (SELECT max(event_time) AS time FROM alerts),
             learned AS (SELECT max(last_day) AS day FROM analysis.facts WHERE name = 'patterns'),
+            forest AS (
+                SELECT max(first_day) AS first_day, max(last_day) AS last_day FROM analysis.forests
+            ),
             flagged AS (
                 SELECT payment_id, min(event_time) AS event_time, min(card_id) AS card_id,
                     max(fraud_probability) AS probability,
@@ -55,15 +59,15 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
             SELECT payment_id, flagged.event_time, card_id, probability, values
             FROM flagged
             CROSS JOIN learned
+            CROSS JOIN forest
             LEFT JOIN analysis.cases AS known USING (payment_id)
             WHERE (values IS NOT NULL OR flagged.event_time >= %(stored_from)s)
               AND (
                 known.payment_id IS NULL
                 OR (is_recent AND compared_until IS DISTINCT FROM learned.day)
                 OR (flagged.day <= learned.day AND coalesce(compared_until < flagged.day, true))
-                OR (unusual IS NULL AND flagged.event_time >= (
-                    SELECT max(first_day) FROM analysis.forests
-                ))
+                OR (unusual IS NULL AND flagged.event_time >= forest.first_day
+                    AND flagged.event_time < forest.last_day + 1 + %(days_after)s)
               )
             ORDER BY flagged.event_time DESC, payment_id
             LIMIT %(most)s
@@ -72,6 +76,7 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
                 "most": int(kwargs["most_cases"]),
                 "starts": DAY_STARTS_AT,
                 "stored_from": stored_from,
+                "days_after": DAYS_AFTER,
             },
         )
     values = pd.DataFrame(found.pop("values").map(lambda one: one or {}).tolist())

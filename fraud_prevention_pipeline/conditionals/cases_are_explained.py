@@ -1,6 +1,6 @@
 """Waits until `explain_cases` has asked the other models about each closed case.
 
-A case from before the first forest gets its label later, if the forest knows its day.
+A case gets its label as soon as a forest knows its days. One from before them stays without it.
 """
 
 import pandas as pd

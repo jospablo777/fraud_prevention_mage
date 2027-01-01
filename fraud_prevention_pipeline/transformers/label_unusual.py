@@ -4,7 +4,7 @@ import pandas as pd
 
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.stores import as_json, database
-from fraud_prevention_pipeline.usual import Usual
+from fraud_prevention_pipeline.usual import Usual, knows
 
 if "transformer" not in globals():
     from mage_ai.data_preparation.decorators import transformer
@@ -14,20 +14,16 @@ if "test" not in globals():
 
 @transformer
 def label_unusual(alerts: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
-    """One row per alert. `unusual` is empty for an alert from before the days of the forest.
-
-    In the first days of a bank every card is new. Compared with a later time, all payments of
-    those days would be unusual.
-    """
+    """One row per alert. `unusual` stays empty until a forest knows the days of the payment."""
     with database() as connection:
         newest = connection.execute(
             "SELECT file, first_day, last_day FROM analysis.forests ORDER BY last_day DESC LIMIT 1"
         ).fetchone()
     if newest is None:
         return pd.DataFrame({"payment_id": alerts.payment_id, "unusual": None})
-    usual = Usual.read(newest[0])
+    file, first_day, last_day = newest
+    usual = Usual.read(file)
     scores = usual.score({name: alerts[name].to_numpy() for name in FEATURES})
-    is_known = alerts.event_time >= pd.Timestamp(newest[1], tz="UTC")
     found = []
     for payment, score in zip(alerts[list(FEATURES)].to_dict("records"), scores, strict=True):
         label = bool(score > usual.limit)
@@ -36,8 +32,8 @@ def label_unusual(alerts: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
             {
                 "label": label,
                 "rank": round(usual.rank(score), 5),
-                "first_day": f"{newest[1]}",
-                "last_day": f"{newest[2]}",
+                "first_day": f"{first_day}",
+                "last_day": f"{last_day}",
                 "reasons": [
                     {
                         "feature": one.feature,
@@ -56,6 +52,7 @@ def label_unusual(alerts: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
             }
         )
     labels = pd.Series(map(as_json, found), index=alerts.index, dtype=object)
+    is_known = knows(first_day, last_day, alerts.event_time)
     return pd.DataFrame({"payment_id": alerts.payment_id, "unusual": labels.where(is_known, None)})
 
 

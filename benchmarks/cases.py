@@ -180,7 +180,8 @@ def measured(bank: int) -> dict[str, Any]:
     found = {
         "seconds": seconds,
         "orders": orders(new_alerts, bank),
-        "unusual": unusual(week, usual) | {"same_labels": same_labels(sample, week)},
+        "unusual": unusual(week, usual)
+        | {"same_labels": same_labels(sample, week), "first_weeks": first_weeks(paid, week, usual)},
         "opinions": opinions(new_alerts),
         "similar": similar_cases(similar.merge(paid, on="payment_id")),
         "patterns": patterns(outputs["find_patterns"], facts["patterns"], paid),
@@ -280,6 +281,22 @@ def same_labels(sample: pd.DataFrame, week: pd.DataFrame) -> dict[str, float]:
             labels.append(scores > np.quantile(scores, 1 - LABELLED))
         found[f"{trees}"] = float((labels[0] & labels[1]).sum() / labels[0].sum())
     return found
+
+
+def first_weeks(paid: pd.DataFrame, week: pd.DataFrame, usual: Usual) -> dict[str, float]:
+    """What a forest of the first two weeks of the stream says about payments six weeks later.
+
+    `labelled` is the part of them that gets its label, and `same_labels` the part of the newest
+    forest's labels that it gives as well.
+    """
+    first = paid[paid.event_time < at(DAYS.start + 14)].sample(JUDGED, random_state=0)
+    fitted = load("fit_usual", "transformer")[0](first.assign(is_sampled=True))
+    some = columns(week.sample(JUDGED, random_state=0))
+    newest, early = (one.score(some) > one.limit for one in (usual, Usual.read(fitted["file"])))
+    return {
+        "labelled": float(early.mean()),
+        "same_labels": float((newest & early).sum() / newest.sum()),
+    }
 
 
 def opinions(alerts: pd.DataFrame) -> dict[str, Any]:

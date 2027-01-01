@@ -109,6 +109,8 @@ The label has reasons as well. Each detail gets its usual value, one at a time, 
 
 The authors of the method use 100 trees. Two forests with other random numbers then share 60% of their labels, which would make the label a matter of luck. With 1,000 trees they share 88%.
 
+The days of the forest matter as well. In the first two weeks of a stream every card is new. A forest of these weeks would give the label to 7.7% of the payments six weeks later, so each forest judges only its own 14 days and the two after them.
+
 ## Second opinions
 
 Two checks ask whether another model would say the same. "Models differ" in the list shows the cases where the first one says no.

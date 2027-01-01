@@ -1,5 +1,7 @@
 """The forest as arrays must say what scikit-learn says, and its reasons must be rare."""
 
+from datetime import date, datetime
+
 import numpy as np
 import pytest
 
@@ -12,6 +14,7 @@ from fraud_prevention_pipeline.usual import (
     Usual,
     forest_arrays,
     inputs,
+    knows,
     steps_of,
     three_digits,
 )
@@ -119,3 +122,17 @@ def test_three_digits_are_kept() -> None:
     values = np.array([0.0, 0.012345, 1.0, 99.96, 1234.5])
     expected = [0, 0.0123, 1, 100, 1230]
     np.testing.assert_allclose(three_digits(values), expected, rtol=1e-6, atol=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("paid_at", "expected"),
+    [
+        ("2026-02-15T23:59Z", False),
+        ("2026-02-16T00:00Z", True),
+        ("2026-03-03T23:59Z", True),
+        ("2026-03-04T00:00Z", False),
+    ],
+)
+def test_a_forest_judges_its_own_days_and_the_two_after_them(paid_at: str, expected: bool) -> None:
+    days = date(2026, 2, 16), date(2026, 3, 1)
+    assert knows(*days, datetime.fromisoformat(paid_at)) is expected

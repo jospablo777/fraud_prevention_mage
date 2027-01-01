@@ -85,20 +85,22 @@ def test_a_rule_of_thumb_that_no_longer_holds_is_counted(open_page) -> None:
 
 
 @pytest.mark.parametrize(
-    ("compared_until", "said"), [(None, "Not compared yet"), ("2026-03-01", "None fits")]
+    ("name", "missing", "said"),
+    [
+        ("Pattern", {"pattern": None, "compared_until": None}, "Not compared yet"),
+        ("Pattern", {"pattern": None, "compared_until": "2026-03-01"}, "None fits"),
+        ("Unusual", {"unusual": None}, "The forest has not learned from these days."),
+    ],
 )
-def test_a_case_without_a_pattern_says_if_it_was_compared(
-    open_page, compared_until: str | None, said: str
-) -> None:
-    def without_pattern(route: Route) -> None:
+def test_a_missing_answer_says_why(open_page, name: str, missing: dict, said: str) -> None:
+    def without_answer(route: Route) -> None:
         answer = route.fetch()
-        changed = {"pattern": None, "compared_until": compared_until}
-        route.fulfill(response=answer, json=answer.json() | changed)
+        route.fulfill(response=answer, json=answer.json() | missing)
 
     page = open_page("")
-    page.route(re.compile(r"/api/cases/\w+$"), without_pattern)
+    page.route(re.compile(r"/api/cases/\w+$"), without_answer)
     page.reload()
-    expect(page.locator(".check", has_text="Pattern")).to_contain_text(said)
+    expect(page.locator(".check", has_text=name)).to_contain_text(said)
 
 
 # --- Everybody can read them ---

@@ -138,7 +138,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 and alert["decision"] is None
             ),
             "unusual": case.unusual(
-                analysis["unusual"] if analysis else None, about, None if analysis else usual
+                analysis["unusual"] if analysis else None,
+                about,
+                None if analysis else store.usual(about.payment["event_time"]),
             ),
             "second": case.second_opinion(analysis["second_opinion"]) if analysis else None,
             "versions": analysis["versions"]

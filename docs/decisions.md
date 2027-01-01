@@ -375,6 +375,8 @@ The scorecard knows the fraud of its training. Something new can only stand out 
 
 Random numbers were the difficulty. With the 100 trees that the authors of the method use [[32](#references)], two forests share 60% of their labels. With 1,000 trees they share 88%, and the file still has only 0.7 MB. The forest learns again after each day, because habits change. A case keeps the first label that it got, so it does not change while somebody works on it.
 
+The first label therefore has to be right, and a new system made that difficult. Its history of six weeks arrives within two minutes, and the first forest learns from the beginning of it, when every card is new. At six simulated banks a forest of the first two weeks gave the label to 7.7% of the payments six weeks later, and it found 42% of those that the newest forest labels. So a forest judges the payments of its own 14 days and of the two days after them. Alerts from later days wait for the next forest, which takes a minute or two.
+
 ### A what-if moves what depends on it
 
 The amount of a payment is also in two other details, the multiple of the usual amount and the sum of the day. Time, speed and the number of payments in the last hour hang together as well.

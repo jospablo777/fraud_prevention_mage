@@ -162,10 +162,10 @@ The container `analysis` holds a third service from the same project. It prepare
 
 | Pipeline | Starts | Works if | Takes |
 | --- | --- | --- | ---: |
-| `explain_cases` | every minute | an alert has no answers yet, or an open case has those of yesterday | 6.0 s |
-| `learn_usual` | every minute | a day is over | 8.1 s |
+| `explain_cases` | every minute | an alert has no answers yet, or an open case has those of yesterday | 6.1 s |
+| `learn_usual` | every minute | a day is over | 8.2 s |
 | `find_patterns` | every minute | a day is over, and 50 payments were reported as fraud | 2.6 s |
-| `describe_model` | every minute | the same, and the closed cases have their answers | 24.4 s |
+| `describe_model` | every minute | the same, and the closed cases have their answers | 24.1 s |
 
 The times are medians of six simulated banks ([cases.json](../benchmarks/results/cases.json)), the first one for the alerts of four weeks. As in the monitoring, a conditional block ends a run that has nothing to do.
 
@@ -189,7 +189,7 @@ The other three pipelines learn from whole days. Each takes a sample of 60,000 o
 
 Both trained models come as files in the image, next to the scorecard: [second_opinion.cbm](../fraud_prevention_pipeline/models/second_opinion.cbm) and [versions.npz](../fraud_prevention_pipeline/models/versions.npz). `make train` writes all three, so they come from the same payments.
 
-One Python process runs all pipelines, and MageML replaces it after 60 blocks. When the service stops, new alerts wait without the five answers. The next run takes up to 4,000 of them, the newest first. At the first start, many alerts come before the first forest and the first patterns. They get these two answers as soon as both know their day. If its tables get lost, the next runs make them again from the lake and the alerts.
+One Python process runs all pipelines, and MageML replaces it after 60 blocks. When the service stops, new alerts wait without the five answers. The next run takes up to 4,000 of them, the newest first. At the first start, many alerts come before the first forest and the first patterns. They get these two answers as soon as both know their day. A forest knows its own 14 days and the two after them. If its tables get lost, the next runs make them again from the lake and the alerts.
 
 [From a score to a decision](interpretation.md) explains the methods, the research behind them and how well they work.
 

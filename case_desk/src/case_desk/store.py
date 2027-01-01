@@ -17,7 +17,7 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from case_desk.settings import Settings
-from fraud_prevention_pipeline.usual import Usual
+from fraud_prevention_pipeline.usual import Usual, knows
 from web_kit.serve import connections
 
 CLOSED_AFTER = timedelta(days=7)  # as in the view `review_queue`
@@ -251,15 +251,18 @@ class Store:
                 [name],
             ).fetchone()
 
-    def usual(self) -> Usual | None:
-        """The newest forest. Its file is read again only if there is a newer one."""
+    def usual(self, paid_at: datetime | None = None) -> Usual | None:
+        """The newest forest. Its file is read again only if there is a newer one.
+
+        With the time of a payment, there is none if this forest does not know its days.
+        """
         with self._connection() as connection:
             if not _has_analysis(connection):
                 return None
             newest = connection.execute(
-                "SELECT max(last_day) AS last_day FROM analysis.forests"
+                "SELECT first_day, last_day FROM analysis.forests ORDER BY last_day DESC LIMIT 1"
             ).fetchone()
-            if newest["last_day"] is None:
+            if newest is None or (paid_at and not knows(**newest, paid_at=paid_at)):
                 return None
             if self._forest is None or self._forest[0] != newest["last_day"]:
                 row = connection.execute(
