@@ -21,6 +21,7 @@ import psycopg
 import pytest
 from deltalake import write_deltalake
 
+from fraud_prevention_pipeline.blocks import run_pipeline
 from fraud_prevention_pipeline.features import CATEGORIES, FEATURES
 from fraud_prevention_pipeline.scorecard import current
 
@@ -163,7 +164,7 @@ def create(database: str, template: str = "template1") -> None:
 
 
 @pytest.fixture(scope="session")
-def past(tmp_path_factory, run_pipeline) -> Iterator[Path]:
+def past(tmp_path_factory) -> Iterator[Path]:
     """Two calm weeks and the reference that the pipeline takes from them."""
     duckdb.sql("INSTALL delta")
     folder = tmp_path_factory.mktemp("past")
@@ -235,7 +236,7 @@ PROBLEMS = {
 }
 
 
-def test_a_calm_bank_has_no_findings(bank, run_pipeline) -> None:
+def test_a_calm_bank_has_no_findings(bank) -> None:
     bank.live(LIVE, LAST)
     outputs = run_pipeline("judge_days", days_per_run=30)
     assert not any(bank.verdicts().values())
@@ -246,7 +247,7 @@ def test_a_calm_bank_has_no_findings(bank, run_pipeline) -> None:
 
 
 @pytest.mark.parametrize("cause", PROBLEMS)
-def test_each_problem_has_its_own_finding(bank, run_pipeline, cause) -> None:
+def test_each_problem_has_its_own_finding(bank, cause) -> None:
     bank.live(LIVE, LAST, **PROBLEMS[cause])
     outputs = run_pipeline("judge_days", days_per_run=30)
     last = bank.verdicts()["2026-03-04"]
@@ -260,14 +261,14 @@ def test_each_problem_has_its_own_finding(bank, run_pipeline, cause) -> None:
     assert told == ([cause] if finding["severity"] == "alarm" else [])
 
 
-def test_broken_data_hides_what_follows_from_it(bank, run_pipeline) -> None:
+def test_broken_data_hides_what_follows_from_it(bank) -> None:
     """The amounts moved as well, but only because of the unit."""
     bank.live(LIVE, LAST, shops_in_cents)
     states = run_pipeline("judge_days", days_per_run=30)["diagnose"].states.iloc[-1]
     assert (states["data"], states["inputs"], states["fraud"]) == ("alarm", "follows", "ok")
 
 
-def test_a_day_is_judged_again_when_its_counts_change(bank, run_pipeline) -> None:
+def test_a_day_is_judged_again_when_its_counts_change(bank) -> None:
     bank.live(LIVE, LAST)
     run_pipeline("judge_days", days_per_run=30)
     late = payments_of(LIVE, 40, 0.3).head(60)
@@ -278,7 +279,7 @@ def test_a_day_is_judged_again_when_its_counts_change(bank, run_pipeline) -> Non
     assert causes == ["fraud_changed", "fraud_wave"]  # 60 cards more, none of them with an alert
 
 
-def test_the_hourly_watch_names_the_hour(bank, run_pipeline) -> None:
+def test_the_hourly_watch_names_the_hour(bank) -> None:
     noon = pd.Timestamp("2026-03-03T12:00", tz="UTC")
 
     def change(paid: pd.DataFrame) -> pd.DataFrame:
@@ -301,7 +302,7 @@ def test_the_hourly_watch_names_the_hour(bank, run_pipeline) -> None:
     assert second[0].startswith("Online payments without a device back at")
 
 
-def test_evidently_writes_a_report_of_a_day(bank, run_pipeline) -> None:
+def test_evidently_writes_a_report_of_a_day(bank) -> None:
     bank.live(LIVE, LIVE)
     run_pipeline("report_day", day="2026-03-02")
     [[day, size]] = bank.rows("SELECT day, length(html) FROM monitoring.reports")
@@ -330,9 +331,7 @@ def webhook() -> Iterator[tuple[str, list[dict], list[int]]]:
     server.server_close()
 
 
-def test_a_notice_is_sent_until_it_arrives_and_never_again(
-    bank, run_pipeline, webhook, monkeypatch
-) -> None:
+def test_a_notice_is_sent_until_it_arrives_and_never_again(bank, webhook, monkeypatch) -> None:
     url, messages, statuses = webhook
     monkeypatch.setenv("ALERT_WEBHOOK_URL", url)
     bank.live(LIVE, LAST, quiet=0.9)

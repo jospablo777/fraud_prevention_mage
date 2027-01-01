@@ -1,5 +1,7 @@
 """Did something go to another level, and at which hour? River finds it, ruptures dates it."""
 
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
 import ruptures
@@ -21,8 +23,12 @@ SPREAD = {
     "alerts": lambda number: 2 * np.sqrt(number + 0.375),
 }
 FURTHEST = 6.0  # Standard deviations. One wild hour must not count like a change of level.
-SMALLEST = 0.75
 SHORTEST = 3  # hours
+
+# With 2,000 payments an hour a detector sees changes that nobody needs to hear of. A change
+# is worth a message from this size on: a part of the usual level, or a distance from it.
+PART = {"payments": 0.1, "amount": 0.1, "alerts": 0.5}
+DISTANCE = {"online": 0.03, "without_device": 0.03, "score": 0.2}  # the score in log-odds
 
 
 @transformer
@@ -33,26 +39,42 @@ def find_shifts(hours: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
     of the day. ADWIN keeps a window of the latest hours and drops its older part when its
     mean is another one. All hours are read again in each run, so a run needs no memory of the
     one before and always gives the same result.
+
+    `size` counts how many times the change is as large as the smallest one worth a message.
     """
     rows = []
+    clock = hours.hour.dt.hour
     for signal, spread in SPREAD.items():
+        levels = pd.DataFrame({"now": hours[signal]})
+        levels["usual"] = clock.map(levels.now[hours.is_reference].groupby(clock).mean())
         distance = _from_usual(spread(hours[signal]), hours).to_numpy()
-        for found, start, before, after in _changes_of_level(distance):
-            now = hours.iloc[start : found + 1]
-            same_hours = hours[hours.is_reference].groupby(hours.hour.dt.hour)[signal].mean()
+
+        def size(first: int, last: int, signal: str = signal, levels: pd.DataFrame = levels):
+            return _size(signal, *levels.iloc[first:last].mean())
+
+        for found, start, before, after in _changes_of_level(distance, size):
+            now = levels.iloc[start : found + 1].mean()
             rows.append(
                 {
                     "signal": signal,
                     "found_at": hours.hour.iloc[found],
                     "started_at": hours.hour.iloc[start],
-                    "value": now[signal].mean(),
-                    "usual": same_hours.loc[now.hour.dt.hour].mean(),
+                    "value": now.now,
+                    "usual": now.usual,
                     "size": after - before,
-                    "is_back": abs(after) < SMALLEST,
+                    "is_back": abs(after) < 1,
                 }
             )
     columns = ["signal", "found_at", "started_at", "value", "usual", "size", "is_back"]
     return pd.DataFrame(rows, columns=columns)
+
+
+def _size(signal: str, value: float, usual: float) -> float:
+    """How far a level is from the usual one, as a multiple of what is worth a message."""
+    if signal in DISTANCE:
+        return (value - usual) / DISTANCE[signal]
+    # Half an event more keeps hours without any alert from being endlessly far away.
+    return np.log((value + 0.5) / (usual + 0.5)) / np.log(1 + PART[signal])
 
 
 def _from_usual(values: pd.Series, hours: pd.DataFrame) -> pd.Series:
@@ -68,8 +90,13 @@ def _from_usual(values: pd.Series, hours: pd.DataFrame) -> pd.Series:
     return distance.fillna(0).clip(-FURTHEST, FURTHEST)
 
 
-def _changes_of_level(distance: np.ndarray) -> list[tuple[int, int, float, float]]:
-    """The place at which each change was found, its start, and the levels before and after."""
+def _changes_of_level(
+    distance: np.ndarray, size: Callable[[int, int], float]
+) -> list[tuple[int, int, float, float]]:
+    """The hour at which each change was found, its first hour, and the sizes before and after.
+
+    ADWIN says that the mean changed and ruptures splits the hours where it did.
+    """
     changes, begin, window = [], 0, _window()
     for place, value in enumerate(distance):
         window.update(value)
@@ -78,8 +105,8 @@ def _changes_of_level(distance: np.ndarray) -> list[tuple[int, int, float, float
         level = distance[begin : place + 1]
         search = ruptures.Binseg(model="l2", min_size=SHORTEST, jump=1).fit(level.reshape(-1, 1))
         [split, _] = search.predict(n_bkps=1)
-        before, after = level[:split].mean(), level[split:].mean()
-        if abs(after - before) < SMALLEST:
+        before, after = size(begin, begin + split), size(begin + split, place + 1)
+        if abs(after - before) < 1:
             continue
         begin += split
         changes.append((place, begin, before, after))
@@ -99,3 +126,9 @@ def _window() -> ADWIN:
 def starts_before_it_is_found(shifts: pd.DataFrame, *args) -> None:
     wrong = int((shifts.started_at > shifts.found_at).sum())
     assert wrong == 0, f"{wrong} changes start after they were found"
+
+
+@test
+def is_worth_a_message(shifts: pd.DataFrame, *args) -> None:
+    small = int((shifts["size"].abs() < 1).sum())
+    assert small == 0, f"{small} changes are too small to matter to anybody"

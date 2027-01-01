@@ -5,6 +5,8 @@ from random import Random
 
 import pytest
 
+from fraud_prevention_pipeline.blocks import block
+
 
 def data(messages: list[dict]) -> list[dict]:
     """What the sink writes, after a look at the key."""
@@ -17,7 +19,7 @@ def data(messages: list[dict]) -> list[dict]:
 
 
 @pytest.fixture
-def featured(block, message):
+def featured(message):
     """Payments through `card_features`, with a state that lasts for the test."""
     state = {}
     return lambda *payments: block("card_features")(
@@ -25,7 +27,7 @@ def featured(block, message):
     )
 
 
-def test_a_payment_becomes_what_the_contract_describes(block, featured, payment, contract) -> None:
+def test_a_payment_becomes_what_the_contract_describes(featured, payment, contract) -> None:
     online = {"channel": "online", "device_id": "phone"}
     scored = data(block("score_payments")(featured(payment(), payment(**online))))
     assert len(scored) == 2
@@ -54,7 +56,7 @@ def test_the_state_carries_from_batch_to_batch(featured, payment) -> None:
     ],
 )
 def test_a_bad_message_is_refused_with_its_reason(
-    block, message, payment, contract, payload, key, reason
+    message, payment, contract, payload, key, reason
 ) -> None:
     state = {}
     batch = [message(payment()), message(payload, key), message(payment())]
@@ -68,24 +70,24 @@ def test_a_bad_message_is_refused_with_its_reason(
     assert set(state) == {"card-00001"}
 
 
-def test_an_error_in_the_code_is_no_refusal(block, message, payment) -> None:
+def test_an_error_in_the_code_is_no_refusal(message, payment) -> None:
     """It has to stop the stream. As a refusal it would drop good payments unnoticed."""
     with pytest.raises(json.JSONDecodeError):
         block("card_features")([message(payment())], state={"card-00001": "a damaged profile"})
 
 
-def test_fields_nobody_asked_for_stay_out(block, featured, payment) -> None:
+def test_fields_nobody_asked_for_stay_out(featured, payment) -> None:
     results = featured(payment(refused="no", note="hello", fraud_probability=0.0))
     assert block("refused_payments")(results) == []
     assert "note" not in data(block("score_payments")(results))[0]
 
 
-def test_an_empty_batch_is_fine(block) -> None:
+def test_an_empty_batch_is_fine() -> None:
     for name in ("score_payments", "model_alerts", "payments_by_device", "refused_payments"):
         assert block(name)([]) == []
 
 
-def test_the_review_cost_can_change_while_the_stream_runs(block, featured, payment) -> None:
+def test_the_review_cost_can_change_while_the_stream_runs(featured, payment) -> None:
     payments = featured(payment(amount=10.0))
     low = data(block("score_payments")(payments, broadcast={"review_cost": 1e-9}))
     high = data(block("score_payments")(payments, broadcast={"review_cost": 1e9}))
@@ -93,7 +95,7 @@ def test_the_review_cost_can_change_while_the_stream_runs(block, featured, payme
     assert low[0]["review_cost"] == 1e-9
 
 
-def test_an_alert_explains_itself(block, featured, payment, contract) -> None:
+def test_an_alert_explains_itself(featured, payment, contract) -> None:
     scored = block("score_payments")(
         featured(payment(), payment(channel="online", device_id="phone")),
         broadcast={"review_cost": 1e-9},
@@ -111,7 +113,7 @@ def test_an_alert_explains_itself(block, featured, payment, contract) -> None:
     assert block("model_alerts")(quiet) == []
 
 
-def test_online_payments_go_on_by_device(block, featured, payment, contract) -> None:
+def test_online_payments_go_on_by_device(featured, payment, contract) -> None:
     online = {"channel": "online", "device_id": "phone"}
     scored = block("score_payments")(featured(payment(), payment(**online)))
     sent = block("payments_by_device")(scored)
@@ -120,7 +122,7 @@ def test_online_payments_go_on_by_device(block, featured, payment, contract) -> 
 
 
 @pytest.fixture
-def testing(block, payment):
+def testing(payment):
     """Payments of one device through `card_testing`, given as (minute, card)."""
     state, timers = {}, {}
 
@@ -163,7 +165,7 @@ def test_the_fourth_card_raises_an_alert_for_all_four(testing, contract) -> None
 
 
 @pytest.mark.parametrize("batches", [1, 5])
-def test_the_order_of_arrival_does_not_matter(block, payment, batches) -> None:
+def test_the_order_of_arrival_does_not_matter(payment, batches) -> None:
     """The payments of one device come from several partitions."""
     minutes = [(0, 1), (20, 2), (50, 3), (58, 4), (90, 5), (240, 6), (250, 7), (251, 7), (1200, 8)]
     payments = [

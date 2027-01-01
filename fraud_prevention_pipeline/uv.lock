@@ -1233,7 +1233,7 @@ wheels = [
 
 [[package]]
 name = "fraud-prevention-pipeline"
-version = "2.0.2"
+version = "2.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "numpy" },

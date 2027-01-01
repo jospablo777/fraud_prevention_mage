@@ -17,12 +17,12 @@ from data_synthesizer.payments import Payments
 from data_synthesizer.rhythm import day_start
 from data_synthesizer.simulation import Incident, Simulation
 from fraud_ml import paths
-from fraud_ml.blocks import block
 from fraud_ml.costs import CostPolicy
 from fraud_ml.evaluate import average_precision
 from fraud_ml.files import write_json
 from fraud_ml.history import REPLAY, TEST, TRAIN, USUAL, VALIDATION, Days, pick, table
 from fraud_ml.recipes import Predict, boosted_trees, read, thin
+from fraud_prevention_pipeline.blocks import block
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.scorecard import Scorecard
 

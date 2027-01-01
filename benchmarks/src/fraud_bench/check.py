@@ -9,23 +9,19 @@ the wrong past shows up as a difference.
 from __future__ import annotations
 
 import os
-import runpy
-from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
 
-import fraud_prevention_pipeline
+from data_synthesizer.changes import Change
 from data_synthesizer.rhythm import day_of, day_start
-from data_synthesizer.settings import Settings
 from data_synthesizer.simulation import LIVE_DAY, Incident, Simulation
 from fraud_bench.stack import Stack
+from fraud_prevention_pipeline.blocks import block
 
 type Rows = list[dict[str, Any]]
 
-BLOCKS = Path(fraud_prevention_pipeline.__file__).parent / "transformers"
 # These come from the clock on the wall.
 NOT_COMPARED = {"published_at", "scored_at"}
 
@@ -47,9 +43,10 @@ def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
     costs = stack.lake("SELECT DISTINCT review_cost FROM scored_payments").fetchall()
     if len(costs) > 1:
         raise SystemExit("Somebody changed the cost of a review. Check a stack without that")
-    settings = Settings()
-    simulation = simulated(settings, stack.simulator("GET", "/status")["incidents"])
-    days = range(LIVE_DAY - settings.history_days, day_of(_ms(until)) + 1)
+    bank = stack.simulator("GET", "/world")["settings"]
+    first_day = LIVE_DAY - bank.pop("history_days")
+    simulation = simulated(stack, bank)
+    days = range(first_day, day_of(_ms(until)) + 1)
     first_date = _first_kept_date(stack)
     kept_from = datetime.fromisoformat(f"{first_date}T00:00:00Z")
     expected = Expected()
@@ -95,14 +92,12 @@ def _compare_all(stack: Stack, until: datetime) -> dict[str, Any]:
     }
 
 
-def simulated(settings: Settings, incidents: Rows) -> Simulation:
-    """The bank of the simulator, which has the same variables in its environment."""
+def simulated(stack: Stack, bank: dict[str, Any]) -> Simulation:
+    """The bank of the simulator, with everything that somebody did to it."""
+    incidents = stack.simulator("GET", "/status")["incidents"]
+    changes = stack.simulator("GET", "/changes?reveal=true")
     return Simulation(
-        seed=settings.seed,
-        cards=settings.cards,
-        payments_per_day=settings.payments_per_day,
-        imitation=settings.imitation,
-        fraud_share=settings.fraud_share,
+        **bank,
         incidents=[
             Incident(
                 kind=incident["kind"],
@@ -112,6 +107,17 @@ def simulated(settings: Settings, incidents: Rows) -> Simulation:
             )
             for incident in incidents
         ],
+        changes=[
+            Change(
+                kind=change["kind"],
+                start_day=_day(change["starts_at"]),
+                strength=change["strength"],
+                shape=change["shape"],
+                days=change["days"],
+                end_day=change["ends_at"] and _day(change["ends_at"]),
+            )
+            for change in changes
+        ],
     )
 
 
@@ -119,10 +125,10 @@ class Expected:
     """The blocks of the streams, called one after the other."""
 
     def __init__(self) -> None:
-        self._features = _block("card_features")
-        self._score = _block("score_payments")
-        self._by_device = _block("payments_by_device")
-        self._rule = _block("card_testing")
+        self._features = block("card_features")
+        self._score = block("score_payments")
+        self._by_device = block("payments_by_device")
+        self._rule = block("card_testing")
         self._profiles: dict[str, Any] = {}
         self._devices: dict[str, Any] = {}
         self.alerts: set[str] = set()
@@ -137,11 +143,6 @@ class Expected:
         self.alerts |= {message["data"]["alert_id"] for message in found}
         self.alerts |= {f"model:{row['payment_id']}" for row in rows if row["is_alert"]}
         return rows
-
-
-def _block(name: str) -> Callable[..., Rows]:
-    plain = {"transformer": lambda function: function}
-    return runpy.run_path(str(BLOCKS / f"{name}.py"), init_globals=plain)[name]
 
 
 def _compare(stack: Stack, rows: Rows, begin: datetime, end: datetime) -> dict[str, Any]:
@@ -200,6 +201,10 @@ def _first_kept_date(stack: Stack) -> str:
     """The oldest date that the housekeeping leaves in the lake."""
     dates = sorted(folder.name.removeprefix("event_date=") for folder in stack.days())
     return dates[max(0, len(dates) - int(os.environ["LAKE_RETENTION_DAYS"]))]
+
+
+def _day(time: str) -> int:
+    return day_of(_ms(datetime.fromisoformat(time)))
 
 
 def _ms(time: datetime) -> int:

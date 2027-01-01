@@ -15,7 +15,6 @@ from data_synthesizer.reports import LONGEST_DAYS
 from data_synthesizer.rhythm import DAY_MS, day_start
 from data_synthesizer.simulation import LIVE_DAY, MINUTE_MS, Simulation
 from fraud_ml import paths
-from fraud_ml.blocks import block
 from fraud_ml.costs import CostPolicy
 from fraud_ml.evaluate import average_precision, curve, evaluate, reliability
 from fraud_ml.export import card, dumps
@@ -30,6 +29,7 @@ from fraud_ml.recipes import (
     scorecard,
     thin,
 )
+from fraud_prevention_pipeline.blocks import block
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.scorecard import Scorecard
 
