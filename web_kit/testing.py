@@ -163,6 +163,8 @@ def visitor(browser: Browser, site: str, *, refused: Sequence[int] = ()) -> Iter
 def problems(page: Page) -> list[str]:
     """What keeps people from reading a page: one that is too wide, or breaks a rule of WCAG."""
     page.wait_for_load_state("networkidle")
+    # Further down, a head that stays at the top covers a part of some buttons.
+    page.evaluate("scrollTo(0, 0)")
     wider = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
     found = Axe().run(page, options={"runOnly": WCAG}).response["violations"]
     return ["The page is wider than the screen"] * (page.evaluate(wider) > 0) + [

@@ -353,6 +353,7 @@ ul.differs b { font-weight: 560; }
 .fact.bad strong { color: var(--alarm); }
 .card > h2 + .soft { margin-bottom: 10px; }
 .card > h3 { margin: 16px 0 6px; }
+.card > h3:first-child { margin-top: 0; }
 .kinds-of-fraud { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
 .kinds-of-fraud .flush > header { padding: 16px 18px 12px; }
 .kinds-of-fraud li a { display: flex; gap: 10px; align-items: center; padding: 11px 18px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }

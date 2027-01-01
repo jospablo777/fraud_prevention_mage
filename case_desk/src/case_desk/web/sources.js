@@ -3,6 +3,7 @@ export const SOURCES = {
   linkedin: { name: "Chandak and Verma, Dynamic content prioritization at LinkedIn", url: "https://engineering.linkedin.com/blog/2023/augmenting-our-content-moderation-efforts-through-machine-learni" },
   meta: { name: "King and Gotimer, How We Review Content at Meta", url: "https://about.fb.com/news/2020/08/how-we-review-content/" },
   hoffrage: { name: "Hoffrage et al., Communicating Statistical Information", url: "https://doi.org/10.1126/science.290.5500.2261" },
+  akl: { name: "Akl et al., Using Alternative Statistical Formats", url: "https://doi.org/10.1002/14651858.CD006776.pub2" },
   radar: { name: "Stripe Radar, risk levels", url: "https://docs.stripe.com/radar/risk-evaluation" },
   wcag: { name: "WCAG 2.2, Use of color", url: "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html" },
   forest: { name: "Liu et al., Isolation-Based Anomaly Detection", url: "https://doi.org/10.1145/2133360.2133363" },

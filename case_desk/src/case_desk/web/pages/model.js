@@ -196,7 +196,7 @@ function Words({ model }) {
     ["Level", "Low below 5%, medium from 5%, high from 50%."],
     ["Points", "What a detail adds to the score or takes from it, in percentage points. All points together are the difference between this payment and an average one."],
     ["Theme", "A group of details that tell the same story, such as the pace of the payments."],
-    ["Expected loss", `The score times the amount and the fee of €${count(model.fraud_fee)}. It sorts the list of cases.`],
+    ["Expected loss", `The score times the amount and the fee of €${count(model.fraud_fee)}. It sorts the cases of one level.`],
     ["Unusual", "Rarer than 995 of 1,000 payments, whatever the score says. Found by an isolation forest."],
     ["Second model", "Another kind of model from the same training, asked for a second opinion."],
     ["Version", "One of eight scorecards from different samples. Their mean is the score."],

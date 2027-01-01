@@ -130,7 +130,7 @@ def details(subject: Subject, usual: Usual | None, bars: Mapping[str, Any] | Non
             one |= {"usual": _usual(feature, subject.values, usual)}
             one |= {"rare": _rare(feature, value, usual)}
         if bars:
-            one |= _among_fraud(feature, value, bars)
+            one["bar"] = bar_of(feature, value, bars)
         found.append(one)
     return found
 
@@ -154,17 +154,6 @@ def _rare(feature: str, value: Any, usual: Usual) -> str | None:
     if share < 1e-5:
         return f"Almost no payment has {words}"
     return f"1 in {_about(1 / share)} payments has {words}"
-
-
-def _among_fraud(feature: str, value: Any, bars: Mapping[str, Any]) -> dict[str, Any]:
-    """The bar of a value in the chart of the detail, and how much more often fraud has it."""
-    place = bar_of(feature, value, bars)
-    counts = bars["details"][feature]
-    fraud, payments = counts["fraud"], counts["payments"]
-    other, others = payments[place] - fraud[place], sum(payments) - sum(fraud)
-    if fraud[place] < 5 or other < 5:
-        return {"bar": place}
-    return {"bar": place, "fraud_times": (fraud[place] / sum(fraud)) / (other / others)}
 
 
 def bar_of(feature: str, value: Any, bars: Mapping[str, Any]) -> int:

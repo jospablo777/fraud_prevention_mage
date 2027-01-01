@@ -1,6 +1,6 @@
 // Why the payment has this score: what each detail adds to the probability or takes from it.
 import { html, useState } from "../kit/dom.js";
-import { decimal } from "../kit/format.js";
+import { count, decimal, many } from "../kit/format.js";
 import { useChoice } from "../kit/live.js";
 import { Plot, Tip, withTip } from "../kit/plot.js";
 import { band, linear } from "../kit/scales.js";
@@ -8,16 +8,22 @@ import { Button, Choice, Icon, Legend, Note, Pairs } from "../kit/ui.js";
 import { NAMES, percent, places, points, said, THEMES, write } from "../desk.js";
 import { SOURCES } from "../sources.js";
 
-const SHOWN = 7;
+const FEWEST = 7;
+const MOST = 10;
+const LARGEST_REST = 0.25; // of the strongest bar. A larger rest would hide a part of the reasons.
 const OF_EACH_SIDE = 2; // the strongest ones of both directions are always among them
+const ENOUGH = 100; // payments. Fewer say too little about 10,000.
 
 /** The details with a bar of their own, and those that share the last one. */
 function split(details, all) {
   const ranked = details.toSorted((a, b) => Math.abs(b.points) - Math.abs(a.points));
   if (all) return [ranked, []];
   const must = [1, -1].flatMap((side) => ranked.filter((one) => one.points * side > 0).slice(0, OF_EACH_SIDE));
-  const chosen = new Set([...must, ...ranked].slice(0, Math.max(SHOWN, must.length)));
-  for (const one of ranked) if (chosen.size < SHOWN) chosen.add(one);
+  const order = [...new Set([...must, ...ranked])];
+  const rest = (shown) => Math.abs(order.slice(shown).reduce((sum, one) => sum + one.points, 0));
+  let shown = FEWEST;
+  while (shown < MOST && rest(shown) > LARGEST_REST * Math.abs(ranked[0].points)) shown += 1;
+  const chosen = new Set(order.slice(0, shown));
   return [ranked.filter((one) => chosen.has(one)), ranked.filter((one) => !chosen.has(one))];
 }
 
@@ -33,10 +39,10 @@ export function Why({ data, bars, onTry }) {
       </header>
       <${View} data=${data} bars=${bars} onTry=${onTry} />
       <p class="soft foot-line"><${Icon} name="lightbulb" size="15" /> These points describe this score. To see what another value would do, <button type="button" class="link" onClick=${() => onTry()}>ask what if</button>.</p>
-      <${Note} sources=${[SOURCES.shapley, SOURCES.lundberg, SOURCES.franconeri, SOURCES.jullum, SOURCES.kaur]}>
+      <${Note} sources=${[SOURCES.shapley, SOURCES.lundberg, SOURCES.franconeri, SOURCES.jullum, SOURCES.kaur, SOURCES.akl]}>
         The scorecard adds points on the scale of log-odds. People think in percentages, so each detail gets its Shapley value of the probability:
         the mean of what it adds over all orders in which the details can come. The values are exact and sum to the difference between this payment and an average one.
-        All bars start at one line, because the eye compares positions better than lengths.
+        All bars start at one line, because the eye compares positions better than lengths. An opened detail counts the fraud among 10,000 payments with its value and among 10,000 of all, because a ratio of the two looks larger than it is.
       <//>
     </section>`;
 }
@@ -149,8 +155,6 @@ function StepByStep({ data }) {
 
 /** What is known about one detail: how common its value is, and how common in fraud. */
 function About({ one, bars, second, onTry, digits }) {
-  const times = one.fraud_times;
-  const factor = (value) => decimal(value, value < 9.5 ? 1 : 0);
   return html`
     <div class="about-detail">
       <div>
@@ -162,14 +166,17 @@ function About({ one, bars, second, onTry, digits }) {
           ${one.usual && html`<dt>Usual</dt><dd>${one.usual}</dd>`}
           ${second !== undefined && html`<dt>Second model</dt><dd>${points(second, digits)} points</dd>`}
         </dl>
-        ${times !== undefined && html`<p>${times >= 1.5
-          ? html`Such a value is <b>${factor(times)} times as common</b> in reported fraud as in other payments.`
-          : times <= 1 / 1.5
-            ? html`Such a value is <b>${factor(1 / times)} times as common</b> in other payments as in reported fraud.`
-            : "Such a value is about as common in reported fraud as in other payments."}</p>`}
+        ${bars && html`<${Reported} fraud=${bars.details[one.feature].fraud[one.bar]} payments=${bars.details[one.feature].payments[one.bar]} bars=${bars} />`}
         ${onTry && html`<${Button} kind="small" icon="fork" action=${() => onTry(one.feature)}>Try other values<//>`}
       </div>
     </div>`;
+}
+
+/** Fraud among the payments with a value and among all of them, as counts of the same size. */
+function Reported({ fraud, payments, bars }) {
+  if (payments < ENOUGH) return html`<p>${payments ? `Only ${many(payments, "payment")} had such a value, and ${count(fraud)} of them ${fraud === 1 ? "was" : "were"} reported as fraud.` : "No payment of the last two weeks had such a value."}</p>`;
+  const of = (some, all) => count((10_000 * some) / all);
+  return html`<p>Of 10,000 payments with such a value, <b>${of(fraud, payments)}</b> were reported as fraud. Of 10,000 payments of all kinds, ${of(bars.fraud, bars.payments)} were.</p>`;
 }
 
 // --- How common each value is, in fraud and in other payments ---

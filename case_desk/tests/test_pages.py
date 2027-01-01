@@ -192,6 +192,31 @@ def test_the_reasons_can_be_read_in_three_ways(open_page) -> None:
     expect(why).to_contain_text("An average payment")
 
 
+def test_the_list_of_reasons_hides_no_strong_one(open_page) -> None:
+    """Either the others add little, or ten details have a bar of their own."""
+    page = open_page("/")
+    why = page.locator("#why")
+    for place in range(6):
+        rows(page).nth(place).click()
+        expect(why.locator("button.reason").first).to_be_visible()
+        numbers = why.locator(".reason:not(.head) b.number").all_inner_texts()
+        *own, rest = [float(one.replace("\N{MINUS SIGN}", "-")) for one in numbers]
+        assert 7 <= len(own) <= 10
+        assert len(own) == 10 or abs(rest) <= 0.26 * max(map(abs, own)), numbers
+
+
+def test_a_reason_counts_the_fraud_among_such_payments(open_page) -> None:
+    page = open_page("/")
+    why = page.locator("#why")
+    why.locator("button.reason").first.click()
+    expect(why.locator(".about-detail")).to_contain_text(
+        re.compile(
+            r"Of 10,000 payments with such a value, [\d,]+ were reported as fraud\. "
+            r"Of 10,000 payments of all kinds, \d+ were\."
+        )
+    )
+
+
 def test_a_suggested_change_opens_as_a_question(open_page) -> None:
     page = open_page("/")
     option = page.locator("#change .option").first
