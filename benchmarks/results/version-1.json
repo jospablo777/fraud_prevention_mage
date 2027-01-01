@@ -12,8 +12,8 @@
     "payments_per_second": 327
   },
   "peak_memory_mb": {
-    "pipeline": 318,
-    "generator": 485
+    "pipeline": 334,
+    "generator": 509
   },
   "log_bytes_per_payment": 1933,
   "parquet_files_per_1000_payments": 3.6,

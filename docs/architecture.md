@@ -36,7 +36,7 @@ Four kinds of people use it:
 ## From a payment to a decision
 
 1. The simulator sends a payment to the topic `payments`. Its key is the card.
-2. The stream `score_payments` compares it with the past of the card, adds up the points and compares the expected loss with the cost of a review. The score is in the topic `scored-payments` 45 ms after the payment, in the median.
+2. The stream `score_payments` compares it with the past of the card, adds up the points and compares the expected loss with the cost of a review. The score is in the topic `scored-payments` 44 ms after the payment, in the median.
 3. A suspicious payment also becomes an alert. It is in PostgreSQL after 0.2 seconds.
 4. Every online payment that names its device goes through Kafka once more, with the device as the key. The stream `detect_card_testing` finds bots that try one card after the other on the same device.
 5. Every five seconds `archive_scores` adds the scored payments to the Delta table.
@@ -227,9 +227,10 @@ The tokens and the password come from `.env`. The defaults are safe on one compu
 
 | What stops | Effect | What happens then |
 | --- | --- | --- |
-| Scoring service | 1.4 s without scores | Kafka drops the open transaction. The new process loads the profiles of the last commit and reads the batch again |
-| Simulator | 2.6 s without payments | It reads its clock from Kafka and goes on from there |
-| PostgreSQL, for 20 s | alerts wait 22 to 28 s, scores do not | The alerts stay in Kafka until the table takes them. The web apps say that the database does not answer |
+| Scoring service | 1.2 s without scores | Kafka drops the open transaction. The new process loads the profiles of the last commit and reads the batch again |
+| Only its Python processes | 0.9 s without scores | The service ends before the next commit, and Docker starts it again. [When a worker dies](#when-a-worker-dies) has the reason |
+| Simulator | 1.0 s without payments | It reads its clock from Kafka and goes on from there |
+| PostgreSQL, for 20 s | alerts wait 17 to 28 s, scores do not | The alerts stay in Kafka until the table takes them. The web apps say that the database does not answer |
 | Kafka | 13 s without scores | The broker starts in 12 s, and the streams find it within a second. Simulated time stands still until then |
 | Monitoring service | no verdicts, and nothing else | The pages say that it is silent. After the restart the next run, at most a minute later, judges up to 14 waiting days. The verdicts are the same as without the pause |
 | Case analysis | new alerts without the five views | The Case desk says that they come later. After the restart the next run, at most a minute later, takes up to 4,000 waiting alerts |

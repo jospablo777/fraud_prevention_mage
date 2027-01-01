@@ -124,8 +124,8 @@ make scenario FILE=scenarios/05-fraudsters-learn.yaml
 | Fraud found on 14 test days | 79% of the payments and 90% of the euros |
 | Alerts of the scorecard | 165 a day among 47,000 payments, 36% of them right |
 | Average precision, which is 1 if every fraud ranks above every honest payment | 0.802, with 0.803 for boosted trees and 0.680 for logistic regression |
-| From a payment to its score | 45 ms in the median, 63 ms for 99% |
-| Speed | 24,199 payments per second with one scoring service on 6 processors |
+| From a payment to its score | 44 ms in the median, 61 ms for 99% |
+| Speed | 25,160 payments per second with one scoring service on 6 processors |
 | After killing four containers, one after the other | no payment lost, none counted twice |
 | A medium score, with a second opinion | 77% are fraud if the second model says high, 8% if it says low |
 | Monitor on 336 calm days | 1 finding without a reason |

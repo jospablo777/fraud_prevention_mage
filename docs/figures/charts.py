@@ -488,24 +488,26 @@ def versions(theme: Theme) -> Figure:
 def crash(theme: Theme) -> Figure:
     """How long payments wait for their score when the scoring service dies and comes back."""
     seconds = 3
-    waits = {
-        run["signal"]: run["waits_ms"][: 10 * seconds]
-        for run in json.loads((RESULTS / "version-2.json").read_text())["crashes"]
-        if run["container"] == "scoring"
+    runs = {
+        "Its Python processes killed": ("workers", "KILL"),
+        "The container killed": ("scoring", "KILL"),
+        "Stopped in order": ("scoring", "TERM"),
     }
-    longest = max(filter(None, waits["KILL"] + waits["TERM"]))
-    figure, pair = panels(1, 2, height=2.7, head=0.4, sharey=True)
-    for axes, title, signal in zip(
-        pair, ("Killed", "Stopped in order"), ("KILL", "TERM"), strict=True
-    ):
+    waits = {
+        (run["container"], run["signal"]): run["waits_ms"][: 10 * seconds]
+        for run in json.loads((RESULTS / "version-2.json").read_text())["crashes"]
+    }
+    longest = max(wait for run in runs.values() for wait in waits[run] if wait is not None)
+    figure, row = panels(1, 3, height=2.7, head=0.4, sharey=True)
+    for axes, (title, run) in zip(row, runs.items(), strict=True):
         axes.set(title=title, xlim=(0, seconds), ylim=(0, longest * 1.1), xticks=range(seconds + 1))
         axes.set_xlabel("Seconds after the signal")
-        for tenth, wait in enumerate(waits[signal]):
+        for tenth, wait in enumerate(waits[run]):
             if wait is not None:
                 color = theme.orange if wait > 100 else theme.blue
                 bar(axes, tenth / 10 + 0.05, wait, 6, color)
-    pair[0].set_ylabel("Wait in ms")
-    pair[0].yaxis.set_major_formatter(thousands)
+    row[0].set_ylabel("Wait in ms")
+    row[0].yaxis.set_major_formatter(thousands)
     return figure
 
 
