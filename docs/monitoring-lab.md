@@ -29,7 +29,12 @@ The verdicts of a lesson are there one to two minutes after its start.
 | Silence | Most reports of fraud never arrive |
 | Two at once | A season and a new kind of fraud begin in the same week |
 
-Every lesson has a story, a task and an answer. Each one is a file in [scenarios](../scenarios), so you can change them and add your own.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/charts/lessons-dark.svg">
+  <img alt="The nine lessons as rows over sixteen days. Eight of them change the bank from the third day on. Prices, holidays and a new habit change the purchases. Fraudsters learn, step by step until the ninth day, and a wave of fraud change the attacks. The missing devices change the messages for four days. Silence changes the reports. In the last lesson the holidays begin on day 3 and a new kind of fraud on day 5." src="images/charts/lessons-light.svg">
+</picture>
+
+The height of a bar is the strength of the change. Every lesson has a story, a task and an answer. Each one is a file in [scenarios](../scenarios), so you can change them and add your own.
 
 Above the lessons stands a mystery. The bank starts a change that nobody names. You skip a week, look at the monitor and choose one of twelve answers. The page tells whether you are right and how long the monitoring took.
 
@@ -151,6 +156,11 @@ The shape matters for the monitor. In [the study](monitoring.md#how-well-it-work
 ## Tell the causes apart
 
 The table [What each cause looks like](monitoring.md#what-each-cause-looks-like) has the measured symptoms of all twelve. Go through them in this order:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/causes-dark.svg">
+  <img alt="Six questions, one below the other. If a check of the data failed, the data is broken. Fewer reports with as many alerts as before: the reports are late or lost. Fewer of the reported cards with an alert: the fraud has changed. More reports with the usual share of alerts: a wave of fraud. Many more alerts and no more fraud: honest people do something new. Only the inputs moved: payments look different. Six times no: everything is as usual." src="images/diagrams/causes-light.svg">
+</picture>
 
 1. If a check of the data failed, repair the data first, whatever else moved.
 2. If fewer cards report fraud while the alerts stay the same, the reports are late or lost. Had the fraud gone, the alerts would have fallen too.
