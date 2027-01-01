@@ -228,7 +228,7 @@ curl -X POST -H "Authorization: Bearer local-only" \
 ## References
 
 1. J. Gama, I. Žliobaitė, A. Bifet, M. Pechenizkiy, A. Bouchachia, ["A survey on concept drift adaptation"](https://doi.org/10.1145/2523813), ACM Computing Surveys 46(4), 2014.
-2. J. Lu, A. Liu, F. Dong, F. Gu, J. Gama, G. Zhang, ["Learning under Concept Drift: A Review"](https://arxiv.org/abs/2004.05785), IEEE Transactions on Knowledge and Data Engineering 31(12), 2018.
+2. J. Lu, A. Liu, F. Dong, F. Gu, J. Gama, G. Zhang, ["Learning under Concept Drift: A Review"](https://arxiv.org/abs/2004.05785), IEEE Transactions on Knowledge and Data Engineering 31(12), 2019.
 3. Z. C. Lipton, Y.-X. Wang, A. Smola, ["Detecting and Correcting for Label Shift with Black Box Predictors"](https://arxiv.org/abs/1802.03916), ICML, 2018.
 4. Board of Governors of the Federal Reserve System, FDIC and OCC, ["Supervisory Guidance on Model Risk Management"](https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm), attachment to SR 26-2, 17 April 2026.
 5. A. Dal Pozzolo, G. Boracchi, O. Caelen, C. Alippi, G. Bontempi, ["Credit Card Fraud Detection: A Realistic Modeling and a Novel Learning Strategy"](https://doi.org/10.1109/TNNLS.2017.2736643), IEEE Transactions on Neural Networks and Learning Systems 29(8), 2018.
