@@ -106,7 +106,7 @@ def places(values: pd.Series, name: str, names: list[str] | None = None) -> tupl
     A text has a bar for each name of the reference and a last one for unknown names.
     """
     if names is not None:
-        codes = pd.Categorical(values, categories=names).codes
+        codes = pd.Index(names).get_indexer(values)
         return np.where(codes < 0, len(names), codes), len(names) + 1
     edges = BINS[name]
     place = np.searchsorted(edges, values.to_numpy(), side="right")
