@@ -24,7 +24,7 @@ class Store:
         self.pool = connections(settings, read_only=True)
 
     def monitor(self) -> dict[str, Any]:
-        """Everything about the days except the details, as one list per measurement.
+        """Everything about the last days except the details, as one list per measurement.
 
         `days` gives the order. A usual value or a limit that never changes is a single number.
         """
@@ -56,6 +56,7 @@ class Store:
             "reference": {name: reference[name] for name in ("first_day", "last_day", "set_at")},
             "facts": reference["facts"],
             "days": list(place),
+            "has_older": len(days) == MOST_DAYS,
             "payments": [row["payments"] for row in days],
             "reports": [row["reports"] for row in days],
             "findings": [row["findings"] for row in days],

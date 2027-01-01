@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sys
 from datetime import datetime
 
@@ -32,6 +33,8 @@ def main() -> None:
     played.add_argument("--seconds", type=float, default=900)
     options = parser.parse_args()
 
+    # `docker stop` sends this signal. The exception lets a paused bank go on.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     stack = Stack()
     match options.command:
         case "check":

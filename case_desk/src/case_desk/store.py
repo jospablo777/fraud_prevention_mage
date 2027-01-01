@@ -158,7 +158,8 @@ class Store:
                 flagged AS ({FLAGGED} WHERE payment_id IN (SELECT payment_id FROM newest)
                     GROUP BY payment_id)
                 SELECT newest.*, event_time, flagged.card_id, flagged.amount, category, channel,
-                    country, probability, expected_loss, reported_at
+                    country, probability, expected_loss, reported_at,
+                    'model' = ANY(detectors) AS has_details
                 FROM newest LEFT JOIN flagged USING (payment_id)
                 LEFT JOIN fraud_reports USING (payment_id)
                 ORDER BY decided_at DESC

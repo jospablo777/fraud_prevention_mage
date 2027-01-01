@@ -28,6 +28,14 @@ def test_the_monitor_has_one_value_per_day(client) -> None:
                 assert not isinstance(columns[name], list) or len(columns[name]) == len(days)
 
 
+def test_an_old_bank_shows_its_last_days(client, monkeypatch) -> None:
+    assert not client.get("/api/monitor").json()["has_older"]
+    monkeypatch.setattr("model_watch.store.MOST_DAYS", 10)
+    monitor = client.get("/api/monitor").json()
+    assert (monitor["has_older"], len(monitor["days"])) == (True, 10)
+    assert monitor["days"][-1] == "2026-03-21"
+
+
 def test_it_names_the_cause(client) -> None:
     monitor = client.get("/api/monitor").json()
     first = monitor["days"].index("2026-03-02")

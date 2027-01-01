@@ -9,6 +9,11 @@ STACK := docker compose --profile bench
 ML := uv run --directory ml_and_experimentation fraud-ml
 EXPERIMENT := uv run --project fraud_prevention_pipeline --with-editable ./data_synthesizer python
 
+# A build adds a record with its time to the image. Since version 29, Docker counts this as a new
+# image, and `up` would replace the containers of a system that has not changed.
+# https://docs.docker.com/build/metadata/attestations/slsa-provenance/
+export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
+
 .DEFAULT_GOAL := help
 
 ##@ Run the system

@@ -5,6 +5,7 @@ export const SOURCES = {
   adwin: { name: "Bifet and Gavaldà, Learning from Time-Changing Data with Adaptive Windowing", url: "https://doi.org/10.1137/1.9781611972771.42" },
   river: { name: "Montiel et al., River", url: "https://arxiv.org/abs/2012.04740" },
   ruptures: { name: "Truong et al., Selective review of offline change point detection methods", url: "https://arxiv.org/abs/1801.00718" },
+  page: { name: "Page, Continuous Inspection Schemes", url: "https://doi.org/10.1093/biomet/41.1-2.100" },
   evidently: { name: "Evidently", url: "https://docs.evidentlyai.com" },
   univariate: { name: "NannyML, Univariate drift detection", url: "https://nannyml.readthedocs.io/en/stable/how_it_works/univariate_drift_detection.html" },
   cbpe: { name: "NannyML, Estimation of performance", url: "https://nannyml.readthedocs.io/en/stable/how_it_works/performance_estimation.html" },

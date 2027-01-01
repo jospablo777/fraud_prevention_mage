@@ -30,7 +30,7 @@ Copy `.env.example` to `.env` and change what you need. The most useful ones:
 | `IMITATION` | 0.35 | how well fraudsters hide, 0 to 1 |
 | `FRAUD_SHARE` | that of the real data | share of the payments that are fraud |
 | `HISTORY_DAYS` | 42 | days published at the start. With fewer, the first week has more false alerts. With less than 28, the monitoring has to wait for its reference. Only the first start uses it |
-| `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table |
+| `LAKE_RETENTION_DAYS` | 30 | days kept in the Delta table. The monitoring needs 15 or more for its reference |
 | `SCENARIO` | none | a file of the folder `scenarios`, without its ending. It describes the bank and its changes. Only the first start uses it |
 | `ALERT_WEBHOOK_URL` | none | address to which every new alarm of the monitoring goes, as `{"text": "..."}` |
 | `DASHBOARD_PORT` and others | 8501 | ports on your computer. `.env.example` has all of them |
@@ -116,6 +116,16 @@ docker compose exec postgres psql -U fraud -c "
   DELETE FROM monitoring.days WHERE day > (SELECT max(day) FROM monitoring.days) - 7"
 ```
 
+After some months a harmless finding about moved inputs can stay, because [the reference is old](monitoring.md#the-reference). This sets a new one:
+
+```bash
+docker compose exec postgres psql -U fraud -c "
+  DELETE FROM monitoring.reference;
+  DELETE FROM monitoring.days WHERE day >= (SELECT max(day) FROM monitoring.days) - 21"
+```
+
+Within a minute the service takes the oldest week in the Delta table that has a whole week before it, and after three or four more it has judged the three weeks since then again. Look at the page "Fraud found" first. A change of the last months belongs to the new reference, and nobody hears of it any more.
+
 The next run writes new ones, up to 14 days at a time. A problem keeps its first day, so nobody gets a second message about it. Days that have left the Delta table, which holds 30, cannot be judged again.
 
 ## Housekeeping of the case analysis
@@ -128,7 +138,7 @@ An open case gets new answers once a day, and keeps its first label "unusual". T
 docker compose exec postgres psql -U fraud -c "UPDATE analysis.cases SET compared_until = NULL"
 ```
 
-Each run renews up to 4,000 cases, the newest first, and took six seconds. The pages show the old answers until then. Deleting the rows would lose labels: the service keeps three forests, and none of them knows the days of older cases.
+Each run renews up to 4,000 cases, the newest first, and took six seconds. The pages show the old answers until then. An alert that only the rule against bots has raised needs its payment from the Delta table. Once that is gone, after 30 days, its case stays as it is, and the desk cannot open it any more either. Deleting the rows would lose labels: the service keeps three forests, and none of them knows the days of older cases.
 
 ## When something is wrong
 

@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 import duckdb
 import pytest
 from conftest import PAYMENTS, settings_for
+from deltalake import write_deltalake
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
@@ -133,6 +134,33 @@ def test_a_decision_without_an_alert_is_listed(client) -> None:
     assert (decided["payment_id"], decided["decision"]) == (chosen["payment_id"], "fraud")
     assert decided["probability"] == pytest.approx(chosen["probability"], abs=1e-6)
     assert decided["level"] == level(chosen["probability"]).name
+
+
+def test_a_decision_leaves_the_list_when_its_case_is_gone(
+    client, content, alerts, database, tmp_path
+) -> None:
+    """Only the alerts of the scorecard carry the details that the page of a case needs."""
+    of_the_rule = next(
+        one["payment_id"] for one in content["alerts"] if one["payment_id"] not in alerts
+    )
+    of_the_model = next(iter(alerts))
+    for chosen in (of_the_rule, of_the_model):
+        decide(client, chosen)
+    listed = {one["payment_id"] for one in client.get("/api/decided").json()}
+    assert listed == {of_the_rule, of_the_model}
+    kept = duckdb.sql(
+        f"FROM {PAYMENTS} WHERE payment_id NOT IN ('{of_the_rule}', '{of_the_model}')"
+    )
+    write_deltalake(tmp_path / "scored_payments", kept, partition_by=["event_date"])
+    with TestClient(create_app(settings_for(database, tmp_path))) as later:
+        [decided] = later.get("/api/decided").json()
+        assert decided["payment_id"] == of_the_model
+        assert later.get(f"/api/cases/{of_the_model}").status_code == 200
+        answer = later.get(f"/api/cases/{of_the_rule}")
+        assert answer.status_code == 404
+        [(first,)] = kept.aggregate("min(event_date)::DATE").fetchall()
+        since = f"{first.day} {first:%B}"
+        assert answer.json()["detail"] == f"No payment since {since} is called {of_the_rule}"
 
 
 def test_a_report_closes_a_case(client, database) -> None:

@@ -33,7 +33,7 @@ The same seed and day give the same payments every time, on ARM and on Intel pro
 | `POST /changes/{number}/end`, `POST /calm` | end one change, or all of them, with the next day |
 | `POST /scenario`, `GET /scenario` | load a [scenario file](../docs/monitoring-lab.md#change-the-bank-with-a-file), and write this bank as one |
 | `POST /preview` | what a change would do to a day, without starting it |
-| `GET /days/{day}`, `GET /cardholders/{card}` | a simulated day, or four weeks of a card, with the scheme behind each fraud |
+| `GET /days/{day}`, `GET /cardholders/{card}` | a simulated day, or four weeks of a card, with the scheme behind each fraud. Both take a number, such as 56, or 10737 for `card-10737` |
 | `GET /health`, `GET /metrics` | for Docker and Prometheus |
 
 [settings.py](src/data_synthesizer/settings.py) lists the environment variables.

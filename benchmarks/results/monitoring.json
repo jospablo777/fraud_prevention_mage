@@ -40,6 +40,35 @@
    "missed_euros_per_day": 1245.0
   }
  },
+ "faults": [
+  {
+   "hours": 4,
+   "faults": 1152,
+   "noticed": 408,
+   "called_over_too_early": 0,
+   "ends_noticed": 408,
+   "hours_until_over": 3.0,
+   "longest": 11.0
+  },
+  {
+   "hours": 24,
+   "faults": 1152,
+   "noticed": 1078,
+   "called_over_too_early": 0,
+   "ends_noticed": 1078,
+   "hours_until_over": 3.0,
+   "longest": 31.0
+  },
+  {
+   "hours": 240,
+   "faults": 1152,
+   "noticed": 1144,
+   "called_over_too_early": 2,
+   "ends_noticed": 1143,
+   "hours_until_over": 3.0,
+   "longest": 46.0
+  }
+ ],
  "days_per_case": 14,
  "changes": [
   {

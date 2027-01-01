@@ -219,7 +219,7 @@ function Inputs({ verdict }) {
   return html`
     <section class="card"><h2>Do payments still look as before?</h2>
       ${!verdict && html`<p class="soft">The monitoring has not judged a day yet.</p>`}
-      ${verdict && html`<p class="soft">How far the details of ${dayShort(verdict.day)} lie from the days of the test, as a part of the distance that counts as a change.</p>
+      ${verdict && html`<p class="soft">How far the details of ${dayShort(verdict.day)} lie from the usual days, as a part of the distance that counts as a change.</p>
         <div class="shifts">${Object.entries(THEMES).map(([theme, features]) => {
           const parts = features.map((name) => ({ name, part: by[name] ? by[name].value / by[name].high : 0 }));
           const worst = parts.reduce((a, b) => (b.part > a.part ? b : a));

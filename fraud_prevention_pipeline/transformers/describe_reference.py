@@ -25,6 +25,7 @@ def describe_reference(payments: pd.DataFrame, limits: pd.DataFrame, *args, **kw
 
     `points` are means over all payments. `fraud_points` are means over the reported thefts,
     with the standard deviation that tells whether a later difference is more than chance.
+    `of_test` is false for a week that stands in for the days of the test.
     """
     card = current()
     online = payments.channel == "online"
@@ -49,8 +50,10 @@ def describe_reference(payments: pd.DataFrame, limits: pd.DataFrame, *args, **kw
             mean = np.sum(binned[name], axis=0) / np.maximum(count, 1)
             shares[name]["points"] = mean.round(3).tolist()
     per_day = payments.groupby("day").size()
+    tested = (pd.Timestamp(card.tested_on[side]) for side in ("first_day", "last_day"))
     return {
         "days": len(per_day),
+        "of_test": bool(payments.day.between(*tested).all()),
         "payments": len(payments),
         "payments_per_day": float(per_day.mean()),
         "alerts_per_payment": float(payments.is_alert.mean()),

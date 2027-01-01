@@ -261,8 +261,8 @@ def test_a_new_scorecard_is_compared_with_itself(new_bank, tmp_path, monkeypatch
 
 
 def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
-    """One of the partitions of Kafka is 12 hours behind the others, which is the most."""
-    late = pd.Timestamp("2026-03-05T16:00", tz="UTC")
+    """One of the partitions of Kafka is two and a half days behind the others."""
+    late = pd.Timestamp("2026-03-03T16:00", tz="UTC")
 
     def behind(paid: pd.DataFrame) -> pd.Series:
         return (paid.card_id.str[-1].astype(int) % 3 == 0) & (paid.event_time >= late)
@@ -270,7 +270,7 @@ def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
     def counted() -> int:
         [[payments]] = bank.rows(
             "SELECT sum(value)::int FROM monitoring.hours WHERE signal = 'payments'"
-            " AND hour >= '2026-03-05T16:00Z'"
+            " AND hour >= '2026-03-03T16:00Z'"
         )
         return payments
 
@@ -278,37 +278,109 @@ def test_an_hour_is_counted_again_while_payments_come_late(bank) -> None:
     assert run_pipeline("watch_hours")["find_shifts"].signal.tolist() == ["payments"]
     assert bank.rows("SELECT * FROM monitoring.notices") == []
     first = counted()
-    bank.live(LAST, LAST, lambda paid: paid[behind(paid)])
+    days = pd.date_range(late.date(), LAST)
+    bank.live(days[0], LAST, lambda paid: paid[behind(paid)])
     assert run_pipeline("watch_hours")["find_shifts"].empty
     assert bank.rows("SELECT * FROM monitoring.notices") == []
-    paid = bank.payments_of(LAST, 40, 0.3)
+    times = pd.concat([bank.payments_of(day, 40, 0.3) for day in days]).event_time
     last = bank.rows("SELECT max(hour) FROM monitoring.hours")[0][0]
-    assert first < counted() == paid.event_time.between(late, last + pd.Timedelta(hours=1)).sum()
+    assert first < counted() == times.between(late, last + pd.Timedelta(hours=1)).sum()
 
 
-def test_the_hourly_watch_names_the_hour(bank) -> None:
-    noon = pd.Timestamp("2026-03-03T12:00", tz="UTC")
+@pytest.mark.parametrize("lasts", [4, 24])
+def test_the_hourly_watch_names_the_hours(bank, lasts) -> None:
+    begin = pd.Timestamp("2026-03-03T12:00", tz="UTC")
+    end = begin + pd.Timedelta(hours=lasts)
 
     def change(paid: pd.DataFrame) -> pd.DataFrame:
-        broken = paid.event_time.between(noon, noon + pd.Timedelta(days=1))
+        broken = (paid.event_time >= begin) & (paid.event_time < end)
         return paid.assign(device_days=paid.device_days.mask(broken))
 
     bank.live(LIVE, LAST, change)
     shifts = run_pipeline("watch_hours")["find_shifts"]
     shifts = shifts[shifts.signal == "without_device"]
-    assert shifts.started_at.tolist() == [
-        pd.Timestamp("2026-03-03T12:00"),
-        pd.Timestamp("2026-03-04T12:00"),
-    ]
+    assert shifts.started_at.dt.tz_localize("UTC").tolist() == [begin, end]
     waited = (shifts.found_at - shifts.started_at) / pd.Timedelta(hours=1)
-    assert waited.tolist() == [3, 11]
+    assert waited.tolist() == [3, 2]
     assert shifts.is_back.tolist() == [False, True]
     assert bank.rows("SELECT * FROM monitoring.notices") == []  # until a second look agrees
     assert "tell_people" in run_pipeline("watch_hours")
     assert "save_hours" not in run_pipeline("watch_hours")
-    [first, second] = bank.rows("SELECT title FROM monitoring.notices ORDER BY since")
+    [first, second] = bank.rows("SELECT title, text FROM monitoring.notices ORDER BY since")
     assert first[0].startswith("Online payments without a device: 100% in place of ")
+    assert first[1].startswith("The change began around 03 March, 12:00 UTC.")
     assert second[0].startswith("Online payments without a device back at")
+    assert second[1].startswith(f"The change ended around {end:%d %B, %H:%M} UTC.")
+
+
+def watched(moved: np.ndarray, chance: np.random.Generator) -> pd.DataFrame:
+    """The hours after two calm weeks, with the share of payments online moved by so much.
+
+    At night the bank has a tenth of the payments, so this share varies more.
+    """
+    hour = pd.date_range("2026-02-16T04:00", periods=24 * 14 + len(moved), freq="h")
+    payments = chance.poisson(1650 - 1350 * np.cos((hour.hour - 3) * np.pi / 12))
+    online = 0.33 + np.concatenate([np.zeros(24 * 14), moved])
+    hours = pd.DataFrame({"hour": hour, "payments": payments.astype(float)})
+    hours["online"] = chance.binomial(payments, online) / payments
+    for name in ("without_device", "amount", "score", "alerts"):
+        hours[name] = chance.normal(10, 0.01, len(hour))
+    return hours.assign(is_reference=hour < "2026-03-02T04:00")
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_change_that_lasts_is_not_called_over(seed) -> None:
+    moved = np.where(np.arange(24 * 14) < 56, 0, 0.04)
+    hours = watched(moved, np.random.default_rng(seed))
+    [shift] = block("find_shifts", "transformer")(hours).itertuples()
+    assert (shift.signal, shift.is_back) == ("online", False)
+    assert abs(shift.started_at - pd.Timestamp("2026-03-04T12:00")) <= pd.Timedelta(hours=3)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_quiet_night_is_not_the_end(seed) -> None:
+    """Players of a new game buy credits by day, and the scorecard takes them for bots.
+
+    All but a few of them sleep. So the first night may look like the end, and no later one.
+    """
+    chance = np.random.default_rng(seed)
+    hours = watched(np.zeros(24 * 12), chance)
+    played = np.where(hours.hour >= "2026-03-04T12:00", 50 * (hours.payments / 1650) ** 2, 0)
+    hours["alerts"] = chance.poisson(7 + played).astype(float)
+    shifts = block("find_shifts", "transformer")(hours)
+    assert shifts.is_back.tolist() in ([False], [False, True, False])
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_change_that_returns_is_found_again(seed) -> None:
+    hour = np.arange(24 * 8)
+    moved = np.where((hour >= 30) & (hour < 42) | (hour >= 47), 0.1, 0)
+    shifts = block("find_shifts", "transformer")(watched(moved, np.random.default_rng(seed)))
+    assert shifts.is_back.tolist() == [False, True, False]
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_each_change_ends_once(seed) -> None:
+    """Three changes that fade, turn around or follow each other, and hours without payments."""
+    chance = np.random.default_rng(seed)
+    moved, begin = np.zeros(24 * 20), chance.integers(5, 30)
+    for _ in range(3):
+        lasts, size = (
+            chance.choice([4, 8, 24, 72]),
+            chance.choice([-1, 1]) * chance.uniform(0.03, 0.15),
+        )
+        moved[begin : begin + lasts] = size
+        moved[begin + lasts // 3 : begin + lasts] *= chance.uniform(0.3, 1)
+        begin += lasts + chance.choice([0, 3, 12, 48])
+    hours = watched(moved, chance)
+    silent = 24 * 14 + chance.integers(0, begin)
+    hours.loc[silent : silent + 5, "online"] = np.nan
+    shifts = block("find_shifts", "transformer")(hours)
+    assert shifts.started_at.is_monotonic_increasing
+    assert shifts["value"].notna().all()
+    ends = shifts.is_back
+    assert ends.empty or (ends.iloc[-1] and not ends.iloc[0])
+    assert not (ends & ends.shift(fill_value=False)).any()
 
 
 def test_evidently_writes_a_report_of_a_day(bank) -> None:

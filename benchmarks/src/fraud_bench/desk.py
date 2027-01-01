@@ -62,7 +62,7 @@ def _cases_without_answer(stack: Stack) -> list[str]:
         """
         WITH cases AS (
             SELECT compared_until, (event_time - interval '4 hours')::date AS day
-            FROM analysis.cases
+            FROM analysis.cases WHERE event_time >= %s
         )
         SELECT
             (SELECT count(DISTINCT payment_id) FROM alerts AS a
@@ -73,6 +73,7 @@ def _cases_without_answer(stack: Stack) -> list[str]:
             (SELECT count(*) FROM cases WHERE coalesce(compared_until < day, true)
                 AND day <= (SELECT last_day FROM analysis.facts WHERE name = 'patterns'))
         """,
+        first,
         first,
     )
     waiting = {

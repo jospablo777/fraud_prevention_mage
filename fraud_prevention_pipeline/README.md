@@ -19,7 +19,7 @@ A [MageML](https://github.com/jospablo777/mage-ml) project with three services. 
 | --- | --- |
 | `set_reference` | notes what is usual on the test days, once for each scorecard, and fits the monitors |
 | `judge_days` | measures a day in six ways, names the cause of a problem and tells people |
-| `watch_hours` | looks for a sudden change within the day |
+| `watch_hours` | looks for a sudden change within the day, and for its end |
 | `report_day` | makes Evidently's report on a day, on request |
 
 `case-analysis` prepares what the [Case desk](../case_desk) shows beside a score. Its four pipelines look every minute whether there is work to do. [From a score to a decision](../docs/interpretation.md) explains the methods.

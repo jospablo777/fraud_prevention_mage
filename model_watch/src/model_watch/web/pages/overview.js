@@ -8,30 +8,30 @@ import { Area, Cursor, Line, Moment, Plot, Spark, Tip } from "../kit/plot.js";
 import { around, linear } from "../kit/scales.js";
 import { Card, Fact, Figure, Icon, Legend, Note, Prose, State, To } from "../kit/ui.js";
 import {
-  CHECKS, DayHead, DayStrip, FindingCard, Monitored, outside, QUESTIONS, StripLegend, label, stripTable,
+  before, CHECKS, DayHead, DayStrip, FindingCard, Monitored, outside, QUESTIONS, StripLegend, label, stripTable,
 } from "../monitor.js";
 import { SOURCES } from "../sources.js";
 
 export const Overview = () => html`<${Monitored}>${(monitor) => html`<${Page} monitor=${monitor} />`}<//>`;
 
 function Page({ monitor }) {
-  const { data, findings, days, isReference, day } = monitor;
+  const { data, facts, findings, isReference, day } = monitor;
+  const { first_day: first, last_day: last } = data.reference;
   const [main, ...others] = findings;
-  const live = days.filter((one) => !isReference(one)).length;
   return html`
     <${DayHead} monitor=${monitor} title="Overview">
-      Scorecard ${data.model}, compared with the ${data.reference ? many(days.length - live, "day") : "days"} on which it was tested.
+      Scorecard ${data.model}, compared with the ${facts.of_test === false ? `days from ${dayShort(first)} to ${dayShort(last)}` : `${many(facts.days, "day")} on which it was tested`}.
     <//>
     <${Watcher} />
     ${main
       ? html`<${FindingCard} one=${main} monitor=${monitor} big />`
-      : html`<${Calm} monitor=${monitor} isTest=${isReference(day)} />`}
+      : html`<${Calm} monitor=${monitor} isOneOfThem=${isReference(day)} />`}
     ${others.length > 0 && html`
       <div class="columns" style="--least: 380px">
         ${others.map((one) => html`<${FindingCard} key=${one.cause} one=${one} monitor=${monitor} />`)}
       </div>`}
     <${Path} monitor=${monitor} />
-    <${Figure} title="Every day so far" sub="A click on a day shows it on all pages." table=${stripTable(monitor)}
+    <${Figure} title=${data.has_older ? `The last ${data.days.length} days` : "Every day so far"} sub="A click on a day shows it on all pages." table=${stripTable(monitor)}
       note="A day is judged when it is over, and only with what was known at its end. Red asks somebody to act:
         broken data, or fraud that goes unseen. Amber tells that something moved without harm so far. An arrow marks
         limits that were passed because of another finding, which spares a second alarm for the same cause."
@@ -43,15 +43,16 @@ function Page({ monitor }) {
     <${Notices} monitor=${monitor} />`;
 }
 
-function Calm({ monitor, isTest }) {
-  const { value, data, index } = monitor;
+function Calm({ monitor, isOneOfThem }) {
+  const { value, data, facts, index } = monitor;
+  const then = facts.of_test === false ? "of the reference" : "on which the scorecard was tested";
   const alerts = value("score", "alerts");
   const found = value("reports", "share");
   return html`
     <article class="finding calm big">
       <div class="row"><span class="pill"><${Icon} name="check" size="12" />As usual</span></div>
-      <h2>${isTest ? "One of the days on which the scorecard was tested" : "Everything looks as it did when the scorecard was tested"}</h2>
-      <p>The data is whole, the payments resemble those of the test, and the scorecard finds its usual share of the fraud.</p>
+      <h2>${isOneOfThem ? "One of the days" : "Everything looks as on the days"} ${then}</h2>
+      <p>The data is whole, the payments resemble those of the ${before(facts)}, and the scorecard finds its usual share of the fraud.</p>
       <div class="facts">
         <${Fact} name="Payments" value=${count(data.payments[index])} />
         <${Fact} name="Alerts" value=${count(alerts.value * data.payments[index])} sub=${`${count(alerts.usual * data.payments[index])} are usual`} />
@@ -136,10 +137,10 @@ function Hours({ monitor }) {
       <div class="columns" style="--least: 320px">
         ${SIGNALS.map((signal) => html`<${HourChart} key=${signal.name} ...${signal} data=${data} shifts=${data.shifts.filter((one) => one.signal === signal.name)} isShown=${isShown} />`)}
       </div>
-      <${Note} sources=${[SOURCES.adwin, SOURCES.river, SOURCES.ruptures]}>
-        Each hour is compared with the same hour on the days of the test. The band holds two standard deviations
+      <${Note} sources=${[SOURCES.adwin, SOURCES.river, SOURCES.ruptures, SOURCES.page]}>
+        Each hour is compared with the same hour on the days of the ${before(monitor.facts)}. The band holds two standard deviations
         around the mean. The detector ADWIN from River decides whether the level changed, and ruptures finds the
-        hour at which it began.
+        hour at which it began. Page's test tells when the signal is back.
       <//>
     </section>`;
 }
@@ -181,7 +182,7 @@ function Notices({ monitor }) {
           <li key=${one.cause + one.since}>
             <${Icon} name="bell" />
             <div><b>${one.title}</b><p class="soft"><${Prose}>${one.text}<//></p></div>
-            <small class="soft">${one.cause === "shift" ? moment(one.since) : dayName(one.since)}${one.delivered_at && html`<br />sent`}</small>
+            <small class="soft">${one.cause.startsWith("shift") ? moment(one.since) : dayName(one.since)}${one.delivered_at && html`<br />sent`}</small>
           </li>`)}
       </ul>
     <//>`;

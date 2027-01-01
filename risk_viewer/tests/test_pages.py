@@ -343,7 +343,7 @@ def test_health_measures_a_week_against_the_reports() -> None:
     for choice, days in (("1 week", "7"), ("1 day", "1")):
         app.segmented_control[0].set_value(choice).run()
         gap = 100 * (0.5 - tested[days]["precision"])
-        assert app.metric[1].delta == f"{gap:+.1f} points against the test days"
+        assert app.metric[1].delta == f"{gap:+.1f} points against the usual share"
 
 
 @pytest.mark.usefixtures("world")

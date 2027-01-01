@@ -57,6 +57,12 @@ const NOTHING = {
   device_days: "No device",
 };
 
+/**
+ * What later days are compared with: the test of the scorecard. On a bank whose table no longer
+ * had those days it is another week.
+ */
+export const before = (facts) => (facts.of_test === false ? "reference" : "test");
+
 /** The name of a feature, as the explanations of the scorecard call it. */
 export const label = (facts, name) =>
   name === "fraud_probability" ? "Probability of fraud" : (facts.labels?.[name] ?? name);
@@ -214,7 +220,7 @@ export function DayStrip({ monitor, areas = QUESTIONS.map((one) => one.area) }) 
             ${tested.length > 0 && html`
               <g class="tested">
                 <line x1=${edge(tested[0])} x2=${edge(tested.at(-1)) + wide} y1="-7" y2="-7" />
-                <text class="tick" x=${edge(tested[0])} y="-12">Days of the test</text>
+                <text class="tick" x=${edge(tested[0])} y="-12">Days of the ${before(data.facts)}</text>
               </g>`}
             ${rows.map(({ area, name }, row) => html`
               <g key=${area} transform=${`translate(0 ${row * pitch})`}>

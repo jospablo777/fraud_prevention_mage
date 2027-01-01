@@ -134,7 +134,7 @@ function Connected({ payment, data }) {
   const [view, setView] = useState("table");
   const alerts = data.card.filter((one) => one.is_alert && one.payment_id !== payment.payment_id);
   const groups = [
-    { name: "Other alerts of this card", icon: "case", rows: alerts, all: alerts.length, none: "This card has no other alert in 30 days." },
+    { name: "Other alerts of this card", icon: "case", rows: alerts, all: alerts.length, none: "This card has no other alert in the last weeks." },
     { name: "Same device, other cards", icon: "link", rows: data.device.newest, all: data.device.payments, none: payment.device_id ? "No other card paid with this device." : payment.channel === "online" ? "The device hides its identity." : "Payments in a shop tell no device." },
     { name: "Other alerts at this shop within a day", icon: "pattern", rows: data.shop.newest, all: data.shop.alerts, none: atTheShop(data.shop.payments) },
   ];

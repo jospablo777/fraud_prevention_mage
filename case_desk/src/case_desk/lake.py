@@ -8,7 +8,7 @@ Source: DuckDB, Delta extension, https://duckdb.org/docs/2.0/core_extensions/del
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -79,6 +79,11 @@ class Lake:
             {"payment_id": payment_id},
         )
         return rows[0] if rows else None
+
+    def first_date(self) -> date:
+        """The oldest one that the table has."""
+        [row] = self._rows("SELECT min(event_date)::DATE AS first FROM payments()")
+        return row["first"]
 
     def payments(self, payment_ids: list[str]) -> list[dict[str, Any]]:
         """Those of the payments that the table still has."""

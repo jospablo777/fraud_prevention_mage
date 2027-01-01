@@ -78,27 +78,31 @@ def _alarms(connection) -> list[tuple]:
 
 
 def _shifts(connection) -> list[tuple]:
-    """One notice per event. A fault moves several signals, and some of them take longer."""
+    """One notice per event. A fault moves several signals, and some of them take longer. Its
+    end is an event of its own."""
     rows = connection.execute(
         "SELECT signal, found_at, started_at, value, usual, size, is_back"
         " FROM monitoring.shifts WHERE model_version = %s AND is_sure"
         " ORDER BY found_at, abs(size) DESC",
         [current().version],
     ).fetchall()
-    notices, since, told_at = [], None, None
+    notices: list[list] = []
+    latest: dict[str, tuple] = {}
     for signal, found_at, started_at, value, usual, _, is_back in rows:
         name, write = SIGNALS[signal]
+        cause, verb = ("shift_over", "ended") if is_back else ("shift", "began")
         said = (
             f"{name} back at {write(value)}"
             if is_back
             else f"{name}: {write(value)} in place of {write(usual)}"
         )
+        since, told_at, notice = latest.get(cause, (None, None, []))
         if since is None or abs(started_at - since) > ONE_EVENT:
-            since, told_at = started_at, found_at
-            text = f"The change began around {since:%d %B, %H:%M} UTC."
-            notices.append(["shift", since, said, text])
+            text = f"The change {verb} around {started_at:%d %B, %H:%M} UTC."
+            notices.append([cause, started_at, said, text])
+            latest[cause] = started_at, found_at, notices[-1]
         elif found_at == told_at:
-            notices[-1][3] += f" {said}."
+            notice[3] += f" {said}."
     end = "The verdict on the day follows when it is over."
     return [(cause, since, title, f"{text} {end}") for cause, since, title, text in notices]
 

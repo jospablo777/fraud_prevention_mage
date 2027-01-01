@@ -8,6 +8,7 @@ The monitoring
 
 - A second MageML service compares every day with the days on which the scorecard was tested, with NannyML, Evidently, River and ruptures. It names one cause for each problem, says since when it lasts, and tells people once.
 - A test for reports of fraud says on the first evening whether fewer frauds are found than usual, although most reports are still missing by then.
+- Six signals are watched from hour to hour. A message goes out four or five hours after a field breaks, and another one when its values are back at their usual level.
 - `make bench-monitor` measures how fast and how reliable all this is: twelve banks, twelve changes, and 336 calm days with one finding.
 
 Model watch
@@ -57,9 +58,11 @@ The project
 - MageML 0.9.13 replaces 0.9.9.
 - All images run on Python 3.12, because NannyML supports no newer one. The code also runs on 3.13 and 3.14.
 - Dependabot proposes no version of pandas that Evidently cannot use.
+- A second `make up` replaces only the containers whose code has changed. On a new installation of Docker 29 it replaced every container that the project builds, and the stream stood still meanwhile.
 - An app that runs without a container listens on 127.0.0.1, like the ports of the containers. Before, other computers in the network could reach it.
 - `make check` needs 0.5 GB in place of 0.7. If a computer runs out of memory, Linux ends the check and the monitoring before Kafka and the streams.
 - All ten containers together need 3.2 GB of memory, so 4 GB for Docker are still enough.
+- PostgreSQL may use 384 MB in place of 256. That is enough for a bank that runs for months.
 - New pages: components, decisions, monitoring, the lab, from a score to a decision, CatBoost's tools, and a tutorial in which you decide two cases. Methods, numbers and ideas from elsewhere have a list of sources at the end of a page, and a comment where the code uses them.
 
 ## 2.0.2 (December 2026)

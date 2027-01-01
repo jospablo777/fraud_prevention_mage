@@ -149,7 +149,7 @@ function Tested({ rule }) {
           <${Examples} rows=${data.examples} />`}
       <${Propose} rule=${rule} isReady=${!old && settled === rule} />
       <${Note} sources=${[SOURCES.duckdb]}>
-        Each change asks the table with the scored payments of the last 30 days. A payment counts once it is a week old. A quarter of the fraud is reported later or never, so the rule is a little better than these numbers.
+        Each change asks the table with the scored payments of the last weeks. A payment counts once it is a week old. A quarter of the fraud is reported later or never, so the rule is a little better than these numbers.
       <//>
     </section>`;
 }

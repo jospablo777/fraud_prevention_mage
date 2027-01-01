@@ -79,6 +79,8 @@ The reference also needs 50 payments that were reported as fraud, because nobody
 
 A release brings a new reference. The older payments in the lake still have the scores of the scorecard before, so the queries of the monitoring score them again ([stores.py](../fraud_prevention_pipeline/stores.py)). Every comparison is then between scores of one scorecard, and a release raises no alarm of its own.
 
+A reference gets old. In a bank that ran for five simulated months, the first finding came twelve weeks after the test. The share of the time of day had passed its limit of 4%, because every card had a longer past by then and its usual hours were known better. From then on every other day had this note, with 5% at most. The scorecard found as much of the fraud as before, 74% to 78% in each month. [Operations](operations.md#housekeeping-of-the-monitoring) tells how to set a new reference.
+
 ### The data
 
 [check_data.py](../fraud_prevention_pipeline/transformers/check_data.py) lets Evidently count the payments, the unknown names, the extreme amounts and the missing devices, each with a test. One payment with an unknown name is enough for an alarm: the stream gives it the points for unknown names, which are a guess. Two questions need the shops one by one, and SQL answers them. A share of missing devices that rises from 8% to 76% says that something broke. The 465 shops that used to send the device, and leave it out now, say where.
@@ -118,14 +120,15 @@ A finding has a title, an explanation with its numbers, a piece of advice, and i
 
 ## From hour to hour
 
-The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[9](#references)], so the watch compares that. Then two methods share the work [[10](#references), [11](#references)]:
+The verdict on a day comes too late for a field that broke at noon. `watch_hours` compares each hour with the same hour of the reference days, which takes the rhythm of the day out. A count of alerts varies more the larger it is. Its square root varies equally at every level [[9](#references)], so the watch compares that. Then three methods share the work [[10](#references), [11](#references), [12](#references)]:
 
 1. ADWIN from the library River keeps a window of the latest hours. It drops the older part as soon as its mean differs from that of the newer part.
 2. ruptures looks back over the window and finds the hour at which the mean changed.
+3. Page's test finds the end of the change. It adds up, hour by hour, how much better the usual level explains the signal than the changed one.
 
-A message follows if the change is large enough to matter to a person, such as 3 more payments in 100 without a device. It says what changed and since when.
+A message follows if the change is large enough to matter to a person, such as 3 more payments in 100 without a device. It says what changed and since when. A second one tells that the signal is back at its usual level, as a rule three hours after the end.
 
-Each run counts the last 12 hours again. After a pause some payments reach the table later than others, and an hour with half of its payments looks like a change. A message goes out only when a second run has found the same change.
+Each run counts the payments in every hour of the Delta table, and measures an hour again if it has more of them than before. After a pause some payments reach the table later than others. They were 18 hours apart in a test with a pause of 30 days, and an hour with half of its payments looks like a change. A message goes out only when a second run has found the same change with the same numbers.
 
 ## How well it works
 
@@ -141,6 +144,16 @@ The 336 calm days after the reference brought one finding, and it lasted a day. 
 At full strength seven of the twelve changes are found on their first day at all six banks, and the other five within four days. At half strength every change is still found at every bank, and the new kind of fraud takes 5 to 12 days. Small concept drift is the hard case. If fraudsters learn only a quarter as much, the scorecard finds 71% of the frauds in place of 79%, and two weeks of reports are too few to tell this from chance at five of six banks.
 
 The hourly watch is faster where the payments themselves change. At full strength it sent its message 4 or 5 hours after the data broke, after 4 to 7 hours for moved shopping, higher prices, new customers and the new habit, and after 28 to 43 hours for a wave of fraud, at five of six banks. It cannot see that fraudsters learn, because nothing in the payments of an hour shows it.
+
+Faults end as well. In the calm weeks of the twelve banks, the study adds faults of three lengths to each of the six signals: small ones, such as 15% fewer payments, and large ones, such as 40% fewer.
+
+| A fault of | Noticed | Called over too early | Its end noticed |
+| --- | ---: | ---: | --- |
+| 4 hours | 408 of 1,152 | 0 | all 408, half of them within 3 hours, the last one after 11 |
+| a day | 1,078 of 1,152 | 0 | all 1,078, half of them within 3 hours, the last one after 31 |
+| ten days | 1,144 of 1,152 | 2 | 1,143, half of them within 3 hours, the last one after 46 |
+
+Of 576 small faults, the watch noticed 20 that lasted four hours and 502 that lasted a day.
 
 ### What each cause looks like
 
@@ -187,6 +200,7 @@ The orange mark falls with the truth when the fraud changes, and stays near its 
 - A small change of the fraud, for some weeks. The square root in the formulas is the reason: half the effect needs four times the reports.
 - A second problem behind broken data. It appears when the data is whole again.
 - Seasons. The reference has 14 days of one winter. A finding about moved inputs in every December would be right and of little use.
+- What a new reference already contains. If somebody sets one while the scorecard misses fraud, missing it becomes the usual state.
 - The right limits for another bank. They were chosen for 47,000 payments and 60 reports a day. With fewer of them the limits based on chance grow by themselves, and the others need a new study.
 
 ## The pages
@@ -238,3 +252,4 @@ curl -X POST -H "Authorization: Bearer local-only" \
 9. F. J. Anscombe, ["The Transformation of Poisson, Binomial and Negative-Binomial Data"](https://doi.org/10.1093/biomet/35.3-4.246), Biometrika 35, 1948.
 10. A. Bifet, R. Gavaldà, ["Learning from Time-Changing Data with Adaptive Windowing"](https://doi.org/10.1137/1.9781611972771.42), SIAM International Conference on Data Mining, 2007. The implementation is from J. Montiel and others, ["River: machine learning for streaming data in Python"](https://arxiv.org/abs/2012.04740), 2020.
 11. C. Truong, L. Oudre, N. Vayatis, ["Selective review of offline change point detection methods"](https://arxiv.org/abs/1801.00718), Signal Processing 167, 2020.
+12. E. S. Page, ["Continuous Inspection Schemes"](https://doi.org/10.1093/biomet/41.1-2.100), Biometrika 41(1/2), 1954.
