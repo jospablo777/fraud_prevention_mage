@@ -44,7 +44,10 @@ class AppSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_ignore_empty=True)
 
-    host: str = "0.0.0.0"
+    # The pages have no login, so only this computer should reach them. The images set 0.0.0.0,
+    # and compose.yaml publishes their ports on 127.0.0.1. MITRE, CWE-1327: Binding to an
+    # Unrestricted IP Address, https://cwe.mitre.org/data/definitions/1327.html
+    host: str = "127.0.0.1"
     allowed_hosts: str = "127.0.0.1,localhost"  # names of this server, with commas
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432

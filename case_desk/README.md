@@ -43,6 +43,8 @@ Red, amber and green stand for the risk, and red and green bars for what raises 
 | `POSTGRES_HOST`, `_PORT`, `_DB`, `_USER`, `_PASSWORD` | `127.0.0.1:5432`, database and user `fraud` | alerts, decisions, and the results of the case analysis |
 | `LAKE_ROOT` | `/var/lib/lake` | the folder of the Delta table |
 | `DASHBOARD_PORT`, `WATCH_PORT` | 8501, 8502 | for the links to the other apps |
+| `HOST`, `PORT` | 127.0.0.1, 8503 | where the app listens. The image sets `HOST` to 0.0.0.0 |
+| `ALLOWED_HOSTS` | `127.0.0.1,localhost` | the names under which it answers ([why](../docs/architecture.md#who-may-do-what)) |
 
 ## Develop
 

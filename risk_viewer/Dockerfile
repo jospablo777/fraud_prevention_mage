@@ -18,7 +18,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 RUN HOME=/app .venv/bin/python -c "import duckdb; duckdb.sql('INSTALL delta')"
 
 FROM python:${PYTHON}-slim-trixie
-ENV PATH=/app/.venv/bin:$PATH HOME=/app PYTHONPATH=/app/pipeline PYTHONUNBUFFERED=1
+ENV PATH=/app/.venv/bin:$PATH HOME=/app PYTHONPATH=/app/pipeline PYTHONUNBUFFERED=1 \
+    STREAMLIT_SERVER_ADDRESS=0.0.0.0
 RUN useradd --uid 10001 --no-create-home fraud && install -d -o fraud /app /var/lib/lake
 WORKDIR /app
 COPY --from=build --chown=fraud /app /app

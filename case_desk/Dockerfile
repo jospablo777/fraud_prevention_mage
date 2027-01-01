@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-edi
 RUN HOME=/app .venv/bin/python -c "import duckdb; duckdb.sql('INSTALL delta')"
 
 FROM python:${PYTHON}-slim-trixie
-ENV PATH=/app/.venv/bin:$PATH HOME=/app PYTHONPATH=/app PYTHONUNBUFFERED=1
+ENV PATH=/app/.venv/bin:$PATH HOME=/app PYTHONPATH=/app PYTHONUNBUFFERED=1 HOST=0.0.0.0
 RUN useradd --uid 10001 --no-create-home fraud && install -d -o fraud /app /var/lib/lake
 WORKDIR /app
 COPY --from=build --chown=fraud /app/.duckdb ./.duckdb

@@ -210,7 +210,7 @@ If the computer itself runs out of memory, Linux ends one of the processes. [com
 
 ## Who may do what
 
-All ports listen on 127.0.0.1, so nobody else in the network reaches them. Inside, each part gets what it needs:
+All ports listen on 127.0.0.1, so nobody else in the network reaches them. The same goes for an app that runs without a container. Inside, each part gets what it needs:
 
 - The three MageML services ask for a token. One token reads, another one also changes.
 - The Case desk adds decisions to the table `reviews` and keeps everything else in its schema `desk`. Like Model watch, it refuses changes that another web site sends.

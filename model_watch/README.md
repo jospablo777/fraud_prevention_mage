@@ -46,6 +46,8 @@ Styles, controls and charts come from the [web kit](../web_kit).
 | `MONITORING_URL`, `MONITORING_TOKEN` | `http://127.0.0.1:8091` | the service that computes them, for its state and for a report of Evidently |
 | `SIMULATOR_URL` | empty | the simulated bank |
 | `DASHBOARD_PORT`, `DESK_PORT` | 8501, 8503 | for the links to the other apps |
+| `HOST`, `PORT` | 127.0.0.1, 8502 | where the app listens. The image sets `HOST` to 0.0.0.0 |
+| `ALLOWED_HOSTS` | `127.0.0.1,localhost` | the names under which it answers ([why](../docs/architecture.md#who-may-do-what)) |
 
 ## Develop
 
