@@ -62,10 +62,10 @@ const Track = ({ value, other, at }) => html`
 
 const Sides = ({ at }) => html`
   <div class="sides" style=${{ "--zero": `${at.zero}%` }}>
-    ${at.zero > 12 && html`<span class="less">← lowers</span>`}<span class="more">raises →</span>
+    ${at.zero > 12 && html`<span class="less"><span class="arrow">← </span>lowers</span>`}<span class="more">raises<span class="arrow"> →</span></span>
   </div>`;
 
-function ByDetail({ data, bars, onTry }) {
+export function ByDetail({ data, bars, onTry }) {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(null);
   const [compare, setCompare] = useChoice("compare", false);
@@ -167,7 +167,7 @@ function About({ one, bars, second, onTry, digits }) {
           : times <= 1 / 1.5
             ? html`Such a value is <b>${factor(1 / times)} times as common</b> in other payments as in reported fraud.`
             : "Such a value is about as common in reported fraud as in other payments."}</p>`}
-        <${Button} kind="small" icon="fork" action=${() => onTry(one.feature)}>Try other values<//>
+        ${onTry && html`<${Button} kind="small" icon="fork" action=${() => onTry(one.feature)}>Try other values<//>`}
       </div>
     </div>`;
 }
@@ -195,7 +195,7 @@ export function parts(feature, bars) {
 
 const KEY = [{ tone: "orange", name: "Reported fraud" }, { tone: "gray", name: "Other payments" }];
 
-export function Distribution({ feature, place, bars, height = 150, shade }) {
+export function Distribution({ feature, place, bars, height = 150, shade, legend = true }) {
   const { fraud, others } = parts(feature, bars);
   const names = barNames(feature, bars);
   const whole = (value) => `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
@@ -216,8 +216,14 @@ export function Distribution({ feature, place, bars, height = 150, shade }) {
   // and the others have their edges.
   const extra = names.length - edges.length - 1;
   const named = names.slice(0, extra + (edges[0] < 0.01 ? 1 : 0));
+  // Labels need about 36 pixels each, and the last edge matters the most.
+  const ticks = (width) => {
+    const all = edges.slice(named.length - extra).map((edge, index) => ({ edge, at: names[index + 1 + named.length] }));
+    const every = Math.ceil((36 * names.length) / width);
+    return all.filter((_, index) => (all.length - 1 - index) % every === 0);
+  };
   return html`
-    <${Legend} items=${KEY} />
+    ${legend && html`<${Legend} items=${KEY} />`}
     <${Plot} height=${height} left=${34} right=${4} top=${place === undefined ? 10 : 28} bottom=${22} label=${`${NAMES[feature]}: parts of fraud and of other payments`}
       x=${(range) => band(names, range, 6)} y=${(range) => linear([0, most], range)} yTicks=${{ format: (value) => `${Math.round(value * 100)}%`, wanted: 3 }}>
       ${(x, y, width, inner) => html`
@@ -232,7 +238,7 @@ export function Distribution({ feature, place, bars, height = 150, shade }) {
             </g>`;
         })}
         ${place !== undefined && place !== null && html`<text class="tick own" x=${Math.min(width - 34, Math.max(34, x.middle(names[place])))} y="-14" text-anchor="middle">this payment</text>`}
-        ${edges.slice(named.length - extra).map((edge, index) => html`<text class="tick" key=${edge} x=${x(names[index + 1 + named.length]) - 3} y=${inner + 15} text-anchor="middle">${write(feature, edge)}</text>`)}
+        ${ticks(width).map(({ edge, at }) => html`<text class="tick" key=${edge} x=${x(at) - 3} y=${inner + 15} text-anchor="middle">${write(feature, edge)}</text>`)}
         ${named.map((name) => html`<text class="tick" key=${name} x=${x.middle(name) - 2} y=${inner + 15} text-anchor="middle">${name}</text>`)}`}
     <//>`;
 }

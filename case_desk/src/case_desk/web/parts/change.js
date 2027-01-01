@@ -237,7 +237,7 @@ function Several({ data, changes, onChanges }) {
     <${Scenarios} data=${data} changes=${changes} answer=${names.length && !old ? answer : null} onLoad=${onChanges} />
     <${Note} sources=${[SOURCES.face, SOURCES.shapley]}>
       The effect of a change is its mean over all orders of the changes, so the effects sum to the difference between the two scores.
-      Fifteen rules hold for every payment that the bank can have, and a combination that breaks one of them gets no score.
+      Some rules hold for every payment that the bank can have, and a combination that breaks one of them gets no score.
     <//>`;
 }
 

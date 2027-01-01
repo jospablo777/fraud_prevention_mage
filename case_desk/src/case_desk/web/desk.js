@@ -1,8 +1,8 @@
 // What all pages share: the words for the details, the levels of risk, and how they are drawn.
 import { html, useEffect, useState } from "./kit/dom.js";
 import { count, decimal, short, signed } from "./kit/format.js";
-import { ask } from "./kit/live.js";
-import { Icon } from "./kit/ui.js";
+import { address, ask } from "./kit/live.js";
+import { Icon, To } from "./kit/ui.js";
 
 /** What the server wrote into the page, from the modules that the streams use as well. */
 export const settings = JSON.parse(document.getElementById("settings").textContent);
@@ -47,6 +47,23 @@ export const points = (value, digits = 1) => signed(value, digits);
 /** "7 of 10" for a share, with at most two digits, for a text that people remember. */
 export const outOf = (share, total = 100) => `${Math.round(share * total)} of ${total}`;
 export const range = ([low, high]) => `${decimal(low * 100, 0)} to ${decimal(high * 100, 0)}%`;
+/**
+ * The range in which a share lies with a confidence of 95%. Wilson (1927), Probable Inference,
+ * https://doi.org/10.1080/01621459.1927.10502953
+ */
+export function likely(part, total) {
+  if (!total) return [0, 1];
+  const z = 1.959964;
+  const found = part / total;
+  const more = (z * z) / total;
+  const middle = (found + more / 2) / (1 + more);
+  const half = (z * Math.sqrt((found * (1 - found)) / total + more / (4 * total))) / (1 + more);
+  return [Math.max(0, middle - half), Math.min(1, middle + half)];
+}
+
+const regions = new Intl.DisplayNames("en", { type: "region" });
+export const country = (code) => regions.of(code) ?? code;
+
 /** How rare a payment is, for a part of all payments that are less unusual than it. */
 export function rarity(rank) {
   if (rank >= 0.9999) return "Fewer than 1 in 10,000 payments is as unusual";
@@ -99,6 +116,22 @@ export function useAnswer(url, body) {
   }, [url, key]);
   return { data: answer.data, error: answer.key === key ? answer.error : null, old: Boolean(key) && answer.key !== key };
 }
+
+/** The value that came last, once nothing has changed for a while. */
+export function useSettled(value, wait = 250) {
+  const [settled, setSettled] = useState(value);
+  const key = JSON.stringify(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), wait);
+    return () => clearTimeout(timer);
+  }, [key]);
+  return settled;
+}
+
+/** Parts of a page that are open one at a time. The address keeps which one. */
+export const Tabs = ({ page, items, value }) => html`
+  <nav class="tabs" aria-label="Parts of this page">${items.map(({ value: one, name }) => html`
+    <${To} key=${one} href=${address(page, { view: one })} aria-current=${one === value ? "page" : undefined}>${name}<//>`)}</nav>`;
 
 /** A lamp with the color of a level. The word beside it says the same. */
 export const Lamp = ({ level, title }) =>

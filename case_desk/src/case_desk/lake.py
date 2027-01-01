@@ -163,6 +163,7 @@ class Lake:
 
         `reported` are the payments known as fraud, and `flagged` those with an alert of any
         detector. Payments from `closed` on can still be reported, so they have no outcome.
+        `of_fraud` counts all closed fraud of these days, with or without the rule.
         """
         text, values = sql(rule, "rule_")
         rows = self._rows(
@@ -189,7 +190,23 @@ class Lake:
             """,
             {"reported": reported, "flagged": flagged, "closed": closed, **values},
         )
-        return {"conditions": written(rule), "text": sentence(rule), "days": rows}
+        [fraud] = self._rows(
+            """
+            WITH known AS (SELECT unnest($reported::VARCHAR[]) AS payment_id)
+            SELECT count(*) AS payments, coalesce(sum(amount), 0) AS amount
+            FROM payments() JOIN known USING (payment_id)
+            WHERE event_time < $closed
+              AND (event_time - INTERVAL 4 HOUR)::DATE
+                  >= (SELECT min(event_date)::DATE FROM payments())
+            """,
+            {"reported": reported, "closed": closed},
+        )
+        return {
+            "conditions": written(rule),
+            "text": sentence(rule),
+            "days": rows,
+            "of_fraud": fraud,
+        }
 
     def examples(self, rule: Rule, reported: list[str], closed: datetime) -> list[dict[str, Any]]:
         """Closed payments that a rule covers: five thefts and five others, the largest ones."""
