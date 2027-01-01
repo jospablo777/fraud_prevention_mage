@@ -237,4 +237,5 @@
   .thefts li { grid-template-columns: 74px 1fr; }
   .thefts li small { grid-column: 2; }
   .choice { flex-wrap: wrap; }
+  .day-strip { margin-right: 8px; } /* room for the last date */
 }

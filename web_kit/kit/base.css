@@ -223,6 +223,8 @@ main > .page { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
 .choice { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line); }
 .choice button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; min-height: 28px; padding: 3px 11px; border: 0; border-radius: 7px; background: none; color: var(--soft); font-weight: 540; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .choice button:hover { color: var(--ink); }
+.figure > .choice { flex-wrap: wrap; }
+.figure > .choice button { padding-inline: 8px; }
 .choice button[aria-checked="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
 input[type="text"], input[type="search"], input[type="number"], select, textarea { min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--raised); width: 100%; }
 textarea { resize: vertical; line-height: 1.55; }

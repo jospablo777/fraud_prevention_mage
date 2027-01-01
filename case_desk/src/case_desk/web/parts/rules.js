@@ -11,10 +11,15 @@ import { Distribution } from "./why.js";
 
 const MOST = 4;
 const EXAMPLE = [{ feature: "times_usual_amount", sign: ">=", value: 4 }]; // while there are no suggestions
+const worthOf = (amount, fraud, payments, cost) => amount + fraud * cost.fraud_fee - payments * cost.review_cost;
+// The search used the first two weeks. `holds` asks the same of the two weeks after them.
 const GROUPS = [
-  { name: "review", title: "Pay for their reviews", says: "The fraud they find is worth more than the reviews cost." },
-  { name: "sure", title: "Few false alarms", says: "Chosen because more than half of what they flagged was fraud." },
-  { name: "missed", title: "Find what has no alert", says: "Fraud that the scorecard and the rule for bots let pass." },
+  { name: "review", title: "Pay for their reviews", says: "The fraud they find is worth more than the reviews cost.",
+    counts: (one) => [one.fraud, one.payments], holds: (one, cost) => worthOf(one.amount, one.fraud, one.payments, cost) > 0 },
+  { name: "sure", title: "Few false alarms", says: "More than half of what they flag is fraud.",
+    counts: (one) => [one.fraud, one.payments], holds: (one) => one.fraud > one.payments / 2 },
+  { name: "missed", title: "Find what has no alert", says: "Fraud that the scorecard and the rule for bots let pass.",
+    counts: (one) => [one.new_fraud, one.new_payments], holds: (one, cost) => worthOf(one.new_amount, one.new_fraud, one.new_payments, cost) > 0 },
 ];
 
 export function Rules({ start }) {
@@ -22,20 +27,25 @@ export function Rules({ start }) {
   const { data: usual } = useData("/api/facts/usual");
   const [conditions, setConditions] = useState(start ?? null);
   if (!facts) return html`<${Waiting} error=${error} url="/api/facts/rules" />`;
-  const questions = facts.content?.questions;
-  const first = questions?.review.rules[0]?.conditions ?? EXAMPLE;
-  const rule = conditions ?? first;
+  const groups = facts.content && GROUPS.map((group) => ({
+    ...group,
+    rules: facts.content.questions[group.name].rules
+      .map((one) => ({ ...one, holds: group.holds(one.tested, facts.content) }))
+      .toSorted((a, b) => b.holds - a.holds),
+  }));
+  const rule = conditions ?? groups?.[0].rules[0]?.conditions ?? EXAMPLE;
   return html`
     <div class="designer">
       <section class="card starts">
         <h2>Start from a rule</h2>
-        <p class="soft">${questions ? "Found in two weeks of payments. The numbers are from the two weeks after them." : `Suggestions ${COME}`}</p>
-        ${questions && GROUPS.map(({ name, title, says }) => html`
+        <p class="soft">${groups ? "Found in two weeks of payments. The numbers are from the two weeks after them." : `Suggestions ${COME}`}</p>
+        ${groups?.map(({ name, title, says, counts, rules }) => html`
           <div key=${name}><h3>${title}</h3><p class="soft"><small>${says}</small></p>
-            ${questions[name].rules.length
-              ? html`<ul>${questions[name].rules.map((one) => html`
+            ${rules.length
+              ? html`<ul>${rules.map((one) => html`
                   <li key=${one.text}><button type="button" aria-pressed=${JSON.stringify(one.conditions) === JSON.stringify(rule)} onClick=${() => setConditions(one.conditions)}>
-                    <span>${one.text}</span><small class="soft">${count(one.tested.fraud)} of ${count(one.tested.payments)} were fraud</small></button></li>`)}</ul>`
+                    <span>${one.text}</span><small class="soft">${ofThem(counts(one.tested))} were fraud${!one.holds && `, before that ${ofThem(counts(one.found))}`}</small>
+                    ${!one.holds && html`<span class="pill">Stopped working</span>`}</button></li>`)}</ul>`
               : html`<p><small>No rule on these details pays for its reviews. Each of them would flag thousands of genuine payments.</small></p>`}</div>`)}
       </section>
       <div class="stack">
@@ -45,6 +55,8 @@ export function Rules({ start }) {
       </div>
     </div>`;
 }
+
+const ofThem = ([fraud, payments]) => `${count(fraud)} of ${count(payments)}`;
 
 function Editor({ rule, bars, onChange }) {
   const change = (place, set) => onChange(rule.map((one, index) => (index === place ? { ...one, ...set } : one)));
@@ -115,7 +127,7 @@ function Tested({ rule }) {
   const sum = (name) => closed.reduce((total, one) => total + one[name], 0);
   const [payments, fraud, amount] = [sum("payments"), sum("fraud"), sum("amount")];
   const [fresh, freshFraud, freshAmount] = [sum("new_payments"), sum("new_fraud"), sum("new_amount")];
-  const worth = (money, found, reviews) => money + found * data.fraud_fee - reviews * data.review_cost;
+  const worth = (money, found, reviews) => worthOf(money, found, reviews, data);
   const days = new Set(closed.map((one) => one.day)).size || 1;
   return html`
     <section class=${`card tested ${old || settled !== rule ? "old" : ""}`} aria-live="polite">

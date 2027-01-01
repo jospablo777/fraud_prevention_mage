@@ -336,6 +336,50 @@ def test_a_rule_is_designed_tested_and_proposed(open_page) -> None:
     expect(page.locator(".proposed")).to_have_count(0)
 
 
+def test_a_rule_that_stopped_working_says_so_and_comes_last(open_page) -> None:
+    """Thieves change their ways, and the two weeks after the search show it."""
+
+    def with_two_rules(route: Route) -> None:
+        answer = route.fetch()
+        fact = answer.json()
+        rules = fact["content"]["questions"]["review"]["rules"]
+        works = rules[0] | {"conditions": [{"feature": "amount", "sign": ">=", "value": 100.0}]}
+        stopped = rules[0] | {
+            "tested": rules[0]["tested"] | {"fraud": 0, "amount": 0, "payments": 43},
+            "found": rules[0]["found"] | {"fraud": 24, "payments": 41},
+        }
+        rules[:] = [stopped | {"text": "The old way"}, works | {"text": "The new way"}]
+        route.fulfill(response=answer, json=fact)
+
+    page = open_page("/patterns?view=rules")
+    page.route("**/api/facts/rules", with_two_rules)
+    page.reload()
+    rules = page.locator(".starts ul").first.locator("li")
+    expect(rules).to_have_count(2)
+    expect(rules.first).to_contain_text("The new way")
+    expect(rules.first.get_by_role("button")).to_have_attribute("aria-pressed", "true")
+    expect(rules.first).not_to_contain_text("Stopped working")
+    expect(rules.last).to_contain_text("The old way")
+    expect(rules.last).to_contain_text("0 of 43 were fraud, before that 24 of 41")
+    expect(rules.last).to_contain_text("Stopped working")
+
+
+def test_values_are_written_as_people_write_them(open_page) -> None:
+    values = {
+        "amount": {21.8: "€21.80", 50: "€50", 912.79: "€913"},
+        "minutes_since_last": {0.5: "0.5 min", 59.7: "60 min", 538.8: "9 h", 9000: "6.3 d"},
+        "device_days": {0: "new", 0.5: "12 h", 6.83: "6.8 d", 13.96: "14 d"},
+    }
+    asked = [[name, value] for name, texts in values.items() for value in texts]
+    page = open_page("/model")
+    written = page.evaluate(
+        "async (asked) => { const { write } = await import('/desk.js');"
+        " return asked.map(([name, value]) => write(name, value)); }",
+        asked,
+    )
+    assert written == [text for texts in values.values() for text in texts.values()]
+
+
 def test_a_kind_of_fraud_leads_to_a_rule_and_to_a_case(open_page) -> None:
     page = open_page("/patterns")
     page.locator(".kind code").first.click()

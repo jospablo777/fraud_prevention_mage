@@ -1,6 +1,6 @@
 // What all pages share: the words for the details, the levels of risk, and how they are drawn.
 import { html, useEffect, useState } from "./kit/dom.js";
-import { count, decimal, short, signed } from "./kit/format.js";
+import { count, decimal, euros, short, signed } from "./kit/format.js";
 import { address, ask, useChoice } from "./kit/live.js";
 import { Icon, To } from "./kit/ui.js";
 
@@ -101,11 +101,14 @@ export function useQueue() {
 
 // --- Values of the details, short enough for an axis. The server writes the long texts. ---
 
-const days = (value) => (value < 0.01 ? "new" : value < 1 ? `${decimal(value * 24, 0)} h` : `${decimal(value)} d`);
-const minutes = (value) => (value < 60 ? `${decimal(value)} min` : value < 1440 ? `${decimal(value / 60)} h` : `${decimal(value / 1440)} d`);
+const money = (value) => (value < 100 && !Number.isInteger(value) ? euros(value) : `€${short(value)}`);
+/** A length of time in two digits: 60, 6.8 or 0.25. */
+const long = (value) => decimal(value < 1 ? value : Number(value.toFixed(value < 10 ? 1 : 0)));
+const days = (value) => (value < 0.01 ? "new" : value < 1 ? `${decimal(value * 24, 0)} h` : `${long(value)} d`);
+const minutes = (value) => (value < 60 ? `${long(value)} min` : value < 1440 ? `${long(value / 60)} h` : `${long(value / 1440)} d`);
 const WRITE = {
-  amount: (value) => `€${short(value)}`,
-  spent_24h: (value) => `€${short(value)}`,
+  amount: money,
+  spent_24h: money,
   times_usual_amount: (value) => `${decimal(value)}×`,
   minutes_since_last: minutes,
   travel_kmh: (value) => `${count(value)}`,

@@ -108,6 +108,8 @@ const times = (effect) => {
   const text = decimal(size, size < 9.5 && Math.abs(size - Math.round(size)) > 0.04 ? 1 : 0);
   return factor >= 1 ? `${text}×` : `1/${text}`;
 };
+/** The same in a sentence: 176× the average, 0.91× the average, 1/20 of the average. */
+const against = (effect) => `${effect >= 0 ? times(effect) : effect > -Math.LN2 ? `${decimal(Math.exp(effect))}×` : `${times(effect)} of`} the average`;
 const FEW = 30;
 
 /** Round factors for an axis of log-odds: a tenth, a half, twice, ten times. */
@@ -137,7 +139,7 @@ function Effects() {
     <section class="card">
       <header class="row spread wrap"><div><h2>What a value does</h2><p class="soft">How many times as likely as on average fraud is with each value, if the other details stay as they are.</p></div>
         <select class="narrow" aria-label="Detail" value=${feature} onChange=${(event) => setFeature(event.target.value)}><${Options} /></select></header>
-      <p class="lead">${NAMES[feature]}: <b>${names[best].name}${unit}</b> raises the risk the most, to ${times(card[best])} the average${card[least] < -0.05 ? html`, and <b>${names[least].name}${unit}</b> lowers it the most, to ${times(card[least])} of it` : ", and no value lowers it much"}.</p>
+      <p class="lead">${NAMES[feature]}: <b>${names[best].name}${unit}</b> raises the risk the most, to ${against(card[best])}${card[least] < -0.05 ? html`, and <b>${names[least].name}${unit}</b> lowers it the most, to ${against(card[least])}` : ", and no value lowers it much"}.</p>
       <${Legend} items=${[{ tone: "blue", name: "Scorecard", shape: "line" }, { tone: "ink", name: "Second model", shape: "line" }, { tone: "gray", name: `Fewer than ${FEW} frauds, so uncertain`, shape: "wash" }]} />
       <${Plot} height=${260} left=${48} right=${8} top=${10} bottom=${46} label=${`Effect of ${NAMES[feature].toLowerCase()} on the score`}
         x=${(pixels) => band(names.map((item) => item.name), pixels, 4)} y=${(pixels) => linear([-most * 1.08, most * 1.08], pixels)}
@@ -149,7 +151,7 @@ function Effects() {
             ${x.step > 62 && html`<text class="tick faint" x=${x.middle(name)} y=${height + 32} text-anchor="middle">${many(fraud[place], "fraud")}</text>`}</g>`)}
           <line class="axis" x2=${width} y1=${y(0)} y2=${y(0)} />
           ${!isText(feature) && html`<${Line} tone="ink" kind="thin" points=${names.map(({ name }, place) => [x.middle(name), y(clip(other[place]))])} /><${Line} points=${names.map(({ name }, place) => [x.middle(name), y(clip(card[place]))])} />`}
-          ${names.map(({ name }, place) => html`<g key=${name} tabindex="0" ...${withTip(() => html`<${Tip} title=${`${NAMES[feature]}: ${name}`} rows=${[{ tone: "blue", value: times(card[place]), name: "in the scorecard" }, { tone: "ink", value: times(other[place]), name: "in the second model" }]} note=${`${count(payments[place])} payments, ${count(fraud[place])} of them reported as fraud`} />`)}>
+          ${names.map(({ name }, place) => html`<g key=${name} tabindex="0" ...${withTip(() => html`<${Tip} title=${`${NAMES[feature]}: ${name}`} rows=${[{ tone: "blue", value: against(card[place]), name: "in the scorecard" }, { tone: "ink", value: against(other[place]), name: "in the second model" }]} note=${`${count(payments[place])} payments, ${count(fraud[place])} of them reported as fraud`} />`)}>
             <rect class="slot" x=${x(name)} width=${x.width} height=${height} />
             <circle class="dot ink" cx=${x.middle(name)} cy=${y(clip(other[place]))} r="3.5" /><circle class="dot blue" cx=${x.middle(name)} cy=${y(clip(card[place]))} r="5" /></g>`)}`}
       <//>

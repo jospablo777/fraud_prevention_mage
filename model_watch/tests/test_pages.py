@@ -4,7 +4,7 @@ import re
 
 import httpx2
 import pytest
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, Route, expect
 
 from model_watch.app import PAGES
 from web_kit.testing import SCREENS, charts_without_numbers, chromium, problems, visitor
@@ -225,6 +225,26 @@ def test_a_lesson_starts(open_page) -> None:
     expect(page.locator(".finding.big h2")).to_have_text("Devices go missing")
     page.get_by_text("Show the answer").click()
     expect(page.locator(".answer-text")).to_contain_text("broken data")
+
+
+def test_a_file_without_days_or_a_task_leaves_no_empty_words(open_page) -> None:
+    """Only the title of a scenario is required."""
+
+    def with_a_short_file(route: Route) -> None:
+        answer = route.fetch()
+        lessons = answer.json()
+        lessons[1] |= {"days": 0, "task": "", "answer": ""}
+        route.fulfill(response=answer, json=lessons)
+
+    page = open_page("/lessons")
+    page.route("**/api/lab/scenarios", with_a_short_file)
+    page.reload()
+    lesson = page.locator(".lesson", has_text="Prices rise")
+    expect(lesson).to_contain_text("Live, from the next day on")
+    lesson.get_by_role("button", name="Start").click()
+    expect(page.locator(".finding.big h2")).to_have_text("Prices rise")
+    expect(page.locator(".finding.big")).not_to_contain_text("Your task")
+    expect(page.locator(".answer-text")).to_have_count(0)
 
 
 def test_a_card_is_found_by_its_number(open_page) -> None:

@@ -19,7 +19,7 @@ function Page({ status, kinds }) {
     ${now && html`<${Current} lesson=${now} status=${status} />`}
     <${Mystery} status=${status} kinds=${kinds} />
     <section class="stack">
-      <div><h2>All lessons</h2><p class="soft">Each is a file in the folder <code>scenarios</code>. A lesson begins with the next day and sends its days at once, which takes a few minutes. It ends the changes in force.</p></div>
+      <div><h2>All lessons</h2><p class="soft">Each is a file in the folder <code>scenarios</code>. A lesson begins with the next day and sends its days at once. The verdicts follow within one to two minutes. It ends the changes in force.</p></div>
       <div class="columns" style="--least: 300px">
         ${lessons?.map((lesson, place) => html`<${Lesson} key=${lesson.name} lesson=${lesson} number=${place + 1} isNow=${lesson === now} />`)}
       </div>
@@ -33,7 +33,7 @@ const Lesson = ({ lesson, number, isNow }) => html`
       ? html`<p class="banner alarm lines">${lesson.error}</p>`
       : html`<p class="soft">${lesson.story}</p><p>${lesson.task}</p>`}
     <div class="row spread">
-      <small class="soft">${many(lesson.days, "day")} at the bank</small>
+      <small class="soft">${lesson.error ? "" : lesson.days ? `${many(lesson.days, "day")} at the bank` : "Live, from the next day on"}</small>
       <${Button} kind="small" icon="play" disabled=${Boolean(lesson.error)} action=${() => begin(lesson)}>${isNow ? "Once more" : "Start"}<//>
     </div>
   <//>`;
@@ -51,12 +51,12 @@ function Current({ lesson, status }) {
         ${!status.live && html`<small class="soft">Its days are being sent. The monitor follows, day by day.</small>`}</div>
       <h2>${lesson.title}</h2>
       <p>${lesson.story}</p>
-      <p class="advice"><b>Your task.</b> ${lesson.task}</p>
+      ${lesson.task && html`<p class="advice"><b>Your task.</b> ${lesson.task}</p>`}
       <ul class="evidence">
         ${[{ area: "", icon: "overview", name: "Overview" }, ...QUESTIONS].map(({ area, icon, name }) => html`
           <li key=${area}><${To} class="chip" href=${address(area, { day: null })}><${Icon} name=${icon} size="13" />${name}<//></li>`)}
       </ul>
-      <details class="answer-text" key=${lesson.name}><summary>Show the answer</summary><p>${lesson.answer}</p></details>
+      ${lesson.answer && html`<details class="answer-text" key=${lesson.name}><summary>Show the answer</summary><p>${lesson.answer}</p></details>`}
     </article>`;
 }
 
