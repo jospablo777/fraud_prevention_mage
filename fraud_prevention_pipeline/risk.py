@@ -43,6 +43,11 @@ def level(probability: float) -> Level:
     return next(one for one in reversed(LEVELS) if written >= one.start)
 
 
+def level_numbers(probability: np.ndarray) -> np.ndarray:
+    """The place in `LEVELS` of many probabilities, as `level` finds it for one."""
+    return np.digitize(np.round(probability, 3), [one.start for one in LEVELS[1:]])
+
+
 def chance(log_odds: float | np.ndarray) -> float | np.ndarray:
     """Log-odds as a probability in percent."""
     return 100 / (1 + np.exp(-log_odds))

@@ -51,7 +51,8 @@ perf.data*
 .virtual_documents/
 *.nbconvert.ipynb
 
-# Training runs and model binaries. The scorecard is JSON and stays in Git.
+# Training runs and model binaries. The files of fraud_prevention_pipeline/models stay in Git: the
+# images are built from them.
 catboost_info/
 mlruns/
 mlartifacts/
@@ -67,6 +68,7 @@ wandb/
 *.npz
 *.h5
 *.safetensors
+!fraud_prevention_pipeline/models/*
 
 # Data
 *.csv

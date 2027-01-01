@@ -1,4 +1,7 @@
-"""Trains the scorecard on simulated days and measures it on the days that follow."""
+"""Trains the scorecard on simulated days and measures it on the days that follow.
+
+The same run writes the two checks that analysts see beside a score (`fraud_ml.checks`).
+"""
 
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ from data_synthesizer.reports import LONGEST_DAYS
 from data_synthesizer.rhythm import DAY_MS, day_start
 from data_synthesizer.simulation import LIVE_DAY, MINUTE_MS, Simulation
 from fraud_ml import paths
+from fraud_ml.checks import write_checks
 from fraud_ml.costs import CostPolicy
 from fraud_ml.evaluate import average_precision, curve, evaluate, reliability
 from fraud_ml.export import card, dumps
@@ -48,8 +52,9 @@ def train() -> None:
     training, validation, test = (pick(rows, days) for days in (TRAIN, VALIDATION, TEST))
 
     reviewed = review(training)
+    model = scorecard(*thin(training, reviewed.labels))
     content = card(
-        scorecard(*thin(training, reviewed.labels)),
+        model,
         pick(rows, USUAL).rows,
         name="fraud-scorecard",
         version=VERSION,
@@ -100,6 +105,8 @@ def train() -> None:
 
     write(paths.SCORECARD, dumps({name: content[name] for name in _ordered(content)}))
     write_json(paths.REPORTS / "model.json", report)
+    written = Scorecard.load(paths.SCORECARD)
+    write_checks(model, written, reviewed.labels, training, validation, test, policy)
     write_samples(simulation, rows, predict)
     print(json.dumps(content["tested_on"], indent=2))
 

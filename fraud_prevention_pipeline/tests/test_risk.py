@@ -3,9 +3,16 @@
 from itertools import permutations
 from statistics import mean
 
+import numpy as np
 import pytest
 
-from fraud_prevention_pipeline.risk import LEVELS, chance, level, percentage_points
+from fraud_prevention_pipeline.risk import (
+    LEVELS,
+    chance,
+    level,
+    level_numbers,
+    percentage_points,
+)
 from fraud_prevention_pipeline.scorecard import current
 
 BASE = -6.0
@@ -30,6 +37,12 @@ def test_a_level_begins_at_its_start(probability: float, name: str) -> None:
 def test_a_level_fits_the_number_on_the_page() -> None:
     assert f"{0.49982:.1%}" == "50.0%"
     assert level(0.49982).name == "high"
+
+
+def test_many_payments_get_the_levels_that_one_gets() -> None:
+    chances = [0.0, 0.0494, 0.04951, 0.05, 0.4994, 0.49951, 0.5, 1.0]
+    numbers = level_numbers(np.array(chances))
+    assert [LEVELS[number] for number in numbers] == [level(one) for one in chances]
 
 
 def test_levels_go_up() -> None:

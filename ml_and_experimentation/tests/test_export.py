@@ -6,17 +6,11 @@ import json
 import numpy as np
 import pytest
 
-from fraud_ml.export import card, dumps
+from fraud_ml.export import card, dumps, versions
 from fraud_ml.history import Days
-from fraud_ml.recipes import NAMES, columns, scorecard, thin
+from fraud_ml.recipes import NAMES, columns, thin
 from fraud_prevention_pipeline.features import FEATURES
-from fraud_prevention_pipeline.scorecard import Scorecard
-
-
-@pytest.fixture(scope="module")
-def model(rows):
-    days = Days(rows)
-    return scorecard(*thin(days, days.is_fraud), pairs=3)
+from fraud_prevention_pipeline.scorecard import Scorecard, Versions
 
 
 @pytest.fixture(scope="module")
@@ -57,6 +51,20 @@ def test_neighbouring_ranges_have_different_points(content) -> None:
             ranges = term["points"][1:-1]
             assert len(ranges) == len(term["axes"][0]["cuts"]) + 1
             assert all(one != other for one, other in itertools.pairwise(ranges))
+
+
+def test_the_scorecard_is_the_mean_of_its_versions(model, content, rows) -> None:
+    read = Scorecard(content)
+    each = Versions(read, versions(model, read.version)).probability(columns(rows))
+    assert each.shape == (len(rows), 8)
+    together = np.log(each / (1 - each)).mean(axis=1)
+    points = read.points(columns(rows))
+    np.testing.assert_allclose(together, read.base + points.sum(axis=1), atol=0.005)
+
+
+def test_versions_of_another_scorecard_are_refused(model, content) -> None:
+    with pytest.raises(ValueError, match="scorecard 2, but it is 1"):
+        Versions(Scorecard(content), versions(model, "2"))
 
 
 def test_thinning_keeps_all_fraud_and_the_weight_of_the_rest(rows) -> None:

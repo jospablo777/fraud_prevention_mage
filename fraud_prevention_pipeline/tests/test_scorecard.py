@@ -1,11 +1,12 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from fraud_prevention_pipeline.explanations import sentence
 from fraud_prevention_pipeline.features import FEATURES, observe
-from fraud_prevention_pipeline.scorecard import Scorecard, current
+from fraud_prevention_pipeline.scorecard import Scorecard, Versions, current
 
 SMALL = {
     "version": "test",
@@ -60,6 +61,15 @@ def test_a_table_that_does_not_fit_is_refused() -> None:
     broken["terms"][0]["points"].pop()
     with pytest.raises(ValueError, match="amount"):
         Scorecard(broken)
+
+
+def test_the_shipped_versions_belong_to_the_shipped_card() -> None:
+    """Their mean is the scorecard, also for a payment with no device and no payment before."""
+    golden = list(json.loads(Path(__file__).with_name("golden.json").read_text()).values())
+    card, each = current(), Versions.load().probability(golden)
+    assert each.shape == (len(golden), 8)
+    together = np.log(each / (1 - each)).mean(axis=1)
+    np.testing.assert_allclose(together, card.base + card.points(golden).sum(axis=1), atol=0.002)
 
 
 def test_the_shipped_card_scores_what_the_stream_computes() -> None:
