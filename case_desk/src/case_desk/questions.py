@@ -147,13 +147,15 @@ class Questions:
                 ],
             }
         low, high = common(usual, name) if usual else whatif.RANGES[name]
-        usable = (np.append(curve.starts[1:], np.inf) > low) & (curve.starts <= high)
-        turns = [] if value is None else _turns(curve, levels, own, float(value), name)
+        runs = _other_levels(curve, levels, own, name)
         return answer | {
             "range": whatif.RANGES[name],
             "common": [low, high],
-            "alone": bool((levels[usable] != own).any()),
-            "turns": [one | {"rare": not low <= one["value"] <= high} for one in turns],
+            "alone": any(one["until"] > low and one["from"] <= high for one in runs),
+            "turns": [
+                one | {"rare": one["until"] <= low or one["from"] > high}
+                for one in _closest(runs, value)
+            ],
         }
 
     def smallest_changes(
@@ -247,24 +249,39 @@ def common(usual: Usual, name: str) -> tuple[float, float]:
     return float(found[min(low, last)]), float(found[min(high, last)])
 
 
-def _turns(
-    curve: whatif.Curve, levels: np.ndarray, own: int, value: float, name: str
+def _other_levels(
+    curve: whatif.Curve, levels: np.ndarray, own: int, name: str
 ) -> list[dict[str, Any]]:
-    """The closest values below and above this one with which the payment has another level."""
-    starts = curve.starts
-    place = max(0, int(np.searchsorted(starts, value, side="right")) - 1)
+    """The stretches of a detail in which the payment has another level than its own.
+
+    A score near a limit crosses it for a moment here and there. A stretch whose two ends read
+    the same, such as 7 days to 7 days, says nothing that a person could use.
+    """
+    low, high = whatif.RANGES[name]
+    edges = np.flatnonzero(np.diff(levels)) + 1
+    firsts = [0, *edges.tolist()]
+    lasts = [*edges.tolist(), len(levels)]
     found = []
-    for step in range(place - 1, -1, -1):
-        if levels[step] != own:
-            edge = float(starts[step + 1])
-            found.append({"side": "below", "value": edge, "level": LEVELS[levels[step]].name})
-            break
-    for step in range(place + 1, len(starts)):
-        if levels[step] != own:
-            edge = float(starts[step])
-            found.append({"side": "from", "value": edge, "level": LEVELS[levels[step]].name})
-            break
-    return [one | {"text": value_text(name, one["value"])} for one in found]
+    for first, last in zip(firsts, lasts, strict=True):
+        start = max(low, float(curve.starts[first]))
+        end = float(curve.starts[last]) if last < len(levels) else high
+        if levels[first] == own or end <= low or start >= high:
+            continue
+        texts = value_text(name, start), value_text(name, min(end, high))
+        if texts[0] != texts[1]:
+            one = {"from": start, "until": min(end, high), "texts": texts}
+            ends = {"to_low": start <= low, "to_high": end >= high}
+            found.append(one | ends | {"level": LEVELS[levels[first]].name})
+    return found
+
+
+def _closest(runs: Sequence[dict[str, Any]], value: float | None) -> list[dict[str, Any]]:
+    """Of these stretches, the last one below a value and the first one above it."""
+    if value is None:
+        return []
+    below = [one for one in runs if one["until"] <= value]
+    above = [one for one in runs if one["from"] > value]
+    return [*below[-1:], *above[:1]]
 
 
 def _short(value: float) -> float:

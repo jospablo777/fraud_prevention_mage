@@ -23,7 +23,7 @@ from typing import Any
 
 import numpy as np
 
-from case_desk.questions import LEVEL, Questions
+from case_desk.questions import LEVEL, TEXTS, Questions
 from fraud_prevention_pipeline.explanations import (
     THEMES,
     sentence,
@@ -32,6 +32,8 @@ from fraud_prevention_pipeline.explanations import (
 )
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.risk import chance, level, likely_share, percentage_points
+from fraud_prevention_pipeline.rules import holds
+from fraud_prevention_pipeline.rules import read as read_rule
 from fraud_prevention_pipeline.usual import RARE, Usual
 
 NOTED = 1.0  # percentage points from which a theme is named in the headline
@@ -138,7 +140,7 @@ def _usual(feature: str, values: Mapping[str, Any], usual: Usual) -> str:
     if feature == "amount":
         return f"{value_text(feature, usual_amount(values))} for this card"
     if feature in usual.shares:
-        return f"{_part(usual.shares[feature].get(values[feature], 0.0))} of all payments"
+        return f"{_part(usual.shares[feature].get(values[feature], 0.0))} of payments"
     if values[feature] is None:
         return "missing"
     return value_text(feature, usual.values[feature])
@@ -330,6 +332,7 @@ def past(
         "count": similar["count"],
         "fraud": similar["fraud"],
         "range": [low, high],
+        "probability": similar["probability"],
         "closest": [row for one in similar["closest"] if (row := shown(one))],
         "exception": next((row for one in similar["exception"] if (row := shown(one))), None),
     }
@@ -351,6 +354,24 @@ def differences(
         if distances[name] >= DIFFERENT
         and value_text(name, one[name]) != value_text(name, other[name])
     ]
+
+
+def rule_of_thumb(subject: Subject, facts: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The rule about high scores that this payment fulfils, and how often it held later.
+
+    Ribeiro et al. (2018), Anchors: High-Precision Model-Agnostic Explanations, conditions that
+    nearly fix the answer of a model, https://doi.org/10.1609/aaai.v32i1.11491
+    """
+    if not facts or subject.level != "high":
+        return None
+    columns = {
+        name: np.array([np.nan if value is None else value], object if name in TEXTS else float)
+        for name, value in subject.values.items()
+    }
+    for one in facts["rules"]:
+        if holds(read_rule(one["conditions"]), columns)[0]:
+            return {name: one[name] for name in ("text", "payments", "high")}
+    return None
 
 
 def pattern(number: int | None, facts: Mapping[str, Any] | None) -> dict[str, Any] | None:

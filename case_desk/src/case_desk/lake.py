@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import duckdb
@@ -40,19 +41,30 @@ class Lake:
     def __init__(self, root: Path) -> None:
         self._table = root / "scored_payments"
         self._ready = False
+        self._lock = Lock()
         self._database = duckdb.connect(config={"threads": 2, "memory_limit": "300MB"})
         self._database.execute("SET GLOBAL TimeZone = 'UTC'")
         self._database.execute("LOAD delta")
 
-    def _rows(self, query: str, values: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        if not self._ready:
+    def _prepare(self) -> None:
+        """Gives the table a name, which DuckDB only accepts once the table exists.
+
+        Requests run in several threads, and one connection serves one of them at a time.
+        """
+        with self._lock:
+            if self._ready:
+                return
             if not any((self._table / "_delta_log").glob("*.json")):
                 raise NoPayments
             path = str(self._table).replace("'", "''")
             self._database.execute(
-                f"CREATE OR REPLACE MACRO payments() AS TABLE SELECT * FROM delta_scan('{path}')"
+                f"CREATE MACRO payments() AS TABLE SELECT * FROM delta_scan('{path}')"
             )
             self._ready = True
+
+    def _rows(self, query: str, values: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        if not self._ready:
+            self._prepare()
         with self._database.cursor() as cursor:
             found = cursor.execute(query, values)
             names = [column[0] for column in found.description]

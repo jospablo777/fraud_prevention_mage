@@ -18,7 +18,7 @@ from case_desk.lake import Lake, NoPayments
 from case_desk.questions import Questions, checked
 from case_desk.settings import Settings
 from case_desk.store import Store
-from fraud_prevention_pipeline.explanations import NAMES, THEME, THEMES
+from fraud_prevention_pipeline.explanations import NAMES, THEME, THEMES, value_text
 from fraud_prevention_pipeline.features import CATEGORIES, CHANNELS
 from fraud_prevention_pipeline.risk import LEVELS, level
 from fraud_prevention_pipeline.rules import read as read_rule
@@ -92,7 +92,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Everything about a case except what needs the history of the card."""
         about, alert = subject(payment_id)
         analysis = store.analysis(payment_id) if alert else None
-        facts = {name: _content(store, name) for name in ("usual", "track_record", "patterns")}
+        names = ("usual", "track_record", "patterns", "rules_of_thumb")
+        facts = {name: _content(store, name) for name in names}
         usual = store.usual()
         found = case.details(about, usual, facts["usual"])
         points = {one["feature"]: one["points"] for one in found}
@@ -134,6 +135,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             if similar
             else None,
+            "thumb": case.rule_of_thumb(about, facts["rules_of_thumb"]),
             "record": case.record(facts["track_record"], about, analysis),
             "next_level": case.next_level(about.level),
             "changes": desk.smallest_changes(about.values, case.next_level(about.level), usual),
@@ -401,7 +403,10 @@ def _names(settings: Settings) -> dict[str, Any]:
         "themes": THEMES,
         "levels": [{"name": one.name, "start": one.start} for one in LEVELS],
         "choices": {"channel": CHANNELS, "category": CATEGORIES},
-        "ladders": {name: list(values) for name, values in LADDERS.items()},
+        "ladders": {
+            name: [{"value": one, "text": value_text(name, one)} for one in values]
+            for name, values in LADDERS.items()
+        },
         "ranges": RANGES,
         "dashboard_port": settings.dashboard_port,
         "watch_port": settings.watch_port,
