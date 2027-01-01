@@ -75,7 +75,7 @@ def _reported_payments(days: pd.DataFrame) -> pd.DataFrame:
             payment_id, event_time, card_id, merchant_id, is_alert, {SCORE}, {", ".join(FEATURES)}
         FROM scored($first, $last) AS p
         JOIN reports AS r USING (payment_id)
-        ORDER BY event_time
+        ORDER BY event_time, payment_id
         """,
         {"first": (days.day.min() - pd.Timedelta(days=DAYS)).date(), "last": days.day.max().date()},
     ).df()

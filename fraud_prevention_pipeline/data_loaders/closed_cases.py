@@ -50,7 +50,7 @@ def closed_cases(*args, **kwargs) -> pd.DataFrame:
               AND a.event_time >= %(first)s
               AND a.event_time >= (SELECT time FROM newest) - make_interval(days => %(oldest)s)
               AND a.event_time < (SELECT time FROM newest) - make_interval(days => %(closed)s)
-            ORDER BY a.event_time
+            ORDER BY a.event_time, payment_id
             """,
             {
                 "first": first_day_to_count() + pd.Timedelta(hours=DAY_STARTS_AT),

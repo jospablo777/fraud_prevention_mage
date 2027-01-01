@@ -22,6 +22,9 @@ def payments_to_learn(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
     `weight` says how many payments of the bank a row stands for, so sums over the rows are
     sums over all payments. A rule that is right most of the time matches few genuine ones, and
     a plain sample would hold almost none of them. `is_sampled` marks a plain sample.
+
+    The rows come in a fixed order, also those of the same millisecond. The forest draws rows
+    by their place, and with another order it labels a few other payments.
     """
     share = min(1.0, int(kwargs["sample"]) / int(days.payments.sum()))
     with database() as connection:
@@ -38,7 +41,7 @@ def payments_to_learn(days: pd.DataFrame, *args, **kwargs) -> pd.DataFrame:
         LEFT JOIN reports USING (payment_id)
         WHERE is_sampled OR weight = 1
         QUALIFY row_number() OVER (PARTITION BY payment_id ORDER BY event_time) = 1
-        ORDER BY event_time
+        ORDER BY event_time, payment_id
         """,
         {"first": days.day.min().date(), "last": days.day.max().date(), "share": share},
     ).df()

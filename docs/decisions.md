@@ -346,7 +346,7 @@ With three models at hand, each of them could raise alerts.
 | The mean of the models | one number | Nobody can read its table of points, because boosted trees have none |
 | The scorecard decides, and the others stand beside it | The reasons are the calculation itself. One policy is tested and monitored | A theft that only another model notices gets no alert |
 
-The price is known from the study: of 753 frauds without an alert, 29 had the label. So the list "No alert" shows the most unusual of these payments each day, for an analyst with time. The rule for bots still raises alerts on its own, because it sees what no single payment shows.
+The price is known from the study: of 753 frauds without an alert, 30 had the label. So the list "No alert" shows the most unusual of these payments each day, for an analyst with time. The rule for bots still raises alerts on its own, because it sees what no single payment shows.
 
 ### Red cases come first
 
@@ -373,7 +373,7 @@ The scorecard knows the fraud of its training. Something new can only stand out 
 | A limit for each detail | easy to explain | It misses rare combinations. In a trial, 7% of the labels of such a method, ECOD [[31](#references)], were fraud, and 10% of those of the forest |
 | An isolation forest and a label of its own | It sees combinations, and learns what two weeks had in common in 8 seconds | It depends on random numbers |
 
-Random numbers were the difficulty. With the 100 trees that the authors of the method use [[32](#references)], two forests share 60% of their labels. With 1,000 trees they share 87%, and the file still has only 0.7 MB. The forest learns again after each day, because habits change. A case keeps the first label that it got, so it does not change while somebody works on it.
+Random numbers were the difficulty. With the 100 trees that the authors of the method use [[32](#references)], two forests share 60% of their labels. With 1,000 trees they share 88%, and the file still has only 0.7 MB. The forest learns again after each day, because habits change. A case keeps the first label that it got, so it does not change while somebody works on it.
 
 ### A what-if moves what depends on it
 

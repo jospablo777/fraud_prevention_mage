@@ -2,7 +2,7 @@
 
 An analyst who looks at a few of them each day sees what nobody asks about. Fraud of a new kind
 has no reports yet, and the scorecard cannot know it. Most of these payments are genuine: at six
-simulated banks 29 of 8,782 were fraud, nine times the share of the other payments without an
+simulated banks 30 of 8,780 were fraud, nine times the share of the other payments without an
 alert (`unusual` in benchmarks/results/cases.json).
 """
 
@@ -32,7 +32,7 @@ def unusual_without_alert(days: pd.DataFrame, fitted: dict, *args, **kwargs) -> 
                 {", ".join(FEATURES)}
             FROM payments($day, $day)
             WHERE NOT is_alert
-            ORDER BY event_time
+            ORDER BY event_time, payment_id
             """,
             {"day": day.date()},
         )

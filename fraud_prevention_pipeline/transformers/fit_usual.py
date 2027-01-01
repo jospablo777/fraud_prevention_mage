@@ -2,7 +2,7 @@
 
 Source: Liu, Ting and Zhou (2012), Isolation-Based Anomaly Detection,
 https://doi.org/10.1145/2133360.2133363. They use 100 trees on 256 payments each. Two such
-forests with other random numbers share 60% of their labels here, and two with 1,000 trees 87%
+forests with other random numbers share 60% of their labels here, and two with 1,000 trees 88%
 (the medians of six simulated banks, benchmarks/cases.py).
 """
 

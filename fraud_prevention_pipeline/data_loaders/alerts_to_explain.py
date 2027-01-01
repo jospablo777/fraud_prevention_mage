@@ -65,7 +65,7 @@ def alerts_to_explain(*args, **kwargs) -> pd.DataFrame:
                     SELECT max(first_day) FROM analysis.forests
                 ))
               )
-            ORDER BY flagged.event_time DESC
+            ORDER BY flagged.event_time DESC, payment_id
             LIMIT %(most)s
             """,
             {

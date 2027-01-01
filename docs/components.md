@@ -162,10 +162,10 @@ The container `analysis` holds a third service from the same project. It prepare
 
 | Pipeline | Starts | Works if | Takes |
 | --- | --- | --- | ---: |
-| `explain_cases` | every minute | an alert has no answers yet, or an open case has those of yesterday | 5.2 s |
+| `explain_cases` | every minute | an alert has no answers yet, or an open case has those of yesterday | 6.0 s |
 | `learn_usual` | every minute | a day is over | 8.1 s |
-| `find_patterns` | every minute | a day is over, and 50 payments were reported as fraud | 2.4 s |
-| `describe_model` | every minute | the same, and the closed cases have their answers | 23.0 s |
+| `find_patterns` | every minute | a day is over, and 50 payments were reported as fraud | 2.6 s |
+| `describe_model` | every minute | the same, and the closed cases have their answers | 24.4 s |
 
 The times are medians of six simulated banks ([cases.json](../benchmarks/results/cases.json)), the first one for the alerts of four weeks. As in the monitoring, a conditional block ends a run that has nothing to do.
 

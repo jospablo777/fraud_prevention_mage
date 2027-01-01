@@ -17,7 +17,7 @@ In the picture, a card that usually pays €67 bought clothing for €1,224 in a
 | [Why this score?](#why-this-score) | Percentage points for 17 details and six themes | Exact Shapley values of the scorecard | They add up to the score |
 | [Is it unusual?](#unusual-is-another-question) | A label and the rare values | An isolation forest | One of ten labeled payments is fraud |
 | [Do other models agree?](#second-opinions) | One line for a second model, one for eight versions of the scorecard | CatBoost, and the parts of the scorecard | A medium score was fraud in 77 of 100 alerts if the second model said high, and in 8 if it said low |
-| [What would change the score?](#what-would-change-the-score) | The smallest changes, and five ways to ask "what if" | The scorecard, asked again | 91% of the alerts reach the next level with one change |
+| [What would change the score?](#what-would-change-the-score) | The smallest changes, and five ways to ask "what if" | The scorecard, asked again | 92% of the alerts reach the next level with one change |
 | [How did such cases end?](#cases-like-this-one) | The 20 closest closed cases | Distances between the reasons | A worse estimate than the score, so the page shows them as examples |
 | [What kind of fraud is it?](#kinds-of-fraud-and-rules) | Six patterns, and rules to test | k-means and a search for rules | The patterns are stable. Few of the suggested rules pay |
 
@@ -89,11 +89,11 @@ Rare is not fraudulent. The study looked at the two million payments in the week
 
 | Level of the score | Payments | With the label | Fraud among these | Fraud among the others |
 | --- | ---: | ---: | ---: | ---: |
-| Low | 2,015,175 | 9,042 | 0.44% | 0.03% |
-| Medium | 3,045 | 376 | 26% | 23% |
-| High | 2,104 | 894 | 95% | 96% |
+| Low | 2,015,175 | 9,040 | 0.45% | 0.03% |
+| Medium | 3,045 | 375 | 26% | 23% |
+| High | 2,104 | 899 | 95% | 96% |
 
-If the score is medium or high, the label says nothing more about fraud. If it is low, an unusual payment is fraud 14 times as often as another one, and still 225 of 226 are genuine. Of 753 frauds without an alert, 29 had the label.
+If the score is medium or high, the label says nothing more about fraud. If it is low, an unusual payment is fraud 15 times as often as another one, and still 219 of 220 are genuine. Of 753 frauds without an alert, 30 had the label.
 
 Two consequences follow for the page. The label never changes a score and never raises an alert. And it has its own words, because "98%" and "unusual" answer two questions:
 
@@ -107,7 +107,7 @@ The new Payment Services Regulation of the European Union draws the same line: "
 
 The label has reasons as well. Each detail gets its usual value, one at a time, and the forest judges again. A detail is named if this brings the payment a quarter of the way back to the limit, and if at most one payment in 20 has such a value. If none is, the page says that the combination is rare.
 
-The authors of the method use 100 trees. Two forests with other random numbers then share 60% of their labels, which would make the label a matter of luck. With 1,000 trees they share 87%.
+The authors of the method use 100 trees. Two forests with other random numbers then share 60% of their labels, which would make the label a matter of luck. With 1,000 trees they share 88%.
 
 ## Second opinions
 
@@ -141,7 +141,7 @@ A suggestion has to be a payment that can exist. The details depend on each othe
 
 Two more conditions remove weak answers. At least six of the eight versions have to agree with the new level. And the isolation forest must not call the changed payment unusual, unless the real one is at least as rare, an idea from the method FACE [[27](#references)].
 
-Of 600 alerts in the study, 548 reach the next level with one change, 45 need two, and for 7 there is no believable answer. The page then says that the level is firm.
+Of 600 alerts in the study, 549 reach the next level with one change, 44 need two, and for 7 there is no believable answer. The page then says that the level is firm.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/screenshots/desk-whatif-dark.png">
@@ -228,9 +228,9 @@ The score and its reasons come with the alert. The Case desk computes them itsel
 | Pipeline | When | What it writes | Seconds |
 | --- | --- | --- | ---: |
 | `learn_usual` | After each day of the bank | The isolation forest, how common each value is, and the most unusual payments without an alert | 8 |
-| `find_patterns` | After each day | The patterns and the suggested rules | 2 |
-| `explain_cases` | When an alert waits | For each alert: the label, the two opinions, the similar cases, the pattern | 5 |
-| `describe_model` | After each day | How the closed alerts ended, importance, effects and rules of thumb | 23 |
+| `find_patterns` | After each day | The patterns with their closed alerts, and the suggested rules | 3 |
+| `explain_cases` | When an alert waits | For each alert: the label, the two opinions, the similar cases, the pattern | 6 |
+| `describe_model` | After each day | How the closed alerts ended, importance, effects and rules of thumb | 24 |
 
 If this service stops, the Case desk goes on with the queue, the scores, the reasons, the what-ifs and the decisions. [Components](components.md#the-case-analysis) has the details, and [Decisions](decisions.md#the-case-desk) the reasons for this design.
 

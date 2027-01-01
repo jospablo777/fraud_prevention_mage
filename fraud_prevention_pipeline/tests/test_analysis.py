@@ -88,6 +88,19 @@ def test_the_analysis_goes_on_while_the_bank_changes(bank) -> None:
     assert (now["rules"], now["left_out"]) == ([], 1)
 
 
+def test_payments_of_the_same_moment_have_a_fixed_order(bank) -> None:
+    def in_whole_minutes(paid: pd.DataFrame) -> pd.DataFrame:
+        return paid.assign(event_time=paid.event_time.dt.floor("min"))
+
+    day = LAST + pd.Timedelta(days=1)
+    bank.live(day, day, in_whole_minutes)
+    days = pd.DataFrame({"day": [day], "payments": [4_000]})
+    found = block("payments_to_learn", "data_loader")(days, sample=4_000)
+    assert found.event_time.duplicated().sum() > 1_000
+    ordered = found.sort_values(["event_time", "payment_id"], ignore_index=True)
+    assert found.payment_id.equals(ordered.payment_id)
+
+
 def test_every_alert_has_all_answers(bank) -> None:
     [[alerts]] = bank.rows("SELECT count(DISTINCT payment_id) FROM alerts")
     [[cases, versions, labels, patterns]] = bank.rows(
