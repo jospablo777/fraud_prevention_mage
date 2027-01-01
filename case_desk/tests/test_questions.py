@@ -7,8 +7,8 @@ from typing import Any
 
 import numpy as np
 import pytest
-from case_desk.questions import ENOUGH_VERSIONS, LEVEL, TEXTS, Questions, _where, checked
 
+from case_desk.questions import ENOUGH_VERSIONS, LEVEL, TEXTS, Questions, _where, checked
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.risk import level, level_numbers
 from fraud_prevention_pipeline.usual import Usual

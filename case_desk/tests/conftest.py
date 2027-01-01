@@ -15,12 +15,12 @@ from typing import Any
 
 import duckdb
 import pytest
-from case_desk.app import create_app
-from case_desk.settings import Settings
 from deltalake import write_deltalake
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
+from case_desk.app import create_app
+from case_desk.settings import Settings
 from fraud_prevention_pipeline.features import FEATURES
 from web_kit.testing import SERVER, Server, connect, definitions, fill, new_database
 

@@ -84,7 +84,7 @@ wandb/
 *.tar
 *.gz
 *.zst
-!model_watch/tests/example.json.gz
+!*/tests/example.*
 
 # Databases, lakes and their logs
 *.db

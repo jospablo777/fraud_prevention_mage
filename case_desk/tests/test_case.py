@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 from itertools import product
 
 import pytest
-from case_desk.advice import MOST, check, checks
 
 from case_desk import case
+from case_desk.advice import MOST, check, checks
 from fraud_prevention_pipeline.explanations import THEME
 from fraud_prevention_pipeline.features import CHANNELS, FEATURES
 from fraud_prevention_pipeline.risk import LEVELS

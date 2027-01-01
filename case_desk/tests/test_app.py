@@ -8,10 +8,10 @@ from datetime import datetime, timedelta
 
 import duckdb
 import pytest
-from case_desk.app import FACTS, PAGES, create_app
 from conftest import PAYMENTS, settings_for
 from fastapi.testclient import TestClient
 
+from case_desk.app import FACTS, PAGES, create_app
 from fraud_prevention_pipeline.explanations import THEME, THEMES
 from fraud_prevention_pipeline.features import FEATURES
 from fraud_prevention_pipeline.risk import level
