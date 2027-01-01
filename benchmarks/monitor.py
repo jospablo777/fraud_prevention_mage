@@ -374,12 +374,15 @@ class Longer(Case):
 
 
 def tables(connection: psycopg.Connection, details: int) -> Iterator[tuple[str, list[dict]]]:
+    """The results by their table. All get the same time, so a second run writes the same file."""
+    made = dict.fromkeys(("set_at", "judged_at", "created_at", "delivered_at"), f"{LIVE}+00:00")
     recent = {f"{LIVE.date()}"}
     for name in ("reference", "days", "measures", "hours", "shifts", "notices"):
         content = rows(connection, f"SELECT * FROM monitoring.{name}")
         if name == "days":
             recent = {row["day"] for row in sorted(content, key=lambda row: row["day"])[-details:]}
         for row in content:
+            row |= {column: time for column, time in made.items() if row.get(column)}
             if name == "measures" and row["day"] not in recent:
                 row["detail"] = None
         yield name, content
