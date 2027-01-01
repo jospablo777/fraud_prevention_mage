@@ -178,6 +178,18 @@ export function DayHead({ monitor, title, children }) {
     </header>`;
 }
 
+const SIGNS = { alarm: "!", watch: "•" };
+const PARTS = { alarm: 1, watch: 0.7, follows: 0.45, ok: 0.3, none: 0.15 };
+
+/** The state of a day by color and sign. On a phone there is no room for the sign, so the worse state is the higher bar. */
+export function Cell({ state = "none", x, y = 0, width, height }) {
+  const part = width < 11 ? PARTS[state] : 1;
+  return html`
+    <rect class=${`cell ${state}`} x=${x} y=${y + height * (1 - part)} width=${width} height=${height * part} rx=${Math.min(4, width / 3)} />
+    ${SIGNS[state] && part === 1 && width >= 11 && html`
+      <text class=${`cell-sign ${state}`} x=${x + width / 2} y=${y + height / 2} dy="0.36em" text-anchor="middle">${SIGNS[state]}</text>`}`;
+}
+
 /**
  * The days as columns and the questions as rows. Gray is usual. A click chooses the day.
  */
@@ -209,10 +221,7 @@ export function DayStrip({ monitor, areas = QUESTIONS.map((one) => one.area) }) 
                 ${left > 0 && html`<text class="row-name" x="-12" y=${pitch / 2 - 1} dy="0.32em" text-anchor="end">${name}</text>`}
                 ${data.days.map((day, place) => {
                   const state = data.states[place][area] ?? "none";
-                  return html`
-                    <rect key=${day} class=${`cell ${state}`} x=${edge(day)} width=${wide} height=${pitch - 4} rx="4" />
-                    ${(state === "alarm" || state === "watch") && wide >= 11 && html`
-                      <text class=${`cell-sign ${state}`} x=${x.middle(day)} y=${pitch / 2 - 2} dy="0.36em" text-anchor="middle">${state === "alarm" ? "!" : "•"}</text>`}`;
+                  return html`<${Cell} key=${day} state=${state} x=${edge(day)} width=${wide} height=${pitch - 4} />`;
                 })}
               </g>`)}
             <rect class="chosen" x=${edge(data.days[index]) - 2.5} width=${wide + 5} y="-3" height=${rows.length * pitch + 2} rx="6" />
@@ -255,7 +264,7 @@ export function evidenceLink(facts, [monitor, subject]) {
     inputs: () => ({ name: `Values of ${feature.toLowerCase()}`, href: address("inputs", { feature: subject }) }),
     points: () => ({ name: `Points for ${feature.toLowerCase()}`, href: address("score", { feature: subject }) }),
     fraud_points: () => ({ name: `Fraud: points for ${feature.toLowerCase()}`, href: address("fraud") }),
-    score: () => ({ name: { alerts: "Alerts per day", review_cost: "Cost of a review", distribution: "Scores" }[subject], href: address("score") }),
+    score: () => ({ name: { alerts: "Alerts per 1,000 payments", review_cost: "Cost of a review", distribution: "Scores" }[subject], href: address("score") }),
     reports: () => ({ name: { total: "Cards with reported fraud", share: "Share with an alert" }[subject], href: address("fraud") }),
     missed: () => ({ name: "Missed payments", href: `${address("fraud")}#missed` }),
     estimate: () => ({ name: "Estimate from the scores", href: address("fraud") }),
@@ -310,9 +319,9 @@ const UNITS = {
   "data/payments": count, "data/repeated_payments": count, "data/silent_shops": count, "data/shops_in_cents": count,
   "reports/total": (value) => `${decimal(value)}×`,
   "score/review_cost": euros,
+  "score/alerts": (value) => decimal(value * 1000),
 };
 
-/** A measurement over all days, with its usual value, its limits and the chosen day. */
 const saysLimits = (low, high, write) => [low, high].filter(Number.isFinite).map(write).join(" to ");
 
 /** The numbers of a `History`, for the table of its figure. The latest day comes first. */
@@ -328,6 +337,7 @@ export const historyTable = (monitor, [name, subject], { more = [], write = UNIT
   };
 };
 
+/** A measurement over all days, with its usual value, its limits and the chosen day. */
 export function History({ monitor, of: [name, subject], tone = "blue", height = 180, title, more = [], floor = 0, ceiling, write = UNITS[`${name}/${subject}`] ?? share }) {
   const { data, index, history } = monitor;
   const { page } = useRoute();

@@ -8,8 +8,6 @@ import { Card, Fact, Figure, To } from "../kit/ui.js";
 import { barNames, DayHead, DayStrip, Findings, History, historyTable, label, Monitored, outside } from "../monitor.js";
 import { SOURCES } from "../sources.js";
 
-const perThousand = (value) => decimal(value * 1000);
-
 export const Score = () => html`<${Monitored}>${(monitor) => html`<${Page} monitor=${monitor} />`}<//>`;
 
 function Page({ monitor }) {
@@ -37,8 +35,8 @@ function Page({ monitor }) {
         legend=${[{ tone: outside(alerts) ? "alarm" : "blue", name: "Measured", shape: "line" }, { tone: "gray", name: "Usual", shape: "dashed" }, { tone: "gray", name: "Within the limits", shape: "wash" }]}
         note="The scorecard raises an alert if the expected loss of a payment is above the cost of its review. The limits are 0.4 and 2 times the usual number, wide enough for weekends and strict enough for the day on which a team can no longer read all alerts."
         sources=${[SOURCES.dalpozzolo]}
-        table=${historyTable(monitor, ["score", "alerts"], { write: perThousand })}>
-        <${History} monitor=${monitor} of=${["score", "alerts"]} height=${220} write=${perThousand} tone=${outside(alerts) ? "alarm" : "blue"} />
+        table=${historyTable(monitor, ["score", "alerts"])}>
+        <${History} monitor=${monitor} of=${["score", "alerts"]} height=${220} tone=${outside(alerts) ? "alarm" : "blue"} />
       <//>
       <${Spread} monitor=${monitor} now=${details?.shares?.fraud_probability?.now} old=${old} />
     </div>

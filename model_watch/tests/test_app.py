@@ -67,6 +67,31 @@ def test_hours_come_with_what_is_usual(client) -> None:
     assert all(low < high for low, high in zip(score["low"], score["high"], strict=True))
 
 
+def test_hours_and_changes_belong_to_the_scorecard_in_use(client, example) -> None:
+    before = client.get("/api/hours").json()
+    hour = {"at": "2026-03-20T10:00Z", "signal": "online"}
+    add = (
+        "INSERT INTO monitoring.shifts VALUES"
+        " (%(version)s, %(signal)s, %(at)s, %(at)s, 0.5, 0.25, 1, false, %(is_sure)s)"
+    )
+    with psycopg.connect(dbname=example, **SERVER) as connection:
+        connection.execute(
+            "INSERT INTO monitoring.hours VALUES ('1.9.0', %(at)s, %(signal)s, 0.9)", hour
+        )
+        for version, is_sure in (("1.9.0", True), ("2.0.0", False)):
+            connection.execute(add, hour | {"version": version, "is_sure": is_sure})
+        connection.commit()
+        try:
+            assert client.get("/api/hours").json() == before
+            connection.execute("UPDATE monitoring.shifts SET is_sure = true")
+            connection.commit()
+            [shift] = client.get("/api/hours").json()["shifts"]
+        finally:
+            connection.execute("DELETE FROM monitoring.hours WHERE model_version = '1.9.0'")
+            connection.execute("DELETE FROM monitoring.shifts")
+    assert (shift["signal"], shift["value"], shift["is_back"]) == ("online", 0.5, False)
+
+
 def test_a_value_that_is_no_number_is_left_out(client, example) -> None:
     with psycopg.connect(dbname=example, **SERVER) as connection:
         hour = "SELECT max(hour) FROM monitoring.hours"
@@ -134,19 +159,37 @@ def test_a_report_is_made_on_request(client, service) -> None:
 
 
 def test_the_monitoring_is_watched_too(client, service) -> None:
-    runs = [
-        {"pipeline": "judge_days", "status": "running", "started_at": "3"},
-        {"pipeline": "judge_days", "status": "failed", "started_at": "2", "error": "disk full"},
-        {"pipeline": "judge_days", "status": "completed", "started_at": "1"},
-        {"pipeline": "watch_hours", "status": "completed", "started_at": "1"},
-    ]
-    service.answers["/v1/runs"] = (200, {"runs": runs})
+    """Each scheduled pipeline alone, because a quiet one would hide behind the others."""
+
+    def ran(pipeline: str, *statuses: str) -> None:
+        runs = [
+            {"pipeline": pipeline, "status": status, "started_at": f"{9 - place}"}
+            | ({"error": "disk full"} if status == "failed" else {})
+            for place, status in enumerate(statuses)
+        ]
+        service.answers[f"/v1/runs?pipeline={pipeline}&limit=5"] = (200, {"runs": runs})
+
+    ran("judge_days", "running", "failed", "completed")
+    ran("watch_hours", "completed", "failed")
+    ran("set_reference")
     content = client.get("/api/service").json()
     assert content["reachable"] is True
-    assert content["pipelines"]["judge_days"]["error"] == "disk full"
-    assert content["pipelines"]["watch_hours"]["status"] == "completed"
+    pipelines = content["pipelines"]
+    assert set(pipelines) == {"judge_days", "watch_hours", "set_reference"}
+    assert (pipelines["judge_days"]["status"], pipelines["judge_days"]["error"]) == (
+        "failed",
+        "disk full",
+    )
+    assert pipelines["watch_hours"]["status"] == "completed"
+    assert pipelines["set_reference"] is None
     service.answers.clear()
     assert client.get("/api/service").json()["reachable"] is False
+
+
+def test_another_name_for_this_computer_opens_nothing(client) -> None:
+    """A web site can point its own name to 127.0.0.1."""
+    for address in ("/", "/api/monitor", "/kit/ui.js"):
+        assert client.get(address, headers={"Host": "elsewhere.example:8502"}).status_code == 400
 
 
 @pytest.mark.parametrize("site", ["cross-site", "same-site"])

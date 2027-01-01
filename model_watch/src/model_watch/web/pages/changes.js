@@ -6,7 +6,7 @@ import { Area, Plot, Tip, withTip } from "../kit/plot.js";
 import { linear } from "../kit/scales.js";
 import { Button, Choice, Code, copy, Dialog, download, Field, Figure, Icon, Note, say, Slider, STATES } from "../kit/ui.js";
 import { act, Bankside, bankDay, DAY, FAMILY_ICONS, kindOf, LAB, levelOn, saysShape, strengthText, today } from "../lab.js";
-import { MONITOR, StripLegend, worst } from "../monitor.js";
+import { Cell, MONITOR, StripLegend, worst } from "../monitor.js";
 import { SOURCES } from "../sources.js";
 import { Truth } from "../truth.js";
 import { Plan } from "./bank.js";
@@ -123,12 +123,12 @@ function Verdicts({ verdicts, domain, days, now }) {
           const name = bankDay(day);
           const verdict = verdicts[name];
           const [left, wide] = [x(day) + 1, x(day + DAY) - x(day) - 2];
+          const said = verdict ? verdict.findings.map((one) => one.title).join(". ") || "Everything as usual" : "No verdict yet";
           return html`
-            <g key=${day} class=${verdict ? "can-pick" : ""} tabindex=${verdict ? 0 : undefined} role=${verdict ? "link" : undefined}
+            <g key=${day} class=${verdict ? "can-pick" : ""} tabindex=${verdict ? 0 : undefined} role=${verdict ? "link" : undefined} aria-label=${verdict && `${dayName(day)}. ${said}`}
                onClick=${() => verdict && go(address("", { day: name }))} onKeyDown=${(event) => verdict && event.key === "Enter" && go(address("", { day: name }))}
-               ...${withTip(() => html`<${Tip} title=${dayName(day)} note=${verdict ? verdict.findings.map((one) => one.title).join(". ") || "Everything as usual" : "No verdict yet"} />`)}>
-              <rect class=${`cell ${verdict?.state ?? "none"}`} x=${left} y="4" width=${wide} height=${height - 6} rx="4" />
-              ${["alarm", "watch"].includes(verdict?.state) && wide > 11 && html`<text class=${`cell-sign ${verdict.state}`} x=${left + wide / 2} y=${height / 2 + 1} dy="0.36em" text-anchor="middle">${verdict.state === "alarm" ? "!" : "•"}</text>`}
+               ...${withTip(() => html`<${Tip} title=${dayName(day)} note=${said} />`)}>
+              <${Cell} state=${verdict?.state} x=${left} y=${4} width=${wide} height=${height - 6} />
             </g>`;
         })}
         <${Now} x=${x(now)} height=${height} />`}

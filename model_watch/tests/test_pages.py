@@ -69,6 +69,78 @@ def test_a_day_is_chosen_for_all_pages(open_page) -> None:
     expect(page).not_to_have_url(re.compile("day="))
 
 
+def test_a_link_leads_to_a_part_of_a_page(open_page) -> None:
+    page = open_page("/fraud#missed")
+    expect(page.locator("#missed")).to_be_in_viewport()
+
+
+def test_on_a_phone_the_worse_day_has_the_higher_bar(open_page) -> None:
+    """Its columns are too narrow for the signs that stand for the colors."""
+    page = open_page("/", "phone")
+    heights = {
+        state: float(page.locator(f"rect.cell.{state}").first.get_attribute("height"))
+        for state in ("ok", "alarm")
+    }
+    assert heights["alarm"] > 2 * heights["ok"]
+
+
+def test_a_signal_that_is_off_for_weeks_still_says_so(open_page) -> None:
+    """The chart shows ten days, and the change is older."""
+
+    def with_a_change(route) -> None:
+        answer = route.fetch()
+        times = dict.fromkeys(("found_at", "started_at"), "2026-03-04T10:00:00Z")
+        change = {"signal": "online", "value": 0.5, "usual": 0.25, "size": 1, "is_back": False}
+        route.fulfill(response=answer, json=answer.json() | {"shifts": [times | change]})
+
+    page = open_page("/")
+    page.route("**/api/hours*", with_a_change)
+    page.reload()
+    figure = page.locator(".figure", has=page.get_by_role("heading", name="Share of online"))
+    expect(figure).to_contain_text("50% in place of 25%")
+
+
+@pytest.mark.parametrize(
+    ("run", "says"),
+    [
+        (None, "It has not run yet"),
+        ({"status": "completed", "started_at": "2026-03-21T09:50:00Z"}, "should run every minute"),
+        (
+            {"status": "failed", "started_at": "2026-03-21T09:59:00Z", "error": "disk full"},
+            "failed 1 minute ago: disk full",
+        ),
+    ],
+)
+def test_a_quiet_or_broken_monitoring_is_an_alarm(open_page, run, says) -> None:
+    calm = {"status": "completed", "started_at": "2026-03-21T09:59:30Z"}
+    pipelines = {"set_reference": calm, "judge_days": calm, "watch_hours": run}
+    answer = {"reachable": True, "now": "2026-03-21T10:00:00Z", "pipelines": pipelines}
+    page = open_page("/")
+    page.clock.set_fixed_time("2026-03-21T10:00:00Z")
+    page.route("**/api/service", lambda route: route.fulfill(json=answer))
+    page.reload()
+    banner = page.get_by_role("alert")
+    expect(banner).to_contain_text("The monitoring itself has a problem")
+    expect(banner).to_contain_text("watch_hours")
+    expect(banner).to_contain_text(says)
+
+
+def test_the_page_says_so_when_the_server_is_gone(browser, site) -> None:
+    with visitor(browser, site, is_cut=True) as open_page:
+        page = open_page("/inputs")
+        page.clock.install()
+        page.reload()
+        expect(page.locator("h1")).to_be_visible()
+        warning = page.locator(".trouble")
+        expect(warning).to_have_count(0)
+        page.context.set_offline(True)
+        page.clock.fast_forward(20_000)
+        expect(warning).to_contain_text("The server of this page does not answer")
+        page.context.set_offline(False)
+        warning.get_by_role("button", name="Try again").click()
+        expect(warning).to_have_count(0)
+
+
 def test_a_chart_can_be_read_without_a_mouse(open_page) -> None:
     page = open_page("/fraud")
     chart = page.get_by_role("button", name="Fraud by day")

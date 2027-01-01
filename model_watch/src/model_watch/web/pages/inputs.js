@@ -105,6 +105,7 @@ function FullReport({ day }) {
     try {
       const known = await fetch(url, { method: "HEAD" }).then((answer) => answer.ok);
       if (!known) await ask(url, { method: "POST" });
+      if (!tab) throw new Error("The report is there, but the browser allowed no new tab for it");
       tab.location = url;
     } catch (error) {
       tab?.close();

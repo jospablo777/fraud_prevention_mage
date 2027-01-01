@@ -126,15 +126,15 @@ function Hours({ monitor }) {
   const { data } = useData("/api/hours?days=10", { every: 10 });
   if (!data?.hours.length) return null;
   const last = data.hours.at(-1);
-  const events = data.shifts.filter((one) => one.found_at >= data.hours[0]);
+  const isShown = (one) => one.started_at >= data.hours[0];
   return html`
     <section class="stack tight">
       <div class="row spread wrap">
         <div><h2>Hour by hour</h2><p class="soft">The last ten days, up to ${moment(last)}. A fault shows here within hours, before its day is judged.</p></div>
-        <${Legend} items=${[{ tone: "blue", name: "Now", shape: "line" }, { tone: "gray", name: "Usual at this hour", shape: "wash" }, events.length > 0 && { tone: "alarm", name: "Change of level", shape: "tickmark event" }]} />
+        <${Legend} items=${[{ tone: "blue", name: "Now", shape: "line" }, { tone: "gray", name: "Usual at this hour", shape: "wash" }, data.shifts.some(isShown) && { tone: "alarm", name: "Change of level", shape: "tickmark event" }]} />
       </div>
       <div class="columns" style="--least: 320px">
-        ${SIGNALS.map((signal) => html`<${HourChart} key=${signal.name} ...${signal} data=${data} events=${events.filter((one) => one.signal === signal.name)} />`)}
+        ${SIGNALS.map((signal) => html`<${HourChart} key=${signal.name} ...${signal} data=${data} shifts=${data.shifts.filter((one) => one.signal === signal.name)} isShown=${isShown} />`)}
       </div>
       <${Note} sources=${[SOURCES.adwin, SOURCES.river, SOURCES.ruptures]}>
         Each hour is compared with the same hour on the days of the test. The band holds two standard deviations
@@ -144,17 +144,17 @@ function Hours({ monitor }) {
     </section>`;
 }
 
-function HourChart({ name, title, write, tick = write, floor, tone = "blue", data, events }) {
+function HourChart({ name, title, write, tick = write, floor, tone = "blue", data, shifts, isShown }) {
   const signal = data.signals[name];
   if (!signal) return null;
   const { hours } = data;
   const times = hours.map(Date.parse);
   const domain = around([...signal.value, ...signal.low, ...signal.high], { floor, wanted: 3 });
   const midnights = times.filter((time) => time % 86_400_000 === 0);
-  const last = events.at(-1);
+  const last = shifts.at(-1); // it may be older than the chart
   return html`
     <${Figure} title=${title}
-      sub=${last ? html`<span class="row"><${State} state=${last.is_back ? "ok" : "watch"} size="14" />${last.is_back ? "Back to usual" : `${write(last.value)} in place of ${write(last.usual)}`} since ${moment(last.started_at)}</span>` : "At its usual level"}
+      sub=${last && (isShown(last) || !last.is_back) ? html`<span class="row"><${State} state=${last.is_back ? "ok" : "watch"} size="14" />${last.is_back ? "Back to usual" : `${write(last.value)} in place of ${write(last.usual)}`} since ${moment(last.started_at)}</span>` : "At its usual level"}
       table=${() => ({ head: ["Hour", "Value", "Usual"], numbers: [1, 2], rows: hours.map((hour, place) => [moment(hour), write(signal.value[place]), write(signal.usual[place])]).toReversed() })}>
       <${Plot} height=${132} left=${42} right=${20} label=${title}
         x=${(range) => linear([times[0], times.at(-1)], range)} y=${(range) => linear(domain, range)}
@@ -162,7 +162,7 @@ function HourChart({ name, title, write, tick = write, floor, tone = "blue", dat
         ${(x, y, width, height) => html`
           <${Area} kind="usual" points=${times.map((time, place) => [x(time), y(Math.max(domain[0], signal.low[place])), y(signal.high[place])])} />
           <${Line} tone=${tone} kind="thin" points=${times.map((time, place) => (signal.value[place] === null ? null : [x(time), y(signal.value[place])]))} />
-          ${events.filter((one) => Date.parse(one.started_at) >= times[0]).map((one) => html`<${Moment} key=${one.found_at} tone=${one.is_back ? "gray" : "alarm"} x=${x(Date.parse(one.started_at))} height=${height} />`)}
+          ${shifts.filter(isShown).map((one) => html`<${Moment} key=${one.found_at} tone=${one.is_back ? "gray" : "alarm"} x=${x(Date.parse(one.started_at))} height=${height} />`)}
           <${Cursor} at=${times.map(x)} width=${width} height=${height} label=${title}
             tip=${(place) => html`<${Tip} title=${moment(hours[place])} rows=${[{ tone, value: write(signal.value[place]), name: "now" }, { tone: "gray", value: write(signal.usual[place]), name: "usual at this hour" }]} />`} />`}
       <//>
@@ -187,12 +187,15 @@ function Notices({ monitor }) {
     <//>`;
 }
 
+const LATE = 5 * 60_000; // ms. The pipelines look for work every minute.
+
 /** The monitor watches itself, because a silent monitor looks like a healthy model. */
 function Watcher() {
   const { data } = useData("/api/service", { every: 15 });
   if (!data) return null;
-  const failed = Object.entries(data.pipelines ?? {}).find(([, run]) => run.status === "failed");
-  const late = data.pipelines?.judge_days && Date.parse(data.now) - Date.parse(data.pipelines.judge_days.started_at) > 5 * 60_000;
+  const runs = Object.entries(data.pipelines ?? {});
+  const failed = runs.find(([, run]) => run?.status === "failed");
+  const late = runs.find(([, run]) => !run || Date.parse(data.now) - Date.parse(run.started_at) > LATE);
   if (data.reachable && !failed && !late) return null;
   return html`
     <div class="banner alarm" role="alert">
@@ -201,6 +204,6 @@ function Watcher() {
         ? "Its service does not answer, so no new day gets a verdict."
         : failed
           ? `The pipeline ${failed[0]} failed ${ago(failed[1].started_at)}: ${failed[1].error}`
-          : `No day was looked at since ${ago(data.pipelines.judge_days.started_at)}.`}</p>
+          : `The pipeline ${late[0]} should run every minute. ${late[1] ? `Its last run was ${ago(late[1].started_at)}.` : "It has not run yet."}`}</p>
     </div>`;
 }

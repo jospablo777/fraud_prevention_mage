@@ -4,7 +4,7 @@ import { capital, count, day as dayName, dayShort, decimal, euros, listed, many,
 import { address, ask, go, useData, useRoute } from "../kit/live.js";
 import { Dot, Plot, Tip, withTip } from "../kit/plot.js";
 import { band, linear } from "../kit/scales.js";
-import { Button, Card, Empty, Fact, Figure, Icon, Waiting } from "../kit/ui.js";
+import { Button, Card, Empty, Fact, Figure, Icon, say, Waiting } from "../kit/ui.js";
 import { Bankside, bankDay, DAY, LAB, today } from "../lab.js";
 
 const DAYS = 28;
@@ -23,10 +23,13 @@ function Page({ status }) {
   const { data, error, old } = useData(url);
   const choose = (one) => go(address("cardholder", { card: one }), { replace: true });
   const withTheft = async () => {
-    // Thefts of the last week, of which one is picked by chance.
-    const day = Math.max(0, status.day - 1 - Math.floor(Math.random() * 7));
-    const { sample } = await ask(`${LAB}/days/${day}?only_fraud=true&limit=500`);
-    choose(Number(sample[Math.floor(Math.random() * sample.length)].card_id.split("-")[1]));
+    // One by chance, of a day of the last week that has any. A small bank has days without.
+    const days = Array.from({ length: 7 }, (_, place) => status.day - 1 - place).filter((day) => day >= 0);
+    for (const day of days.toSorted(() => Math.random() - 0.5)) {
+      const { sample } = await ask(`${LAB}/days/${day}?only_fraud=true&limit=500`);
+      if (sample.length) return choose(Number(sample[Math.floor(Math.random() * sample.length)].card_id.split("-")[1]));
+    }
+    return say("There was no theft in the last week");
   };
   if (!world) return null;
   return html`
@@ -35,7 +38,7 @@ function Page({ status }) {
       <${Button} icon="shuffle" action=${() => choose(Math.floor(Math.random() * world.settings.cards))}>Any card<//>
       <${Button} icon="thief" action=${withTheft}>A card with a theft<//>
     <//>
-    ${error && !data ? html`<${Waiting} error=${error} url=${url} />` : data && html`<${Person} data=${data} old=${old} world=${world} status=${status} />`}`;
+    ${error && old ? html`<${Waiting} error=${error} url=${url} />` : data && html`<${Person} data=${data} old=${old} world=${world} status=${status} />`}`;
 }
 
 function Finder({ card, choose }) {

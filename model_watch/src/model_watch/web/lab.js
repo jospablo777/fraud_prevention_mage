@@ -1,7 +1,7 @@
 // What the pages of the simulated bank share: its clock, its changes and how to steer it.
 import { html, useEffect, useState } from "./kit/dom.js";
 import { capital, day as dayName, dayLong, many, share, time } from "./kit/format.js";
-import { address, ask, refresh, useData } from "./kit/live.js";
+import { address, ask, reload, useData } from "./kit/live.js";
 import { Button, Choice, Icon, say, State, To, Waiting } from "./kit/ui.js";
 import { MONITOR, worst } from "./monitor.js";
 
@@ -23,7 +23,7 @@ export const useKinds = () => useData(`${LAB}/changes/kinds`).data;
 /** Sends a wish to the bank and shows its new state at once. */
 export async function act(path, body, method = "POST", type) {
   const answer = await ask(`${LAB}/${path}`, { method, body, type });
-  await refresh(STATUS);
+  await reload(STATUS);
   return answer;
 }
 

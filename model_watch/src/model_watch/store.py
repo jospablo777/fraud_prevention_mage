@@ -89,6 +89,7 @@ class Store:
                 return {"hours": [], "signals": {}, "shifts": []}
             start = timedelta(hours=DAY_STARTS_AT)
             window = {
+                "model": reference["model_version"],
                 "first": datetime.combine(reference["first_day"], datetime.min.time()) + start,
                 "last": datetime.combine(reference["last_day"], datetime.min.time())
                 + timedelta(days=1)
@@ -97,26 +98,31 @@ class Store:
             }
             rows = connection.execute(
                 """
-                WITH usual AS (
+                WITH own AS (
+                    SELECT hour, signal, value FROM monitoring.hours
+                    WHERE model_version = %(model)s
+                ),
+                usual AS (
                     SELECT signal, extract(hour FROM hour) AS clock, avg(value) AS mean,
                         coalesce(stddev_samp(value), 0) AS deviation
-                    FROM monitoring.hours
+                    FROM own
                     WHERE hour >= %(first)s AND hour < %(last)s
                     GROUP BY signal, clock
                 )
                 SELECT hour, signal, value, mean, deviation
-                FROM monitoring.hours
+                FROM own
                 JOIN usual USING (signal)
                 WHERE clock = extract(hour FROM hour)
-                  AND hour > (SELECT max(hour) FROM monitoring.hours)
-                      - make_interval(days => %(days)s)
+                  AND hour > (SELECT max(hour) FROM own) - make_interval(days => %(days)s)
                 ORDER BY hour, signal
                 """,
                 window,
             ).fetchall()
             shifts = connection.execute(
                 "SELECT signal, found_at, started_at, value, usual, size, is_back"
-                " FROM monitoring.shifts ORDER BY found_at"
+                " FROM monitoring.shifts WHERE model_version = %(model)s AND is_sure"
+                " ORDER BY found_at",
+                window,
             ).fetchall()
         hours = sorted({row["hour"] for row in rows})
         place = {hour: number for number, hour in enumerate(hours)}

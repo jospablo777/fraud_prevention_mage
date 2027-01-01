@@ -1,7 +1,7 @@
 // Does it still find the fraud? What the cardholders report, against what the scores promise.
-import { html } from "../kit/dom.js";
+import { html, useEffect } from "../kit/dom.js";
 import { count, dayLong, dayShort, decimal, euros, many, moment, share, signed } from "../kit/format.js";
-import { address, useData } from "../kit/live.js";
+import { address, toTarget, useData } from "../kit/live.js";
 import { Bar, Cursor, Dot, Line, Plot, Tip, withTip } from "../kit/plot.js";
 import { around, band, linear } from "../kit/scales.js";
 import { Card, Fact, Figure, Icon, To } from "../kit/ui.js";
@@ -72,7 +72,7 @@ function ByPaymentDay({ monitor }) {
     <${Figure} title="Fraud by the day of the payment"
       sub="Cards per day. Pale days still wait for reports, so their number grows."
       legend=${[{ tone: "blue", name: "Had an alert" }, { tone: "orange", name: "Missed" }, { tone: "gray", name: "Usual so soon after the payment", shape: "dashed" }]}
-      note="A cardholder needs days to notice a theft. Half of the fraud is unknown on the day after it, and 88% is known after a week. The dashed line is what the days before the test had at the same age. A card counts once a day, because its owner reports all payments of a theft together."
+      note="A cardholder needs days to notice a theft. At the simulated bank four in ten thefts are unknown on the day after, and a quarter after a week. The dashed line is what the days before the test had at the same age. A card counts once a day, because its owner reports all payments of a theft together."
       sources=${[SOURCES.dalpozzolo]}
       table=${() => ({ head: ["Day", "Had an alert", "Missed", "Usual"], numbers: [1, 2, 3], rows: days.map((one, place) => [dayShort(one), count(alerted[place]), count(missed[place]), decimal(usual[place])]).toReversed() })}>
       <${Plot} height=${254} label="Cards with reported fraud by the day of the payment" left=${36}
@@ -145,6 +145,7 @@ function GivenAway({ monitor }) {
 
 /** Payments that a cardholder reported and the scorecard let pass, with what misled it. */
 function Missed({ payments = [], number, old, facts }) {
+  useEffect(toTarget, []); // the findings link to this part
   return html`
     <section class=${`card figure ${old ? "old" : ""}`} id="missed">
       <header><div>

@@ -55,7 +55,8 @@ class Service(BaseHTTPRequestHandler):
     def _answer(self) -> None:
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.asked.append((self.command, self.path, body, self.headers["Authorization"]))
-        code, content = self.answers.get(self.path.split("?")[0], (404, {}))
+        default = self.answers.get(self.path.split("?")[0], (404, {}))
+        code, content = self.answers.get(self.path, default)
         text = json.dumps(content).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -126,6 +127,7 @@ def watched(example: str, thefts: list[dict[str, object]]) -> str:
 
 def settings_for(database: str, **others) -> Settings:
     return Settings(
+        allowed_hosts="127.0.0.1,testserver",
         postgres_host=SERVER["host"],
         postgres_port=SERVER["port"] or 1,
         postgres_db=database,

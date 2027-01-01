@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
@@ -44,6 +45,8 @@ REPORT_HEADERS = {
     " img-src data: blob:; font-src data:",
 }
 REPORT_SECONDS = 120
+# They look for work every minute. `report_day` runs on request and answers to whoever asked.
+SCHEDULED = ("set_reference", "judge_days", "watch_hours")
 # Docker needs longer than this to say that a stopped container has no address.
 CONNECT_SECONDS = 2
 
@@ -88,13 +91,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def watcher() -> dict[str, Any]:
         """Whether the monitoring itself works. A silent monitor looks like a healthy model."""
         try:
-            answer = await service.get("/v1/runs", params={"limit": 60})
-            answer.raise_for_status()
+            last = await asyncio.gather(*map(last_run, SCHEDULED))
         except httpx2.HTTPError as error:
             return {"reachable": False, "error": str(error) or type(error).__name__}
+        pipelines = dict(zip(SCHEDULED, last, strict=True))
+        return {"reachable": True, "now": datetime.now(UTC), "pipelines": pipelines}
+
+    async def last_run(pipeline: str) -> dict[str, Any] | None:
+        """The latest finished run. The service lists the newest first."""
+        answer = await service.get("/v1/runs", params={"pipeline": pipeline, "limit": 5})
+        answer.raise_for_status()
         content = answer.json()
         runs = content.get("runs", content) if isinstance(content, dict) else content
-        return {"reachable": True, "now": datetime.now(UTC), "pipelines": _last_runs(runs)}
+        over = (run for run in runs if run.get("status") in ("completed", "failed"))
+        names = ("status", "started_at", "duration_ms", "error")
+        return next(({name: run.get(name) for name in names} for run in over), None)
 
     @app.head("/api/reports/{day}", include_in_schema=False)
     @app.get("/api/reports/{day}")
@@ -169,15 +180,3 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     }
     add_pages(app, settings, WEB, PAGES, facts)
     return app
-
-
-def _last_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
-    """The latest finished run of each pipeline. The service lists the newest first."""
-    last: dict[str, Any] = {}
-    for run in runs:
-        if run.get("status") in ("completed", "failed"):
-            last.setdefault(
-                run["pipeline"],
-                {name: run.get(name) for name in ("status", "started_at", "duration_ms", "error")},
-            )
-    return last
