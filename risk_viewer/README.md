@@ -1,10 +1,10 @@
 # Dashboard
 
-A Streamlit app for the analysts. It reads the Delta table with DuckDB, the alerts from PostgreSQL, and the state of the streams from the scoring service. It has what a bank has, so it knows nothing of the simulator. [Model watch](../model_watch) has the controls of the simulated bank, and says what is wrong with the model if something is.
+A Streamlit app for the analysts. It reads the Delta table with DuckDB, the alerts from PostgreSQL, and the state of the streams from the scoring service. It has what a bank has, and no connection to the simulator. [Model watch](../model_watch) has the controls of the simulated bank, and says what is wrong with the model if something is.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/images/screenshots/review-dark.png">
-  <img alt="The review queue. A payment of 1,198.78 euros made online in Ghent has a probability of fraud of 86.2%, and a chart shows how many points each reason adds." src="../docs/images/screenshots/review-light.png">
+  <img alt="The review queue. An online payment of 3,002.35 euros in Cape Town has a probability of fraud of 98.0%, and a chart shows how many points each reason adds." src="../docs/images/screenshots/review-light.png">
 </picture>
 
 | Page | What it answers |

@@ -16,7 +16,7 @@ It is a small version of what a bank runs, to play with and to learn from. One c
   <img alt="The overview page of the dashboard: payments and alerts of the last day by hour, maps of the alerts, and the open cases with the largest expected loss." src="docs/images/screenshots/overview-light.png">
 </picture>
 
-A simulated Monday on the overview page. At six in the morning stolen card numbers come into use, and the alerts rise from about 5 an hour to more than 80.
+A simulated Monday on the overview page. At six in the morning stolen card numbers come into use, and the alerts rise from about 5 an hour to 79.
 
 ## Start it
 
